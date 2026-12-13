@@ -29,7 +29,7 @@ def test_game_registries_loaded() -> None:
     assert len(CLAN_BUILDINGS) == 4
     assert len(RACES) == 5
     assert len(METRO_LINES) == 4
-    assert len(LOCATIONS) == 41
+    assert len(LOCATIONS) == 45
     assert len(WALK_LINKS) == 38
 
     # Every achievement special_reward must exist in ITEMS

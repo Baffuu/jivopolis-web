@@ -10,6 +10,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from ..db.models import CryptoRate, MarketListing, User, UserCooldown, WorldState
 from ..game_data import ITEMS, LIMITED_ITEMS, OSCAR_TIERS, RESOURCES, SHOPS
 from .life_service import advance_daily_quest, record_life_event
+from .notify_service import notify_player_if_enabled, tglog
 from .user_service import (
     add_inventory_item,
     ensure_world_initialized,
@@ -217,9 +218,14 @@ async def buy_oscar_item(
     await add_inventory_item(db, player.telegram_id, tier_key, -res_cost)
     await add_inventory_item(db, player.telegram_id, item_key, 1)
 
+    prev_purchases = player.oscar_purchases
     player.oscar_purchases += 1
     events = [f"🛍 Куплено у Оскара: {item_def.emoji} {item_def.ru_name} за {res_def.ru_name} x{res_cost}"]
 
+    if prev_purchases < OSCAR_TIERS["gem"] <= player.oscar_purchases:
+        events.append("✨ Дядя Оскар открыл для вас отдел «Алмазы»!")
+    if prev_purchases < OSCAR_TIERS["topaz"] <= player.oscar_purchases:
+        events.append("✨ Дядя Оскар открыл секретный отдел «Топазы»!")
     if item_def.type == "car":
         events.extend(format_achievement_events(await unlock_achievement(db, player, "auto_achieve")))
     if player.oscar_purchases >= OSCAR_TIERS["topaz"]:
@@ -296,7 +302,8 @@ async def list_market_listings(db: AsyncSession) -> list[dict[str, Any]]:
         item = ITEMS.get(listing.item_key)
         res = RESOURCES.get(listing.item_key)
         ru_name = item.ru_name if item else (res.ru_name if res else listing.item_key)
-        emoji = item.emoji if item else "🪨"
+        res_icons = {"coal": "🌑", "iron": "⚙️", "gold": "🪙", "gem": "💎", "topaz": "🔶"}
+        emoji = item.emoji if item else res_icons.get(listing.item_key, "🪨")
         seller_emoji = (
             ITEMS[seller.mask_item_key].emoji
             if seller.mask_item_key and seller.mask_item_key in ITEMS
@@ -378,9 +385,24 @@ async def buy_market_listing(
     buyer.balance -= listing.price
     if seller is not None:
         seller.balance += listing.price
+        record_life_event(
+            db,
+            seller.telegram_id,
+            "market",
+            f"🤝 Ваш лот {item_name} x{listing.quantity} на Барахолке купили за ${listing.price}!",
+        )
     await add_inventory_item(db, buyer.telegram_id, listing.item_key, listing.quantity)
     await db.commit()
     await db.refresh(buyer)
+    if seller is not None:
+        await notify_player_if_enabled(
+            seller,
+            f"🤝 Ваш лот {item_name} x{listing.quantity} на Барахолке купил {buyer.nickname} за +${listing.price}!",
+        )
+        await tglog(
+            f"🤝 Покупка на Барахолке: {buyer.nickname} -> {item_name} x{listing.quantity} (${listing.price})",
+            "#user_getitem",
+        )
     return buyer, [f"🤝 Куплен лот {item_name} x{listing.quantity} за ${listing.price}"]
 
 

@@ -26,6 +26,7 @@ from ..game_data import (
 from .life_service import advance_daily_quest, record_life_event
 from .user_service import (
     add_inventory_item,
+    ensure_world_initialized,
     get_inventory_map,
     increment_achievement_progress,
     unlock_achievement,
@@ -231,6 +232,8 @@ async def get_travel_options(db: AsyncSession, player: User) -> dict[str, Any]:
                 "locked_reason": None,
                 "current_line": active_line,
                 "current_line_name": METRO_LINE_NAMES[active_line],
+                "line_is_citylines": active_line in (0, 2),
+                "route_stops": line_stations,
                 "transfers": transfers,
                 "destinations": dests,
             }
@@ -258,6 +261,7 @@ async def get_travel_options(db: AsyncSession, player: User) -> dict[str, Any]:
                 "ticket_count": inv.get("trolleytoken", 0),
                 "flat_cost": 0,
                 "locked_reason": None,
+                "route_stops": CITY_STATIONS,
                 "destinations": dests,
             }
         )
@@ -283,6 +287,7 @@ async def get_travel_options(db: AsyncSession, player: User) -> dict[str, Any]:
                 "ticket_count": inv.get("tramtoken", 0),
                 "flat_cost": 0,
                 "locked_reason": None,
+                "route_stops": TRAM_ROUTE,
                 "destinations": dests,
             }
         )
@@ -314,6 +319,7 @@ async def get_travel_options(db: AsyncSession, player: User) -> dict[str, Any]:
                 "ticket_count": inv.get("regtraintoken", 0),
                 "flat_cost": 0,
                 "locked_reason": None,
+                "route_stops": REGTRAIN_PLACES,
                 "destinations": dests,
             }
         )
@@ -539,7 +545,9 @@ async def buy_ticket(
             detail=f"Недостаточно средств (нужно ${total_cost})",
         )
 
+    world = await ensure_world_initialized(db)
     player.balance -= total_cost
+    world.treasury += total_cost // 2
     await add_inventory_item(db, player.telegram_id, item_key, quantity)
     await db.commit()
     await db.refresh(player)

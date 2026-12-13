@@ -289,17 +289,24 @@ export function TransitModal({
                   </div>
                 )}
 
-                {activeMode.current_line_name && (
+                {(activeMode.current_line_name || (activeMode.route_stops?.length ?? 0) > 0) && (
                   <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ backgroundColor: lineHex }}
-                        />
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {activeMode.current_line_name && (
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: lineHex }}
+                          />
+                        )}
                         <span className="text-xs font-bold text-[#f4efe6]">
-                          {activeMode.current_line_name}
+                          {activeMode.current_line_name ?? `Маршрут: ${activeMode.title}`}
                         </span>
+                        {activeMode.line_is_citylines && (
+                          <span className="rounded bg-sky-500/20 border border-sky-400/35 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                            Городская электричка
+                          </span>
+                        )}
                       </div>
                       {activeMode.transfers?.map((tr) => (
                         <button
@@ -313,7 +320,7 @@ export function TransitModal({
                       ))}
                     </div>
                     <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                      {metroStations.map((st, idx) => {
+                      {(activeMode.route_stops?.length ? activeMode.route_stops : metroStations).map((st, idx) => {
                         const isHere = st === player.current_place;
                         return (
                           <span
@@ -324,7 +331,7 @@ export function TransitModal({
                                 : "bg-black/35 text-[#9aa0b4] border-white/10"
                             }`}
                           >
-                            {st}
+                            {isHere ? `🚏 ${st}` : st}
                           </span>
                         );
                       })}

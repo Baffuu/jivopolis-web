@@ -15,6 +15,9 @@ interface Props {
   onOpenLootbox: () => Promise<void>;
   onSellState: (itemKey: string, qty: number) => Promise<void>;
   onListOnMarket: (itemKey: string, qty: number, price: number) => Promise<void>;
+  onOpenTransit?: () => void;
+  onOpenRadio?: () => void;
+  onOpenPhone?: () => void;
 }
 
 const FILTERS = [
@@ -34,6 +37,9 @@ export function BackpackModal({
   onOpenLootbox,
   onSellState,
   onListOnMarket,
+  onOpenTransit,
+  onOpenRadio,
+  onOpenPhone,
 }: Props) {
   const [filter, setFilter] = useState("all");
   const [selectedKey, setSelectedKey] = useState<string | null>(
@@ -226,6 +232,12 @@ export function BackpackModal({
                       🏠 Материал для постройки и улучшения своего дома
                     </div>
                   )}
+                  {selected.limited_stock_left !== null &&
+                    selected.limited_stock_left !== undefined && (
+                      <div className="text-[11px] text-amber-300 mt-0.5">
+                        🏪 Остаток в 24/7: {selected.limited_stock_left} шт.
+                      </div>
+                    )}
                 </div>
               </div>
               {selected.cost > 0 && (
@@ -288,6 +300,42 @@ export function BackpackModal({
                     className="tactile-btn rounded-xl bg-[#efb15c] disabled:opacity-40 text-[#0e1017] px-3.5 py-2 text-xs font-extrabold"
                   >
                     Открыть лутбокс
+                  </button>
+                )}
+
+                {selected.item_key === "radio" && onOpenRadio && (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onOpenRadio();
+                    }}
+                    className="tactile-btn rounded-xl bg-sky-400/20 border border-sky-300/35 px-3.5 py-2 text-xs font-extrabold text-sky-200"
+                  >
+                    📻 Включить 71.0 FM
+                  </button>
+                )}
+
+                {selected.item_key === "car" && onOpenTransit && (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onOpenTransit();
+                    }}
+                    className="tactile-btn rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 px-3.5 py-2 text-xs font-extrabold text-[#7ecba1]"
+                  >
+                    🚗 Выехать на авто
+                  </button>
+                )}
+
+                {selected.item_key === "phone" && onOpenPhone && (
+                  <button
+                    onClick={() => {
+                      onClose();
+                      onOpenPhone();
+                    }}
+                    className="tactile-btn rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/35 px-3.5 py-2 text-xs font-extrabold text-[#efb15c]"
+                  >
+                    📱 Открыть Живофон
                   </button>
                 )}
 

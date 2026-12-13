@@ -353,3 +353,34 @@ class BetaAllowlist(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
+
+
+class BotCheque(Base):
+    """Inline cash cheques created via @bot $<amount>."""
+
+    __tablename__ = "bot_cheques"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    creator_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    amount: Mapped[int] = mapped_column(Integer)
+    claimed_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class BotInlineSlot(Base):
+    """Inline P2P item offers created via @bot %<price> [-b]."""
+
+    __tablename__ = "bot_inline_slots"
+
+    id: Mapped[str] = mapped_column(String(24), primary_key=True)
+    seller_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    item_key: Mapped[str] = mapped_column(String(64))
+    price: Mapped[int] = mapped_column(Integer, default=0)
+    buyer_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    market_listing_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )

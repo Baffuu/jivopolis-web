@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import {
   ArrowLeft,
   Award,
@@ -8,10 +9,14 @@ import {
   Dices,
   Edit3,
   Gift,
+  MessageCircle,
+  QrCode,
   Radio,
+  RotateCcw,
   Search,
   ShoppingBag,
   Store,
+  Trash2,
   TrendingDown,
   TrendingUp,
   Trophy,
@@ -51,7 +56,8 @@ export type PhoneApp =
   | "global_shops"
   | "casino"
   | "radio"
-  | "weather";
+  | "weather"
+  | "chats";
 
 interface Props {
   initialApp?: PhoneApp;
@@ -75,6 +81,11 @@ interface Props {
     profile_type?: "public" | "private";
     is_ready?: boolean;
     notifications_enabled?: boolean;
+    nonick_cmds?: boolean;
+    photo_file_id?: string;
+    reset_nickname?: boolean;
+    clear_bio?: boolean;
+    clear_photo?: boolean;
   }) => Promise<void>;
   onTradeCrypto: (cryptoKey: string, side: "buy" | "sell", qty: number) => Promise<void>;
   onBuyMarket: (listingId: number) => Promise<void>;
@@ -82,6 +93,7 @@ interface Props {
   onSpinCasino: () => Promise<{ roll: number; prize: number; jackpot: boolean }>;
   onSyncClanAction: (res: { player: Player; events: string[] }) => Promise<void>;
   onNotify: (msg: string) => void;
+  onDeleteAccount: () => Promise<void>;
   onInspectPlayer: (targetId: number) => void;
 }
 
@@ -124,6 +136,30 @@ const APP_TITLES: Record<PhoneApp, string> = {
   casino: "Игровой клуб",
   radio: "71.0 Голос Котая",
   weather: "Город и Казна",
+  chats: "Чаты города и рас",
+};
+
+const SPECIAL_REWARD_LABELS: Record<string, string> = {
+  cow: "🐄 Корова для фермы",
+  fan: "🪭 Легендарный веер",
+  moyai: "🗿 Маска Моаи",
+  penguin: "🐧 Маска Пингвина",
+  cactus: "🌵 Маска Кактуса",
+  tulip: "🌷 Тюльпан",
+  phoenix: "🐦‍🔥 Облик Феникса",
+  lootbox: "📦 Редкий лутбокс",
+  gold_medal: "🥇 Золотая медаль",
+  silver_medal: "🥈 Серебряная медаль",
+};
+
+const ACH_CATEGORY_LABELS: Record<string, string> = {
+  all: "Все",
+  general: "Жизнь",
+  economy: "Экономика",
+  travel: "Транспорт",
+  social: "Соцсеть",
+  combat: "Бои",
+  collect: "Коллекции",
 };
 
 const SPIN_SYMBOLS = ["🍒", "🍋", "💎", "🍇", "🔔", "777"];
@@ -150,6 +186,7 @@ export function ZhivophoneModal({
   onSpinCasino,
   onSyncClanAction,
   onNotify,
+  onDeleteAccount,
   onInspectPlayer,
 }: Props) {
   const [app, setApp] = useState<PhoneApp>(initialApp);
@@ -157,7 +194,13 @@ export function ZhivophoneModal({
   const [bioDraft, setBioDraft] = useState(player.bio);
   const [editingNick, setEditingNick] = useState(false);
   const [nickDraft, setNickDraft] = useState(player.nickname);
+  const [editingPhoto, setEditingPhoto] = useState(false);
+  const [photoDraft, setPhotoDraft] = useState(player.photo_file_id ?? "");
   const [referrals, setReferrals] = useState<ReferralsInfo | null>(null);
+  const [showQr, setShowQr] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [achCategory, setAchCategory] = useState("all");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [bazaarSearch, setBazaarSearch] = useState("");
   const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
   const [busy, setBusy] = useState(false);
@@ -174,6 +217,28 @@ export function ZhivophoneModal({
       void api.getReferrals().then(setReferrals).catch(() => {});
     }
   }, [app]);
+
+  const inviteUrl = botUsername
+    ? `https://t.me/${botUsername}?startapp=${referrals?.start_param ?? `ref_${player.telegram_id}`}`
+    : `${window.location.origin}/?startapp=${referrals?.start_param ?? `ref_${player.telegram_id}`}`;
+
+  useEffect(() => {
+    if (!showQr) {
+      setQrDataUrl(null);
+      return;
+    }
+    let cancelled = false;
+    void QRCode.toDataURL(inviteUrl, { width: 180, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showQr, inviteUrl]);
 
   useEffect(() => {
     if (!spinning) return;
@@ -326,6 +391,25 @@ export function ZhivophoneModal({
                   </div>
                 </button>
               ))}
+              <button
+                onClick={() => {
+                  haptic("light");
+                  setApp("chats");
+                }}
+                className="col-span-2 tactile-btn rounded-2xl lantern-inset hover:bg-white/[0.04] p-3.5 text-left flex items-center gap-3 min-w-0"
+              >
+                <div className="h-9 w-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                  <MessageCircle className="w-4 h-4 text-cyan-300" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[13px] font-bold text-[#f4efe6] leading-tight">
+                    Чаты города, расы и бот-команды
+                  </div>
+                  <div className="text-[10px] text-[#9aa0b4] truncate">
+                    Ссылки, инлайн-чеки $100 и слоты %50
+                  </div>
+                </div>
+              </button>
             </div>
           )}
 
@@ -337,6 +421,8 @@ export function ZhivophoneModal({
                   race={player.race}
                   maskItemKey={player.mask_item_key}
                   displayEmoji={player.display_emoji}
+                  photoFileId={player.photo_file_id}
+                  telegramId={player.telegram_id}
                   alt={player.nickname}
                   sizeClass="h-24 w-24"
                   roundedClass="rounded-2xl"
@@ -380,6 +466,15 @@ export function ZhivophoneModal({
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
+                      <button
+                        onClick={() =>
+                          void run(() => onUpdateProfile({ reset_nickname: true }))
+                        }
+                        className="text-[#9aa0b4] hover:text-[#efb15c] shrink-0"
+                        title="Сбросить никнейм"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                      </button>
                     </div>
                   )}
 
@@ -421,10 +516,71 @@ export function ZhivophoneModal({
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
+                        {player.bio !== "пусто" && (
+                          <button
+                            onClick={() =>
+                              void run(() => onUpdateProfile({ clear_bio: true }))
+                            }
+                            className="text-[#9aa0b4] hover:text-rose-300 shrink-0"
+                            title="Очистить биографию"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
+              </div>
+
+              {/* Custom Photo Control */}
+              <div className="rounded-2xl lantern-inset px-3.5 py-2.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[#9aa0b4]">
+                    📷 Фото профиля ({player.photo_file_id ? "установлено" : "по умолчанию — раса"})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        setPhotoDraft(player.photo_file_id ?? "");
+                        setEditingPhoto((v) => !v);
+                      }}
+                      className="text-[#efb15c] font-bold"
+                    >
+                      {editingPhoto ? "Скрыть" : "Ссылка"}
+                    </button>
+                    {player.photo_file_id && (
+                      <button
+                        onClick={() => void run(() => onUpdateProfile({ clear_photo: true }))}
+                        className="text-rose-300 font-bold"
+                      >
+                        Удалить
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {editingPhoto && (
+                  <div className="flex gap-1.5">
+                    <input
+                      value={photoDraft}
+                      onChange={(e) => setPhotoDraft(e.target.value)}
+                      placeholder="HTTPS URL фото (или отправьте боту /photo)"
+                      className="flex-1 rounded-lg bg-black/40 border border-white/10 px-2.5 py-1 text-[11px] text-[#f4efe6]"
+                    />
+                    <button
+                      disabled={busy || !photoDraft.trim()}
+                      onClick={() =>
+                        void run(async () => {
+                          await onUpdateProfile({ photo_file_id: photoDraft.trim() });
+                          setEditingPhoto(false);
+                        })
+                      }
+                      className="rounded-lg bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-bold px-2.5 text-[11px]"
+                    >
+                      OK
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Race & Perks */}
@@ -516,6 +672,22 @@ export function ZhivophoneModal({
 
                 <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
                   <span className="font-semibold text-[#d6d0c4]">
+                    Команды в чатах без префикса
+                  </span>
+                  <button
+                    onClick={() =>
+                      void run(() =>
+                        onUpdateProfile({ nonick_cmds: !player.nonick_cmds })
+                      )
+                    }
+                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                  >
+                    {player.nonick_cmds ? "Вкл" : "Выкл"}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                  <span className="font-semibold text-[#d6d0c4]">
                     Звуки интерфейса (SFX)
                   </span>
                   <button
@@ -566,13 +738,74 @@ export function ZhivophoneModal({
                 <p className="text-[11px] text-[#9aa0b4]">
                   Друг получает стартовые $100 вместо $50, а вы — редкий лутбокс!
                 </p>
-                <button
-                  onClick={() => void copyRefLink()}
-                  className="tactile-btn w-full rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 py-2 text-xs font-bold text-[#7ecba1] flex items-center justify-center gap-1.5"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  <span>Скопировать ссылку приглашения</span>
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => void copyRefLink()}
+                    className="tactile-btn flex-1 rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 py-2 text-xs font-bold text-[#7ecba1] flex items-center justify-center gap-1.5"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Скопировать ссылку</span>
+                  </button>
+                  <button
+                    onClick={() => setShowQr((v) => !v)}
+                    className="tactile-btn rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-xs font-bold text-[#f4efe6] flex items-center gap-1"
+                  >
+                    <QrCode className="w-3.5 h-3.5 text-[#efb15c]" />
+                    <span>QR</span>
+                  </button>
+                </div>
+                {showQr && qrDataUrl && (
+                  <div className="rounded-xl bg-white p-2.5 w-fit mx-auto">
+                    <img src={qrDataUrl} alt="QR приглашения" className="h-36 w-36" />
+                  </div>
+                )}
+                {referrals && referrals.invited.length > 0 && (
+                  <div className="pt-1 space-y-1">
+                    <div className="text-[10px] font-bold uppercase text-[#9aa0b4]">
+                      Ваши приглашённые:
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {referrals.invited.map((f) => (
+                        <button
+                          key={f.telegram_id}
+                          onClick={() => onInspectPlayer(f.telegram_id)}
+                          className="rounded-lg bg-white/5 hover:bg-white/10 px-2 py-1 text-[11px] text-[#f4efe6]"
+                        >
+                          {f.race} {f.nickname} (Ур.{f.level})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Danger Zone: Delete Account */}
+              <div className="rounded-2xl bg-rose-500/8 border border-rose-400/20 p-3 flex items-center justify-between gap-2 text-xs">
+                <span className="text-rose-200/80 text-[11px]">Стереть профиль в Живополисе</span>
+                {!confirmDelete ? (
+                  <button
+                    onClick={() => setConfirmDelete(true)}
+                    className="rounded-lg bg-rose-500/20 px-2.5 py-1 font-bold text-rose-200 text-[11px]"
+                  >
+                    Удалить аккаунт
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      disabled={busy}
+                      onClick={() => void run(onDeleteAccount)}
+                      className="rounded-lg bg-rose-500 text-white px-2.5 py-1 font-bold text-[11px]"
+                    >
+                      Подтвердить
+                    </button>
+                    <button
+                      onClick={() => setConfirmDelete(false)}
+                      className="text-[11px] text-[#9aa0b4]"
+                    >
+                      Отмена
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Support / Telegram Stars («Тюленям на чай») */}
@@ -639,8 +872,27 @@ export function ZhivophoneModal({
 
           {/* ACHIEVEMENTS */}
           {app === "achievements" && (
-            <div className="space-y-2">
-              {achievements.map((ach) => (
+            <div className="space-y-3">
+              <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                {["all", ...Array.from(new Set(achievements.map((a) => a.category)))].map(
+                  (cat) => (
+                    <button
+                      key={cat}
+                      onClick={() => setAchCategory(cat)}
+                      className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-bold border ${
+                        achCategory === cat
+                          ? "bg-[#efb15c] text-[#0e1017] border-[#efb15c]"
+                          : "bg-white/5 text-[#d6d0c4] border-white/10"
+                      }`}
+                    >
+                      {ACH_CATEGORY_LABELS[cat] ?? cat}
+                    </button>
+                  )
+                )}
+              </div>
+              {achievements
+                .filter((ach) => achCategory === "all" || ach.category === achCategory)
+                .map((ach) => (
                 <div
                   key={ach.key}
                   className={`rounded-2xl lantern-inset p-3.5 ${
@@ -664,7 +916,7 @@ export function ZhivophoneModal({
                       </p>
                       {ach.special_reward && (
                         <div className="text-[10px] text-[#efb15c] mt-1 font-semibold">
-                          Бонус: редкий предмет ({ach.special_reward})
+                          Бонус: {SPECIAL_REWARD_LABELS[ach.special_reward] ?? ach.special_reward}
                         </div>
                       )}
                       {ach.completion_progress > 0 && !ach.unlocked && (
@@ -1001,6 +1253,14 @@ export function ZhivophoneModal({
                   <span>Завоз в 24/7 через: {fmtTimer(worldState.next_restock_seconds)}</span>
                   <span>Крипта обновится: {fmtTimer(worldState.next_crypto_seconds)}</span>
                 </div>
+                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-white/5">
+                  <span className="text-[#7ecba1]">
+                    Скупка на Рынке: ×{worldState.market_sell_coef ?? 1.5}
+                  </span>
+                  <span className="text-sky-200">
+                    {worldState.seasonal_mode === "winter" ? "❄️ Зимний сезон" : "☀️ Тёплый сезон"}
+                  </span>
+                </div>
               </div>
 
               <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
@@ -1045,6 +1305,53 @@ export function ZhivophoneModal({
                     </span>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* OFFICIAL CHATS & BOT DIRECTORY */}
+          {app === "chats" && (
+            <div className="space-y-3">
+              <div className="rounded-2xl lantern-inset p-4 space-y-2">
+                <div className="text-sm font-bold text-[#efb15c]">
+                  💬 Живополис в Telegram-группах
+                </div>
+                <p className="text-xs text-[#9aa0b4] leading-relaxed">
+                  Добавьте бота в свой групповой чат и введите <code>/start</code> (от админа группы), чтобы превратить чат в штаб клана с играми 🎰, стикерами-действиями и 11 фильтрами модерации!
+                </p>
+                {botUsername && (
+                  <a
+                    href={`https://t.me/${botUsername}?startgroup=clan`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="tactile-btn inline-flex items-center gap-1.5 rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 px-3 py-2 text-xs font-bold text-[#7ecba1]"
+                  >
+                    ➕ Добавить @{botUsername} в группу
+                  </a>
+                )}
+              </div>
+
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2 text-xs">
+                <div className="font-bold text-[#f4efe6]">⚡ Команды и инлайн-фишки:</div>
+                <ul className="space-y-1 text-[11px] text-[#9aa0b4]">
+                  <li>• <code>@{botUsername || "бот"} $100</code> — отправить денежный чек в любой чат</li>
+                  <li>• <code>@{botUsername || "бот"} %50</code> — продать (или <code>%0</code> — подарить) предмет</li>
+                  <li>• <code>/photo</code> в ЛС боту — фото на визитку, <code>/clan_photo</code> — герб клана</li>
+                  <li>• Стикеры в клане: <code>📦</code> <code>🖥</code> <code>💊</code> <code>🔫</code> <code>🧪</code> и <code>🎰</code></li>
+                  <li>• Чат-триггеры (если включены в Паспорте): <code>пинг</code>, <code>баланс</code>, <code>передать 50</code>, <code>пожертвовать 100</code></li>
+                </ul>
+              </div>
+
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                <div className="text-xs font-bold text-[#f4efe6]">🐾 Расы и характеры Живополиса:</div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {races.map((r) => (
+                    <div key={r.key} className="rounded-xl bg-black/30 px-3 py-2 text-[11px]">
+                      <span className="font-bold text-[#efb15c]">{r.emoji} {r.ru_name}</span>
+                      <span className="text-[#9aa0b4]"> — {r.perk_title}: {r.perk_desc}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}

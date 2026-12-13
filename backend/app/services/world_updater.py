@@ -6,8 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from ..db.models import CryptoRate, LifeEvent, MarketListing, User, WorldState
-from ..game_data import LIMITED_ITEMS
-from .notify_service import notify_player_if_enabled
+from ..game_data import ITEMS, LIMITED_ITEMS
+from .notify_service import notify_player_if_enabled, tglog
 from .user_service import add_inventory_item, ensure_world_initialized
 
 
@@ -60,27 +60,50 @@ async def run_world_tick(db: AsyncSession, force: bool = False) -> dict[str, boo
             flag_modified(rate, "history_json")
         world.last_crypto_update_at = now
         results["updated_crypto"] = True
+        await tglog("📈 Обновлён курс криптовалют в Живополисе.", "#crypto_change")
 
-    # 3. Remove market listings older than 7 days
+    # 3. Remove market listings older than 7 days & notify sellers
     last_cleanup = _ensure_aware(world.last_market_cleanup_at)
     if force or last_cleanup is None or (now - last_cleanup) >= timedelta(hours=24):
         cutoff = now - timedelta(days=7)
         listings = (await db.execute(select(MarketListing))).scalars().all()
+        expired_sellers: list[tuple[int, str]] = []
         for listing in listings:
             created = _ensure_aware(listing.created_at)
             if created and created < cutoff:
                 await add_inventory_item(
                     db, listing.seller_id, listing.item_key, listing.quantity
                 )
+                idef = ITEMS.get(listing.item_key)
+                label = f"{idef.emoji} {idef.ru_name}" if idef else listing.item_key
+                msg = (
+                    f"⏳ Ваш товар {label} x{listing.quantity} снят с Барахолки по истечении 7 дней "
+                    "и возвращён в рюкзак."
+                )
+                db.add(LifeEvent(user_id=listing.seller_id, category="market", text=msg))
+                expired_sellers.append((listing.seller_id, msg))
                 await db.delete(listing)
         world.last_market_cleanup_at = now
         results["cleaned_listings"] = True
+        for sid, msg in expired_sellers:
+            seller_obj = await db.get(User, sid)
+            if seller_obj is not None:
+                await notify_player_if_enabled(seller_obj, msg)
 
-    # 4. Update 7-day weather forecast once every 24h
+    # 4. Update 7-day seasonal weather forecast once every 24h (winter vs warm months)
     last_weather = _ensure_aware(world.last_weather_update_at)
     if force or last_weather is None or (now - last_weather) >= timedelta(hours=24):
         current_code = world.weather_code or "0000000"
-        next_digit = str(random.choices([0, 1, 2, 3, 4, 5], weights=[35, 25, 20, 10, 7, 3])[0])
+        target_day = now + timedelta(days=6)
+        is_winter = target_day.month in (12, 1, 2)
+        if is_winter:
+            next_digit = str(
+                random.choices([0, 1, 3, 4, 5], weights=[35, 25, 30, 5, 5])[0]
+            )
+        else:
+            next_digit = str(
+                random.choices([0, 1, 2, 4, 5], weights=[35, 25, 28, 8, 4])[0]
+            )
         world.weather_code = (current_code[1:] + next_digit).ljust(7, "0")[:7]
         world.last_weather_update_at = now
         results["updated_weather"] = True

@@ -201,6 +201,23 @@ export function SceneHub({
 
         {/* Living Neighborhood Actions */}
         <div className="p-4 space-y-2.5">
+          {player.delivery_place && player.delivery_deadline_at && (() => {
+            const leftSec = Math.max(
+              0,
+              Math.floor((new Date(player.delivery_deadline_at).getTime() - Date.now()) / 1000)
+            );
+            return leftSec > 0 ? (
+              <div className="rounded-xl bg-[#efb15c]/12 border border-[#efb15c]/30 px-3 py-2 text-[11px] text-[#f4efe6] flex items-center justify-between gap-2">
+                <span className="truncate">
+                  🍕 Заказ пиццы → <b className="text-[#efb15c]">{player.delivery_place}</b>
+                </span>
+                <span className="shrink-0 font-mono-num font-bold text-[#7ecba1]">
+                  {Math.floor(leftSec / 60)}:{String(leftSec % 60).padStart(2, "0")}
+                </span>
+              </div>
+            ) : null;
+          })()}
+
           {weatherRisk.hint && (
             <div className="rounded-xl bg-sky-500/10 border border-sky-400/20 px-3 py-2 text-[11px] text-sky-200 flex items-center justify-between gap-2">
               <span>

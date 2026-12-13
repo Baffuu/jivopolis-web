@@ -74,7 +74,10 @@ def to_player_response(player: User) -> PlayerResponse:
         rank=player.rank,
         is_ready=player.is_ready,
         notifications_enabled=getattr(player, "notifications_enabled", True),
+        photo_file_id=player.photo_file_id,
+        inviter_id=player.inviter_id,
         created_at=player.created_at,
+        last_seen_at=player.last_seen_at,
         total_jackpots=player.total_jackpots,
         gears_today=player.gears_today,
     )

@@ -352,4 +352,8 @@ LOCATIONS: list[LocationDef] = [
     LocationDef(key="fishing", name="🎣 Рыболовная тоня", description="Здесь можно поймать рыбу и сокровища", place="Морской", category="Добыча ресурсов"),
     LocationDef(key="oscar_shop", name="🛍 Лавка дяди Оскара", description="Здесь можно купить полезные вещи за минеральные ресурсы", place="Деревня Остинт", category="Торговля"),
     LocationDef(key="owlpizza", name="🍕 Пиццерия", description="Работа доставщиком пиццы и покупка пиццы", place="Жодино", category="Заработок"),
+    LocationDef(key="exchange_center", name="📊 Биржа Живополиса", description="Главная криптобиржа округа на Площади Админов", place="Площадь Админов", category="Торговля"),
+    LocationDef(key="admin_street", name="☕ Админская улица", description="Тихий квартал разработчиков — можно поддержать проект чаем", place="Админская улица", category="Прочее"),
+    LocationDef(key="med_institute", name="🏫 Котайский Мединститут", description="Медицинский институт — медосмотр, здоровье и викторины", place="Котайский Мединститут", category="Образование"),
+    LocationDef(key="history_museum", name="🏛 Исторический музей", description="Архивы основания Живополиса и памятные реликвии", place="Историческая", category="Прочее"),
 ]

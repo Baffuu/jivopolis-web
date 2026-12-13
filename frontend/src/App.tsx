@@ -135,7 +135,7 @@ export function App() {
       api.getCrypto(),
       api.getActivitiesStatus(),
       api.getLifeFeed(),
-      api.listClans(placeHint),
+      api.listClans(placeHint, undefined, true),
     ]);
     setInventory(inv);
     setAchievements(ach);
@@ -444,6 +444,9 @@ export function App() {
               pushNotices([err instanceof Error ? err.message : "Ошибка"]);
             }
           }}
+          onOpenTransit={() => setShowTransit(true)}
+          onOpenRadio={() => setPhoneState({ app: "radio" })}
+          onOpenPhone={() => setPhoneState({ app: "home" })}
         />
       )}
 
@@ -601,6 +604,9 @@ export function App() {
               pushNotices([err instanceof Error ? err.message : "Ошибка"]);
             }
           }}
+          onVisitLocation={async (locationKey) => {
+            await withAction(() => api.visitLocation(locationKey));
+          }}
         />
       )}
 
@@ -653,6 +659,17 @@ export function App() {
           }}
           onSyncClanAction={syncActionResult}
           onNotify={(msg) => pushNotices([msg])}
+          onDeleteAccount={async () => {
+            try {
+              await api.deleteAccount();
+              setPhoneState(null);
+              setPlayer(null);
+              setAuth((prev) => (prev ? { ...prev, registered: false, player: null } : prev));
+              pushNotices(["Аккаунт удалён"]);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка удаления"]);
+            }
+          }}
           onInspectPlayer={(id) => {
             setPhoneState(null);
             setInspectTargetId(id);

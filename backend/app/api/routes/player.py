@@ -1,23 +1,26 @@
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi.responses import RedirectResponse
 from aiogram.types import LabeledPrice
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...core.config import Settings, get_settings
+from ...core.security import TelegramUser
 from ...db import get_db
 from ...db.models import User, UserAchievement
-from ...game_data import ACHIEVEMENTS, ITEMS, RACES, RESOURCES
-from ...services.notify_service import get_active_bot
+from ...game_data import ACHIEVEMENTS, ITEMS, LIMITED_ITEMS, RACES, RESOURCES
+from ...services.notify_service import get_active_bot, tglog
 from ...services.user_service import (
     eat_food,
+    ensure_world_initialized,
     get_inventory_map,
     get_leaderboard,
     respawn_player,
     set_mask,
 )
-from ..deps import get_active_player, get_current_player
+from ..deps import get_active_player, get_current_player, get_current_tg_user
 from ..schemas import (
     AchievementEntryResponse,
     ActionResultResponse,
@@ -40,13 +43,26 @@ async def get_profile(
     return to_player_response(player)
 
 
+_RESOURCE_EMOJIS: dict[str, str] = {
+    "cobble": "🪨",
+    "coal": "🌑",
+    "iron": "⚙️",
+    "gold": "🪙",
+    "gem": "💎",
+    "topaz": "🔶",
+}
+
+
 @router.patch("/profile", response_model=PlayerResponse)
 async def update_profile(
     payload: UpdateProfileRequest,
     player: User = Depends(get_current_player),
+    tg_user: TelegramUser = Depends(get_current_tg_user),
     db: AsyncSession = Depends(get_db),
 ) -> PlayerResponse:
-    if payload.nickname is not None:
+    if payload.reset_nickname:
+        player.nickname = (tg_user.full_name or "Житель").strip()[:64] or "Житель"
+    elif payload.nickname is not None:
         clean_nick = payload.nickname.strip()
         if not clean_nick:
             raise HTTPException(
@@ -54,7 +70,9 @@ async def update_profile(
                 detail="Имя не может быть пустым",
             )
         player.nickname = clean_nick
-    if payload.bio is not None:
+    if payload.clear_bio:
+        player.bio = "пусто"
+    elif payload.bio is not None:
         player.bio = payload.bio.strip() or "пусто"
     if payload.profile_type is not None:
         player.profile_type = payload.profile_type
@@ -64,6 +82,16 @@ async def update_profile(
         player.is_ready = payload.is_ready
     if payload.notifications_enabled is not None:
         player.notifications_enabled = payload.notifications_enabled
+    if payload.clear_photo:
+        player.photo_file_id = None
+    elif payload.photo_file_id is not None:
+        clean_photo = payload.photo_file_id.strip()
+        if clean_photo and not clean_photo.startswith(("https://", "http://")):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Укажите корректную https-ссылку на фото или отправьте фото боту командой /photo",
+            )
+        player.photo_file_id = clean_photo or None
     if payload.race is not None:
         if payload.race not in RACES:
             raise HTTPException(
@@ -77,12 +105,60 @@ async def update_profile(
     return to_player_response(player)
 
 
+@router.delete("/account")
+async def delete_account(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, object]:
+    """Delete player account permanently (matches legacy delete_account)."""
+    uid = player.telegram_id
+    nick = player.nickname
+    await db.delete(player)
+    await db.commit()
+    await tglog(f"😥 Аккаунт удалён: {nick} (<code>{uid}</code>)", "#delete_account")
+    return {"deleted": True, "telegram_id": uid}
+
+
+@router.get("/photo/{telegram_id}")
+async def get_player_photo(
+    telegram_id: int,
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Serve user's Telegram photo_file_id or external URL safely."""
+    target = await db.get(User, telegram_id)
+    if target is None or not target.photo_file_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фото не установлено")
+    pid = target.photo_file_id
+    if pid.startswith(("https://", "http://")):
+        return RedirectResponse(url=pid)
+    bot = get_active_bot()
+    if bot is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Бот не активен")
+    try:
+        file_info = await bot.get_file(pid)
+        if not file_info.file_path:
+            raise RuntimeError("Empty Telegram file path")
+        buf = await bot.download_file(file_info.file_path)
+        data = buf.read() if buf is not None else b""
+        if not data:
+            raise RuntimeError("Empty downloaded photo")
+        return Response(
+            content=data,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, max-age=300"},
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фото недоступно") from exc
+
+
 @router.get("/inventory", response_model=list[InventoryEntryResponse])
 async def get_inventory(
     player: User = Depends(get_current_player),
     db: AsyncSession = Depends(get_db),
 ) -> list[InventoryEntryResponse]:
     inv = await get_inventory_map(db, player.telegram_id)
+    world = await ensure_world_initialized(db)
+    stock_map = world.limited_stock_json or {}
     entries: list[InventoryEntryResponse] = []
     for key, qty in inv.items():
         if key in ITEMS:
@@ -97,6 +173,7 @@ async def get_inventory(
                     type_param=item.type_param,
                     cost=item.cost,
                     description=item.description,
+                    limited_stock_left=stock_map.get(key) if key in LIMITED_ITEMS else None,
                 )
             )
         elif key in RESOURCES:
@@ -106,10 +183,11 @@ async def get_inventory(
                     item_key=key,
                     quantity=qty,
                     ru_name=res.ru_name,
-                    emoji="🪨",
+                    emoji=_RESOURCE_EMOJIS.get(key, "🪨"),
                     type="resource",
                     cost=res.cost,
                     description="Ресурс из шахты",
+                    limited_stock_left=None,
                 )
             )
     return entries

@@ -800,3 +800,73 @@ async def spin_casino(db: AsyncSession, player: User) -> tuple[User, dict[str, A
     await db.commit()
     await db.refresh(player)
     return player, {"roll": roll, "prize": prize, "jackpot": jackpot}, events
+
+
+MUSEUM_LORE_FACTS: tuple[str, ...] = (
+    "📜 В 2019 году основатели Живополиса проложили первую линию метро от Крайнего Севера до Вокзальной.",
+    "🚂 Пригородные поезда изначально возили только руду из Агзамогорска и Глинянки на завод Уголь.",
+    "🦆 Торговцы Остинта когда-то обменивали сапфиры на домашние багеты — так родилась Лавка дяди Оскара.",
+    "🎭 Все звериные маски Живополиса вырезаются вручную мастерами Зоопарка и Ботанического сада.",
+    "🍕 Пиццерия Жодино доставляла заказы даже через метель — рекорд маршрута составил 6 минут 40 секунд.",
+    "📻 Дикторы радио 71.0 FM вещают из секретной студии на углу Админской улицы и Площади Админов.",
+)
+
+DEV_QUOTES: tuple[str, ...] = (
+    "☕ На Админской улице пахнет свежим кофе и компиляцией без ворнингов.",
+    "🐈 Кто-то нарисовал мелом на асфальте кота в карнавальной маске и подписал «71.0 FM».",
+    "💻 Разработчики спорят у скамейки: что круче — 100% точность рулетки или живой голос диктора.",
+    "🎹 Из открытого окна доносится синтезаторный джингл вечернего выпуска новостей Живополиса.",
+)
+
+
+async def visit_special_location(
+    db: AsyncSession, player: User, location_key: str
+) -> tuple[User, list[str]]:
+    """Handle interactive visits to Exchange Center, Admin Street, Med Institute, and History Museum."""
+    _check_not_in_transit(player)
+    now = datetime.now(timezone.utc)
+
+    if location_key == "med_institute":
+        if player.current_place != "Котайский Мединститут":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вы не в Котайском Мединституте")
+        await _check_and_set_cooldown(db, player.telegram_id, "visit_med_institute", 20 * 60)
+        fee = 0 if player.health < 40 else 8
+        if fee > 0 and player.balance < fee:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Нужно ${fee} за медосмотр")
+        player.balance -= fee
+        player.health = min(100, player.health + 20)
+        player.xp += 1
+        player.level = compute_level(player.xp)
+        fee_note = "бесплатно по льготе" if fee == 0 else f"за ${fee}"
+        msg = f"🩺 Вы прошли медосмотр {fee_note}: +20 ❤️, +1 XP!"
+    elif location_key == "history_museum":
+        if player.current_place != "Историческая":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Музей находится на остановке Историческая")
+        await _check_and_set_cooldown(db, player.telegram_id, "visit_history_museum", 45 * 60)
+        player.xp += 2
+        player.level = compute_level(player.xp)
+        fact = random.choice(MUSEUM_LORE_FACTS)
+        msg = f"🏛 {fact} (+2 XP)"
+    elif location_key == "exchange_center":
+        if player.current_place != "Площадь Админов":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Биржа находится на Площади Админов")
+        await _check_and_set_cooldown(db, player.telegram_id, "visit_exchange_center", 30 * 60)
+        world = await ensure_world_initialized(db)
+        player.xp += 1
+        player.level = compute_level(player.xp)
+        trend = "📈 курс держится уверенно" if world.crypto_price >= 50 else "📉 аналитики ждут отскока"
+        msg = f"📊 Бюллетень биржи: 1 ЖВК = ${world.crypto_price} ({trend}). +1 XP"
+    elif location_key == "admin_street":
+        if player.current_place != "Админская улица":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Прогулка доступна на Админской улице")
+        await _check_and_set_cooldown(db, player.telegram_id, "visit_admin_street", 30 * 60)
+        player.xp += 1
+        player.level = compute_level(player.xp)
+        msg = f"{random.choice(DEV_QUOTES)} (+1 XP)"
+    else:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Локация не найдена")
+
+    record_life_event(db, player.telegram_id, "life", msg)
+    await db.commit()
+    await db.refresh(player)
+    return player, [msg]

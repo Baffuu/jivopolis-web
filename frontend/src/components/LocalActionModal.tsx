@@ -45,6 +45,7 @@ interface Props {
   onRobBank: () => Promise<void>;
   onFightArena: (opponentKey: string, stance: "strike" | "guard" | "trick") => Promise<void>;
   onToggleReady: (ready: boolean) => Promise<void>;
+  onVisitLocation: (locationKey: string) => Promise<void>;
 }
 
 function GearsDiagram({ question }: { question: string }) {
@@ -100,6 +101,7 @@ export function LocalActionModal({
   onRobBank,
   onFightArena,
   onToggleReady,
+  onVisitLocation,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [quiz, setQuiz] = useState<QuizChallenge | null>(null);
@@ -950,6 +952,64 @@ export function LocalActionModal({
               </div>
             </div>
           )}
+
+          {/* Новые локации города (Биржа, Админская улица, Мединститут, Музей) */}
+          {loc &&
+            ["exchange_center", "admin_street", "med_institute", "history_museum"].includes(
+              loc.key
+            ) && (
+              <div className="rounded-2xl lantern-inset p-4 space-y-3">
+                <div className="text-sm font-bold text-[#f4efe6]">{loc.name}</div>
+                <p className="text-xs text-[#9aa0b4] leading-relaxed">
+                  {loc.description}
+                </p>
+                {(() => {
+                  const cdSec = cds[`visit_${loc.key}`] ?? 0;
+                  const metaMap: Record<string, { btn: string; sub: string }> = {
+                    exchange_center: {
+                      btn: "📊 Биржевой бюллетень (+1 XP)",
+                      sub: "Свежая сводка курса ЖВК прямо с Площади Админов.",
+                    },
+                    admin_street: {
+                      btn: "☕ Заглянуть к разработчикам (+1 XP)",
+                      sub: "Пасхалки, кофе и атмосферные зарисовки квартала.",
+                    },
+                    med_institute: {
+                      btn:
+                        player.health < 40
+                          ? "🩺 Бесплатный медосмотр (+20 ❤️, +1 XP)"
+                          : "🩺 Экспресс-медосмотр ($8 · +20 ❤️, +1 XP)",
+                      sub: "Лечебная диагностика и восстановление здоровья для гостей.",
+                    },
+                    history_museum: {
+                      btn: "🏛 Изучить архивы Живополиса (+2 XP)",
+                      sub: "Редкие исторические заметки об основании районов и традициях.",
+                    },
+                  };
+                  const cfg = metaMap[loc.key];
+                  return (
+                    <>
+                      <div className="text-[11px] text-[#7ecba1]">{cfg.sub}</div>
+                      <button
+                        disabled={
+                          busy ||
+                          cdSec > 0 ||
+                          (loc.key === "med_institute" &&
+                            player.health >= 40 &&
+                            player.balance < 8)
+                        }
+                        onClick={() => void run(() => onVisitLocation(loc.key))}
+                        className="tactile-btn w-full rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-3 text-xs"
+                      >
+                        {cdSec > 0
+                          ? `Перерыв (${Math.ceil(cdSec / 60)} мин)`
+                          : cfg.btn}
+                      </button>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
         </div>
       </div>
     </div>

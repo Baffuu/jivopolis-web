@@ -4,6 +4,7 @@ export interface Player {
   bio: string;
   race: string;
   mask_item_key: string | null;
+  photo_file_id?: string | null;
   display_emoji: string;
   profile_type: "public" | "private";
   nonick_cmds: boolean;
@@ -29,6 +30,8 @@ export interface Player {
   rank: number;
   is_ready: boolean;
   notifications_enabled?: boolean;
+  inviter_id?: number | null;
+  last_seen_at?: string | null;
   created_at?: string | null;
   total_jackpots: number;
   gears_today: number;
@@ -51,6 +54,7 @@ export interface InventoryEntry {
   type_param?: number | null;
   cost: number;
   description: string | null;
+  limited_stock_left?: number | null;
 }
 
 export interface AchievementEntry {
@@ -125,6 +129,8 @@ export interface WorldState {
   limited_stock: Record<string, number>;
   next_restock_seconds?: number;
   next_crypto_seconds?: number;
+  market_sell_coef?: number;
+  seasonal_mode?: string;
   crypto_rates: {
     crypto_key: string;
     current_value: number;
@@ -159,6 +165,8 @@ export interface TransportModeOption {
   locked_reason: string | null;
   current_line?: number;
   current_line_name?: string;
+  line_is_citylines?: boolean;
+  route_stops?: string[];
   transfers?: { line_index: number; name: string }[];
   destinations: TravelDestination[];
 }
@@ -382,6 +390,7 @@ export interface PublicPlayerCard {
   telegram_id: number;
   nickname: string;
   race: string;
+  photo_file_id?: string | null;
   display_emoji: string;
   profile_type: string;
   bio: string;
@@ -397,6 +406,8 @@ export interface PublicPlayerCard {
   rank: number;
   home_summary: string | null;
   clan_name: string | null;
+  inviter_id?: number | null;
+  inviter_nickname?: string | null;
   created_at: string;
   last_seen_at: string;
 }
@@ -439,9 +450,16 @@ export interface ClanDetail {
   hq_place: string | null;
   address: number | null;
   description: string | null;
+  invite_link?: string | null;
+  photo_file_id?: string | null;
   cows: number;
   addon_location: boolean;
   addon_gameclub: boolean;
+  game_timeout?: number;
+  withdraw_ready_in?: number;
+  lootbox_ready_in?: number;
+  filters?: Record<string, boolean>;
+  filter_labels?: Record<string, string>;
   buildings: {
     key: string;
     name: string;
@@ -449,6 +467,10 @@ export interface ClanDetail {
     cost: number;
     built: boolean;
     level: number;
+    max_level?: number;
+    admins_only?: boolean;
+    upgrade_cost?: number | null;
+    sell_refund?: number;
   }[];
   members: {
     telegram_id: number;

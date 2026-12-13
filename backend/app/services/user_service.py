@@ -17,6 +17,7 @@ from ..db.models import (
     WorldState,
 )
 from ..game_data import ACHIEVEMENTS, ITEMS, LEVEL_THRESHOLDS, RACES
+from .notify_service import notify_user_dm, tglog
 
 
 def format_achievement_events(keys: list[str]) -> list[str]:
@@ -118,6 +119,16 @@ async def register_user(
         rank=initial_rank,
         inviter_id=valid_inviter_id,
     )
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+    await tglog(f"🦎 Новый житель: <b>{clean_nick}</b> (<code>{tg_user.id}</code>, {race})", "#user_signup")
+    if valid_inviter_id is not None:
+        await notify_user_dm(
+            valid_inviter_id,
+            f"👼 Житель <b>{clean_nick}</b> зарегистрировался по вашей ссылке! Вам начислен 📦 Лутбокс.",
+        )
+    return user
     db.add(user)
     db.add(
         LifeEvent(
@@ -434,7 +445,11 @@ async def get_leaderboard(db: AsyncSession, limit: int = 10) -> list[User]:
     rows = (
         await db.execute(
             select(User)
-            .where(User.profile_type == "public", User.is_banned.is_(False))
+            .where(
+                User.profile_type == "public",
+                User.is_banned.is_(False),
+                User.rank == 0,
+            )
             .order_by(desc(User.balance))
             .limit(limit)
         )

@@ -18,6 +18,10 @@ class UpdateProfileRequest(BaseModel):
     race: str | None = None
     is_ready: bool | None = None
     notifications_enabled: bool | None = None
+    photo_file_id: str | None = Field(default=None, max_length=256)
+    reset_nickname: bool = False
+    clear_bio: bool = False
+    clear_photo: bool = False
 
 
 class MaskRequest(BaseModel):
@@ -59,7 +63,10 @@ class PlayerResponse(BaseModel):
     rank: int
     is_ready: bool = True
     notifications_enabled: bool = True
+    photo_file_id: str | None = None
+    inviter_id: int | None = None
     created_at: datetime | None = None
+    last_seen_at: datetime | None = None
     total_jackpots: int = 0
     gears_today: int = 0
 
@@ -81,6 +88,7 @@ class InventoryEntryResponse(BaseModel):
     type_param: int | None = None
     cost: int
     description: str | None
+    limited_stock_left: int | None = None
 
 
 class AchievementEntryResponse(BaseModel):

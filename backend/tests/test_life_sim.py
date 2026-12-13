@@ -333,3 +333,291 @@ async def test_db_beta_allowlist_service(
         assert len(entries["db_entries"]) == 1  # type: ignore[arg-type]
         assert await remove_beta_user(db, 22222) is True
         assert await is_user_allowed_db(db, cfg, 11111) is True
+
+
+@pytest.mark.asyncio
+async def test_legacy_clan_full_lifecycle(
+    life_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, session_factory = life_client
+    h_lead = {"X-Dev-User-Id": "600101"}
+    h_mate = {"X-Dev-User-Id": "600102"}
+
+    # Level-0 player can create a PRIVATE clan
+    r1 = await client.post("/api/auth/register", headers=h_lead, json={"nickname": "Атаман", "race": "🐱"})
+    assert r1.status_code == 200
+    r2 = await client.post("/api/auth/register", headers=h_mate, json={"nickname": "Боец", "race": "🐶"})
+    assert r2.status_code == 200
+
+    priv = await client.post(
+        "/api/clans/create",
+        headers=h_lead,
+        json={"name": "Тайная Ложа", "description": "Секрет", "is_public": False},
+    )
+    assert priv.status_code == 200
+    assert priv.json()["clan"]["clan_type"] == "private"
+    clan_id = priv.json()["clan"]["clan_id"]
+
+    # Private clan rejects join
+    assert (await client.post(f"/api/clans/{clan_id}/join", headers=h_mate)).status_code == 403
+
+    # Level up leader to 5, edit profile to public, deposit $4000
+    async with session_factory() as db:
+        lead = await db.get(User, 600101)
+        assert lead is not None
+        lead.level = 6
+        lead.xp = 300
+        lead.balance = 5000
+        await db.commit()
+
+    ed = await client.patch(
+        "/api/clans/profile",
+        headers=h_lead,
+        json={
+            "name": "Открытая Ложа",
+            "clan_type": "public",
+            "invite_link": "@testclanchat",
+            "game_timeout": 15,
+        },
+    )
+    assert ed.status_code == 200
+    assert ed.json()["clan"]["invite_link"] == "https://t.me/testclanchat"
+    assert ed.json()["clan"]["game_timeout"] == 15
+
+    assert (await client.post(f"/api/clans/{clan_id}/join", headers=h_mate)).status_code == 200
+    assert (await client.post("/api/clans/donate", headers=h_lead, json={"amount": 4000})).status_code == 200
+
+    # Buy addons + filter + district gating check
+    assert (await client.post("/api/clans/addon/addon_location", headers=h_lead)).status_code == 200
+    assert (await client.post("/api/clans/addon/addon_gameclub", headers=h_lead)).status_code == 200
+    district_clans = (await client.get("/api/clans/?place=%D0%92%D0%BE%D0%BA%D0%B7%D0%B0%D0%BB%D1%8C%D0%BD%D0%B0%D1%8F&district_only=true")).json()
+    assert any(c["clan_id"] == clan_id for c in district_clans)
+
+    # Mail build (700) + upgrade L1->L2 (800) + sell mail (refund 750)
+    assert (await client.post("/api/clans/buildings/mail", headers=h_lead)).status_code == 200
+    up = await client.post("/api/clans/buildings/mail/upgrade", headers=h_lead)
+    assert up.status_code == 200
+    mail_b = next(b for b in up.json()["clan"]["buildings"] if b["key"] == "mail")
+    assert mail_b["level"] == 2
+    assert mail_b["sell_refund"] == 750
+    bal_before_sell = up.json()["clan"]["balance"]
+    sold_b = await client.delete("/api/clans/buildings/mail", headers=h_lead)
+    assert sold_b.status_code == 200
+    assert sold_b.json()["clan"]["balance"] == bal_before_sell + 750
+
+    # Clan GameClub spin 50/50 split on roll=64 ($150 total -> +75 player, +75 clan)
+    monkeypatch.setattr("random.randint", lambda a, b: 64)
+    before_p = sold_b.json()["player"]["balance"]
+    before_c = sold_b.json()["clan"]["balance"]
+    sp = await client.post("/api/clans/casino/spin", headers=h_lead)
+    assert sp.status_code == 200
+    assert sp.json()["spin"]["total_win"] == 150
+    assert sp.json()["player"]["balance"] == before_p + 75
+    assert sp.json()["clan"]["balance"] == before_c + 75
+
+    # Withdraw up to 50% + cooldown enforcement
+    half = sp.json()["clan"]["balance"] // 2
+    assert (await client.post("/api/clans/withdraw", headers=h_lead, json={"amount": half + 1})).status_code == 400
+    assert (await client.post("/api/clans/withdraw", headers=h_lead, json={"amount": half})).status_code == 200
+    assert (await client.post("/api/clans/withdraw", headers=h_lead, json={"amount": 1})).status_code == 400
+
+    # Filter toggle, call members, sell addon, demolish HQ, disband clan
+    flt = await client.patch("/api/clans/filters", headers=h_lead, json={"filter_key": "links", "enabled": True})
+    assert flt.status_code == 200
+    assert flt.json()["clan"]["filters"]["links"] is True
+
+    called_ids: list[int] = []
+    from backend.app.services import clan_service
+
+    async def _fake_dm(uid: int, txt: str, **_kwargs):
+        called_ids.append(uid)
+        return True
+
+    monkeypatch.setattr(clan_service, "notify_user_dm", _fake_dm)
+    call_res = await client.post("/api/clans/call", headers=h_lead)
+    assert call_res.status_code == 200
+    assert 600102 in called_ids
+
+    assert (await client.delete("/api/clans/addon/addon_location", headers=h_lead)).status_code == 200
+    dem = await client.post("/api/clans/hq/demolish", headers=h_lead)
+    assert dem.status_code == 200
+    assert dem.json()["clan"]["hq_place"] is None
+
+    disb = await client.delete("/api/clans/mine", headers=h_lead)
+    assert disb.status_code == 200
+    assert disb.json()["player"]["clan_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_world_economy_tickets_bazaar_locations_and_account(
+    life_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, session_factory = life_client
+    h1 = {"X-Dev-User-Id": "600201"}
+    h2 = {"X-Dev-User-Id": "600202"}
+
+    await client.post("/api/auth/register", headers=h1, json={"nickname": "Путник", "race": "🐱"})
+    await client.post("/api/auth/register", headers=h2, json={"nickname": "Скупщик", "race": "🦝"})
+
+    ws = (await client.get("/api/world/state")).json()
+    assert ws["market_sell_coef"] == 1.5
+    assert ws["seasonal_mode"] in {"winter", "warm"}
+
+    # Travel options include full route_stops on metro
+    opts = (await client.get("/api/travel/options", headers=h1)).json()
+    metro = next(m for m in opts["modes"] if m["mode"] == "metro")
+    assert len(metro.get("route_stops", [])) >= 10
+
+    # 50% ticket tax to world treasury
+    treasury_before = ws["treasury"]
+    async with session_factory() as db:
+        u1 = await db.get(User, 600201)
+        u2 = await db.get(User, 600202)
+        assert u1 is not None and u2 is not None
+        u1.balance = 500
+        u2.balance = 500
+        await add_inventory_item(db, 600201, "apple", 2)
+        await db.commit()
+    metro_cost = next(t["cost"] for t in opts["tickets"] if t["key"] == "metrotoken")
+    t_res = await client.post("/api/travel/tickets/buy", headers=h1, json={"item_key": "metrotoken", "quantity": 2})
+    assert t_res.status_code == 200
+    ws_after = (await client.get("/api/world/state")).json()
+    assert ws_after["treasury"] == treasury_before + (metro_cost * 2) // 2
+
+    # Bazaar buy sends DM & 7-day cleanup notifies seller
+    lst = await client.post("/api/economy/market/list", headers=h1, json={"item_key": "apple", "quantity": 1, "price": 25})
+    assert lst.status_code == 200
+    lot_id = lst.json()["id"]
+
+    dm_log: list[tuple[int, str]] = []
+    from backend.app.services import economy_service
+
+    async def _rec_dm_player(target, msg: str):
+        dm_log.append((target.telegram_id, msg))
+        return True
+
+    monkeypatch.setattr(economy_service, "notify_player_if_enabled", _rec_dm_player)
+
+    buy = await client.post(f"/api/economy/market/{lot_id}/buy", headers=h2)
+    assert buy.status_code == 200
+    assert any(uid == 600201 for uid, _ in dm_log)
+
+    # New location visits
+    async with session_factory() as db:
+        u1 = await db.get(User, 600201)
+        assert u1 is not None
+        u1.current_place = "Историческая"
+        u1.health = 50
+        await db.commit()
+    assert (await client.post("/api/activities/visit/history_museum", headers=h1)).status_code == 200
+
+    async with session_factory() as db:
+        u1 = await db.get(User, 600201)
+        assert u1 is not None
+        u1.current_place = "Котайский Мединститут"
+        await db.commit()
+    med = await client.post("/api/activities/visit/med_institute", headers=h1)
+    assert med.status_code == 200
+    assert med.json()["player"]["health"] == 70
+
+    # Profile reset nick, clear bio, custom photo, nonick toggle, account deletion
+    p1 = await client.patch(
+        "/api/player/profile",
+        headers=h1,
+        json={"bio": "Тест", "photo_file_id": "https://example.com/a.jpg", "nonick_cmds": True},
+    )
+    assert p1.status_code == 200
+    assert p1.json()["nonick_cmds"] is True
+    assert p1.json()["photo_file_id"] == "https://example.com/a.jpg"
+
+    p2 = await client.patch(
+        "/api/player/profile",
+        headers=h1,
+        json={"reset_nickname": True, "clear_bio": True, "clear_photo": True},
+    )
+    assert p2.status_code == 200
+    assert p2.json()["bio"] == "пусто"
+    assert p2.json()["photo_file_id"] is None
+
+    dl = await client.delete("/api/player/account", headers=h1)
+    assert dl.status_code == 200
+    assert (await client.get("/api/auth/me", headers=h1)).json()["registered"] is False
+
+
+@pytest.mark.asyncio
+async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
+    life_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from backend.app.services.bot_ops_service import (
+        bind_or_get_group_clan,
+        buy_bot_inline_slot,
+        check_clan_message_filter,
+        claim_bot_cheque,
+        handle_group_nonick_command,
+        parse_cheque_query,
+        parse_inline_slot_query,
+        roll_group_gameclub_dice,
+    )
+
+    assert parse_cheque_query("$250") == 250
+    assert parse_cheque_query("hello") is None
+    assert parse_inline_slot_query("%0 -b") == (0, True)
+    assert parse_inline_slot_query("%75") == (75, False)
+
+    assert check_clan_message_filter({"links": True}, {"links": True}) == "links"
+    assert check_clan_message_filter({"sticker": True}, {"links": True}) is None
+
+    client, session_factory = life_client
+    r_m = await client.post("/api/auth/register", headers={"X-Dev-User-Id": "700101"}, json={"nickname": "Мастер", "race": "🦝"})
+    assert r_m.status_code == 200
+    r_g = await client.post("/api/auth/register", headers={"X-Dev-User-Id": "700102"}, json={"nickname": "Гость", "race": "🐱"})
+    assert r_g.status_code == 200
+
+    async with session_factory() as db:
+        u1 = await db.get(User, 700101)
+        u2 = await db.get(User, 700102)
+        assert u1 is not None and u2 is not None
+        u1.balance = 500
+        u1.level = 5
+        u1.nonick_cmds = True
+        u2.balance = 100
+        await add_inventory_item(db, 700101, "apple", 1)
+        await db.commit()
+
+        # Bind Telegram group clan + roll GameClub 777 dice
+        clan, created, _ = await bind_or_get_group_clan(db, -100999888, "Чат Тест", u1)
+        assert created is True
+        clan.addon_gameclub = True
+        await db.commit()
+
+        handled, spin_txt = await roll_group_gameclub_dice(db, u1, -100999888, 64)
+        assert handled is True and "150" in spin_txt
+        await db.refresh(u1)
+        await db.refresh(clan)
+        assert clan.balance == 75
+        assert u1.balance == 575
+
+        # Claim cheque once, double-claim rejected
+        ok1, _ = await claim_bot_cheque(db, u2, "chk_hash_1", 700101, 50)
+        assert ok1 is True
+        ok2, _ = await claim_bot_cheque(db, u2, "chk_hash_1", 700101, 50)
+        assert ok2 is False
+        await db.refresh(u2)
+        assert u2.balance == 150
+
+        # Buy inline slot (%0 giveaway / %30 sale)
+        ok_slot, _ = await buy_bot_inline_slot(db, u2, "slot_hash_1", 700101, "apple", 30)
+        assert ok_slot is True
+        inv2 = await get_inventory_map(db, 700102)
+        assert inv2.get("apple", 0) >= 1
+
+        # nonick chatbot triggers
+        h_ping, msg_ping = await handle_group_nonick_command(db, u1, "пинг")
+        assert h_ping and "Понг" in msg_ping
+        h_or, msg_or = await handle_group_nonick_command(db, u1, "живополис или кофе или чай")
+        assert h_or and ("кофе" in msg_or or "чай" in msg_or)
+        h_tr, _ = await handle_group_nonick_command(db, u1, "передать 25", reply_target_id=700102)
+        assert h_tr is True
+

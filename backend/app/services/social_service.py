@@ -67,6 +67,7 @@ async def get_player_card(
 
     home = await db.get(UserHome, target.telegram_id)
     clan = await db.get(Clan, target.clan_id) if target.clan_id else None
+    inviter = await db.get(User, target.inviter_id) if target.inviter_id else None
     prison_until = _ensure_aware(target.prison_until)
     in_prison = prison_until is not None and prison_until > _utc_now()
     display_emoji = (
@@ -80,6 +81,7 @@ async def get_player_card(
         "nickname": target.nickname,
         "race": target.race,
         "display_emoji": display_emoji,
+        "photo_file_id": target.photo_file_id,
         "profile_type": target.profile_type,
         "bio": target.bio,
         "level": target.level,
@@ -92,6 +94,8 @@ async def get_player_card(
         "same_place": target.current_place == viewer.current_place,
         "is_ready": target.is_ready,
         "rank": target.rank,
+        "inviter_id": inviter.telegram_id if inviter else None,
+        "inviter_nickname": inviter.nickname if inviter else None,
         "home_summary": f"{home.district}, д. {home.address} (ур. {home.level})" if home else None,
         "clan_name": clan.name if clan else None,
         "created_at": target.created_at.isoformat(),

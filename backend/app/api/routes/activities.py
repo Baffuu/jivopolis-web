@@ -17,6 +17,7 @@ from ...services.minigames_service import (
     spin_casino,
     start_owlpizza_job,
     start_quiz,
+    visit_special_location,
 )
 from ...services.user_service import do_odd_job
 from ..deps import get_active_player, get_current_player
@@ -171,3 +172,13 @@ async def casino_spin(
         "spin": spin_info,
         "events": events,
     }
+
+
+@router.post("/visit/{location_key}", response_model=ActionResultResponse)
+async def visit_location(
+    location_key: str,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> ActionResultResponse:
+    updated, events = await visit_special_location(db, player, location_key)
+    return ActionResultResponse(player=to_player_response(updated), events=events)

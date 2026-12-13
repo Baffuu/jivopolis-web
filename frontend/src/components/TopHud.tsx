@@ -88,6 +88,8 @@ export function TopHud({
               race={player.race}
               maskItemKey={player.mask_item_key}
               displayEmoji={player.display_emoji}
+              photoFileId={player.photo_file_id}
+              telegramId={player.telegram_id}
               alt={player.nickname}
               sizeClass="h-10 w-10"
               showEffectRing

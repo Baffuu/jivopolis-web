@@ -73,10 +73,19 @@ export const api = {
     profile_type?: "public" | "private";
     is_ready?: boolean;
     notifications_enabled?: boolean;
+    nonick_cmds?: boolean;
+    photo_file_id?: string;
+    reset_nickname?: boolean;
+    clear_bio?: boolean;
+    clear_photo?: boolean;
   }) =>
     request<Player>("/api/player/profile", {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+  deleteAccount: () =>
+    request<{ deleted: boolean; telegram_id: number }>("/api/player/account", {
+      method: "DELETE",
     }),
   createDonateLink: (tier: "tea" | "mega") =>
     request<{ invoice_url: string; currency: string; amount: number }>("/api/player/donate-link", {
@@ -217,6 +226,10 @@ export const api = {
     }),
   spinCasino: () =>
     request<CasinoSpinResponse>("/api/activities/casino/spin", { method: "POST" }),
+  visitLocation: (location_key: string) =>
+    request<ActionResultResponse>(`/api/activities/visit/${location_key}`, {
+      method: "POST",
+    }),
 
   // Life, Home, Quests & Arena
   getLifeFeed: () => request<LifeFeedResponse>("/api/life/feed"),
@@ -279,10 +292,11 @@ export const api = {
   getReferrals: () => request<ReferralsInfo>("/api/social/referrals"),
 
   // Clans
-  listClans: (place?: string, address?: number) => {
+  listClans: (place?: string, address?: number, districtOnly = false) => {
     const params = new URLSearchParams();
     if (place) params.set("place", place);
     if (address) params.set("address", String(address));
+    if (districtOnly) params.set("district_only", "true");
     const qs = params.toString();
     return request<ClanSummary[]>(`/api/clans/${qs ? `?${qs}` : ""}`);
   },
@@ -336,4 +350,66 @@ export const api = {
     request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/patrol", {
       method: "POST",
     }),
+  upgradeClanBuilding: (buildingKey: string) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>(
+      `/api/clans/buildings/${buildingKey}/upgrade`,
+      { method: "POST" }
+    ),
+  sellClanBuilding: (buildingKey: string) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>(
+      `/api/clans/buildings/${buildingKey}`,
+      { method: "DELETE" }
+    ),
+  sellClanAddon: (addonKey: string) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>(
+      `/api/clans/addon/${addonKey}`,
+      { method: "DELETE" }
+    ),
+  withdrawClanMoney: (amount: number) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/withdraw", {
+      method: "POST",
+      body: JSON.stringify({ amount }),
+    }),
+  editClanProfile: (payload: {
+    name?: string;
+    description?: string;
+    invite_link?: string;
+    clan_type?: "public" | "private";
+    game_timeout?: number;
+    photo_file_id?: string;
+    clear_photo?: boolean;
+  }) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  demolishClanHq: () =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/hq/demolish", {
+      method: "POST",
+    }),
+  disbandClan: () =>
+    request<ActionResultResponse>("/api/clans/mine", { method: "DELETE" }),
+  toggleClanFilter: (filter_key: string, enabled: boolean) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/filters", {
+      method: "PATCH",
+      body: JSON.stringify({ filter_key, enabled }),
+    }),
+  callClanMembers: () =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/call", {
+      method: "POST",
+    }),
+  spinClanCasino: () =>
+    request<{
+      player: Player;
+      clan: ClanDetail;
+      spin: {
+        dice_value: number;
+        symbols: string[];
+        total_win: number;
+        player_share: number;
+        clan_share: number;
+        cooldown_minutes: number;
+      };
+      events: string[];
+    }>("/api/clans/casino/spin", { method: "POST" }),
 };

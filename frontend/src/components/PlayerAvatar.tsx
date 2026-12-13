@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { getRacePortrait } from "../lib/art";
 import {
   getMaskAssetPath,
@@ -12,6 +12,8 @@ interface Props {
   race: string;
   maskItemKey?: string | null;
   displayEmoji?: string | null;
+  photoFileId?: string | null;
+  telegramId?: number;
   alt?: string;
   sizeClass?: string;
   roundedClass?: string;
@@ -74,12 +76,28 @@ export function PlayerAvatar({
   race,
   maskItemKey,
   displayEmoji,
+  photoFileId,
+  telegramId,
   alt = "Житель",
   sizeClass = "h-10 w-10",
   roundedClass = "rounded-full",
   borderClass = "border border-amber-300/40",
   showEffectRing = false,
 }: Props) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [photoFileId, telegramId]);
+
+  const resolvedCustomPhoto =
+    !photoFailed && photoFileId
+      ? photoFileId.startsWith("http://") || photoFileId.startsWith("https://")
+        ? photoFileId
+        : telegramId
+        ? `/api/player/photo/${telegramId}`
+        : null
+      : null;
+
   const maskKey = resolveMaskKey(maskItemKey, displayEmoji, race);
   const anchors = RACE_ANCHORS[race] ?? RACE_ANCHORS["🐱"];
   const maskSrc = getMaskAssetPath(maskKey);
@@ -204,11 +222,16 @@ export function PlayerAvatar({
       }`}
     >
       <img
-        src={getRacePortrait(race)}
+        src={resolvedCustomPhoto ?? getRacePortrait(race)}
         alt={alt}
-        className={`h-full w-full object-cover transition-all duration-300 ${portraitFilter}`}
+        onError={() => {
+          if (resolvedCustomPhoto) setPhotoFailed(true);
+        }}
+        className={`h-full w-full object-cover transition-all duration-300 ${
+          resolvedCustomPhoto ? "" : portraitFilter
+        }`}
       />
-      {renderOverlay()}
+      {!resolvedCustomPhoto && renderOverlay()}
     </div>
   );
 }

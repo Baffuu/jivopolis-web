@@ -7,7 +7,7 @@ from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import DailyQuestState, LifeEvent, User, UserCooldown, UserHome
-from ..game_data import HELLOS, ITEMS, RANDOM_TEXTS
+from ..game_data import HELLOS, ITEMS, RANDOM_TEXTS, RESOURCES
 from .user_service import (
     add_inventory_item,
     compute_level,
@@ -257,12 +257,19 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
         if dog_lucky and random.random() < 0.35:
             item_pool.extend(["shrimp", "iron", "brick"])
         found_key = random.choice(item_pool)
-        idef = ITEMS[found_key]
+        if found_key in ITEMS:
+            item_label = f"{ITEMS[found_key].emoji} {ITEMS[found_key].ru_name}"
+        elif found_key in RESOURCES:
+            res_emoji = {"cobble": "🪨", "iron": "⛓"}.get(found_key, "🪨")
+            item_label = f"{res_emoji} {RESOURCES[found_key].ru_name}"
+        else:
+            found_key = "apple"
+            item_label = f"{ITEMS['apple'].emoji} {ITEMS['apple'].ru_name}"
         await add_inventory_item(db, player.telegram_id, found_key, 1)
         player.xp += 1
         player.level = compute_level(player.xp)
         events.append(
-            f"🔎 Осматривая район «{player.current_place}», вы нашли: {idef.emoji} {idef.ru_name} (+1 XP)!"
+            f"🔎 Осматривая район «{player.current_place}», вы нашли: {item_label} (+1 XP)!"
         )
     elif roll <= 74:
         hp_gain = random.randint(4, 9)

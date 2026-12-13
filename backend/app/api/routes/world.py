@@ -98,6 +98,8 @@ async def get_world_state(db: AsyncSession = Depends(get_db)) -> dict:
         "weather_code": code,
         "weather_today": forecast[0] if forecast else {"emoji": "☀️", "label": "Ясно"},
         "weather_forecast": forecast,
+        "market_sell_coef": 1.5,
+        "seasonal_mode": "winter" if now.month in (12, 1, 2) else "warm",
         "limited_stock": world.limited_stock_json,
         "next_restock_seconds": _rem_until(world.last_market_refill_at, timedelta(hours=24)),
         "next_crypto_seconds": _rem_until(world.last_crypto_update_at, timedelta(hours=4)),

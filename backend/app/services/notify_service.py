@@ -51,3 +51,18 @@ async def notify_player_if_enabled(player: User, text: str) -> bool:
     if not getattr(player, "notifications_enabled", True):
         return False
     return await notify_user_dm(player.telegram_id, text)
+
+
+async def tglog(text: str, tag: str = "") -> None:
+    """Send structured audit event to configured LOG_CHAT_ID (no-op if disabled)."""
+    bot = _ACTIVE_BOT
+    if bot is None:
+        return
+    settings = get_settings()
+    if not settings.log_chat_id:
+        return
+    msg = f"{text}\n\n{tag}".strip() if tag else text
+    try:
+        await bot.send_message(settings.log_chat_id, msg, disable_notification=True)
+    except Exception as exc:
+        logger.debug(f"tglog skipped: {exc}")

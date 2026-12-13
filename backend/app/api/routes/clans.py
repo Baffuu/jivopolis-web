@@ -10,10 +10,14 @@ from ...services.clan_service import (
     build_clan_building,
     buy_clan_addon,
     buy_clan_building_item,
+    call_clan_members,
     clan_farm_action,
     create_clan,
+    demolish_clan_hq,
+    disband_clan,
     distribute_clan_lootboxes,
     donate_to_clan,
+    edit_clan_profile,
     get_clan_detail,
     join_clan,
     leave_clan,
@@ -21,6 +25,12 @@ from ...services.clan_service import (
     relocate_clan_hq,
     rob_clan_treasury,
     run_clan_patrol,
+    sell_clan_addon,
+    sell_clan_building,
+    spin_clan_gameclub,
+    toggle_clan_filter,
+    upgrade_clan_building,
+    withdraw_clan_money,
 )
 from ..deps import get_active_player, get_current_player
 from ..schemas import ActionResultResponse
@@ -48,13 +58,29 @@ class ClanFarmRequest(BaseModel):
     action: Literal["donate_cow", "milk"]
 
 
+class ClanProfileRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    description: str | None = Field(default=None, max_length=480)
+    invite_link: str | None = Field(default=None, max_length=256)
+    clan_type: Literal["public", "private"] | None = None
+    game_timeout: int | None = Field(default=None, ge=5, le=300)
+    photo_file_id: str | None = Field(default=None, max_length=256)
+    clear_photo: bool = False
+
+
+class ClanFilterRequest(BaseModel):
+    filter_key: str
+    enabled: bool
+
+
 @router.get("/")
 async def clans_list(
     place: str | None = None,
     address: int | None = Query(default=None, ge=1, le=100_000),
+    district_only: bool = False,
     db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
-    return await list_clans(db, place=place, address=address)
+    return await list_clans(db, place=place, address=address, district_only=district_only)
 
 
 @router.get("/mine")
@@ -190,3 +216,111 @@ async def clan_patrol(
 ) -> dict:
     updated, detail, events = await run_clan_patrol(db, player)
     return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/buildings/{building_key}/upgrade")
+async def clan_building_upgrade(
+    building_key: str,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await upgrade_clan_building(db, player, building_key)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.delete("/buildings/{building_key}")
+async def clan_building_sell(
+    building_key: str,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await sell_clan_building(db, player, building_key)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.delete("/addon/{addon_key}")
+async def clan_addon_sell(
+    addon_key: str,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await sell_clan_addon(db, player, addon_key)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/withdraw")
+async def clan_withdraw(
+    payload: ClanAmountRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await withdraw_clan_money(db, player, payload.amount)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.patch("/profile")
+async def clan_edit_profile(
+    payload: ClanProfileRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await edit_clan_profile(
+        db,
+        player,
+        name=payload.name,
+        description=payload.description,
+        invite_link=payload.invite_link,
+        clan_type=payload.clan_type,
+        game_timeout=payload.game_timeout,
+        photo_file_id=payload.photo_file_id,
+        clear_photo=payload.clear_photo,
+    )
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/hq/demolish")
+async def clan_hq_demolish(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await demolish_clan_hq(db, player)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.delete("/mine", response_model=ActionResultResponse)
+async def clan_disband(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> ActionResultResponse:
+    updated, events = await disband_clan(db, player)
+    return ActionResultResponse(player=to_player_response(updated), events=events)
+
+
+@router.patch("/filters")
+async def clan_set_filter(
+    payload: ClanFilterRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await toggle_clan_filter(
+        db, player, payload.filter_key, payload.enabled
+    )
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/call")
+async def clan_call(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await call_clan_members(db, player)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/casino/spin")
+async def clan_casino_spin(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, spin, events = await spin_clan_gameclub(db, player)
+    return {"player": to_player_response(updated), "clan": detail, "spin": spin, "events": events}

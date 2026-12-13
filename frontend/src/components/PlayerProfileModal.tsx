@@ -123,6 +123,8 @@ export function PlayerProfileModal({
                 <PlayerAvatar
                   race={card.race}
                   displayEmoji={card.display_emoji}
+                  photoFileId={card.photo_file_id}
+                  telegramId={card.telegram_id}
                   alt={card.nickname}
                   sizeClass="h-24 w-24"
                   roundedClass="rounded-2xl"
@@ -181,6 +183,30 @@ export function PlayerProfileModal({
                   <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1">
                     <Shield className="w-3 h-3 text-sky-300" />
                     {card.is_ready ? "Боевая готовность: ВКЛ" : "Мирный режим"}
+                  </span>
+                  {card.inviter_nickname && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[#d6d0c4]">
+                      🤝 Пригласил: {card.inviter_nickname}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-3 pt-1 text-[10px] text-[#9aa0b4]">
+                  <span>
+                    В городе с{" "}
+                    {new Date(card.created_at).toLocaleDateString("ru-RU", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                  <span>
+                    · В сети:{" "}
+                    {new Date(card.last_seen_at).toLocaleString("ru-RU", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
                   </span>
                 </div>
               </div>

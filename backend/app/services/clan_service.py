@@ -9,11 +9,28 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db.models import Clan, ClanBuildingState, User, UserCooldown
 from ..game_data import CLAN_BUILDINGS, ITEMS
 from .life_service import record_life_event
-from .notify_service import notify_user_dm
+from .notify_service import notify_user_dm, tglog
 from .user_service import add_inventory_item, compute_level, get_inventory_map, unequip_mask_if_empty
 
 MINIMUM_PUBLIC_CLAN_LEVEL = 5
 CLAN_ADDON_COSTS = {"addon_location": 1200, "addon_gameclub": 700}
+CLAN_WITHDRAW_COOLDOWN = timedelta(hours=2)
+CLAN_CALL_COOLDOWN = timedelta(minutes=15)
+GAMECLUB_TIMEOUT_CHOICES = (5, 10, 15, 25, 45, 60)
+
+CLAN_FILTER_LABELS: dict[str, str] = {
+    "links": "🔗 Ссылки и приглашения",
+    "bot_links": "🤖 Боты и Telegram-ссылки",
+    "forwards": "↪️ Пересланные сообщения",
+    "audio": "🎵 Аудиозаписи",
+    "voice": "🎙 Голосовые сообщения",
+    "video": "🎬 Видео",
+    "video_note": "⭕ Видеокружки",
+    "sticker": "🧩 Стикеры",
+    "photo": "🖼 Фотографии",
+    "document": "📎 Документы и GIF",
+    "commands": "⌨️ Слэш-команды",
+}
 
 
 def _utc_now() -> datetime:
@@ -27,11 +44,17 @@ def _ensure_aware(dt: datetime | None) -> datetime | None:
 
 
 async def list_clans(
-    db: AsyncSession, place: str | None = None, address: int | None = None
+    db: AsyncSession,
+    place: str | None = None,
+    address: int | None = None,
+    *,
+    district_only: bool = False,
 ) -> list[dict[str, Any]]:
     stmt = select(Clan).where(Clan.clan_type == "public")
     if place:
         stmt = stmt.where(Clan.hq_place == place)
+        if district_only:
+            stmt = stmt.where(Clan.addon_location.is_(True))
     if address is not None:
         stmt = stmt.where(Clan.address == address)
     stmt = stmt.order_by(desc(Clan.balance)).limit(40)
@@ -85,6 +108,17 @@ async def get_clan_detail(
     buildings_out = []
     for key, bdef in CLAN_BUILDINGS.items():
         lvl = built_map.get(key)
+        upgrade_cost = (
+            bdef.price + lvl * bdef.upgrade_markup
+            if lvl is not None and bdef.max_level > 0 and bdef.upgrade_markup > 0 and lvl < bdef.max_level
+            else None
+        )
+        invested = (
+            bdef.price
+            + sum(bdef.price + x * bdef.upgrade_markup for x in range(1, lvl))
+            if lvl
+            else 0
+        )
         buildings_out.append(
             {
                 "key": key,
@@ -93,9 +127,27 @@ async def get_clan_detail(
                 "cost": bdef.price,
                 "built": lvl is not None,
                 "level": lvl or 0,
+                "max_level": bdef.max_level,
+                "admins_only": bdef.admins_only,
+                "upgrade_cost": upgrade_cost,
+                "sell_refund": invested // 2,
             }
         )
 
+    now = _utc_now()
+    withdraw_ready_in = 0
+    if clan.last_withdrawal_at is not None:
+        w_ready = _ensure_aware(clan.last_withdrawal_at) + CLAN_WITHDRAW_COOLDOWN
+        if w_ready > now:
+            withdraw_ready_in = int((w_ready - now).total_seconds())
+
+    lootbox_ready_in = 0
+    if clan.last_lootbox_at is not None:
+        l_ready = _ensure_aware(clan.last_lootbox_at) + timedelta(hours=24)
+        if l_ready > now:
+            lootbox_ready_in = int((l_ready - now).total_seconds())
+
+    raw_filters = clan.filters_json or {}
     return {
         "clan_id": clan.telegram_chat_id,
         "name": clan.name,
@@ -107,9 +159,16 @@ async def get_clan_detail(
         "hq_place": clan.hq_place,
         "address": clan.address,
         "description": clan.description,
+        "invite_link": clan.invite_link,
+        "photo_file_id": clan.photo_file_id,
         "cows": clan.cows,
         "addon_location": clan.addon_location,
         "addon_gameclub": clan.addon_gameclub,
+        "game_timeout": clan.game_timeout,
+        "withdraw_ready_in": withdraw_ready_in,
+        "lootbox_ready_in": lootbox_ready_in,
+        "filters": {k: bool(raw_filters.get(k, False)) for k in CLAN_FILTER_LABELS},
+        "filter_labels": CLAN_FILTER_LABELS,
         "buildings": buildings_out,
         "members": [
             {
@@ -454,9 +513,15 @@ async def distribute_clan_lootboxes(
     ).scalars().all()
     for m in members:
         await add_inventory_item(db, m.telegram_id, "lootbox", mail.level)
+        if m.telegram_id != player.telegram_id:
+            await notify_user_dm(
+                m.telegram_id,
+                f"📦 Почта клана «{clan.name}»: вам начислено {mail.level} лутбокс(а)!",
+            )
     clan.last_lootbox_at = now
     msg = f"📦 Клан «{clan.name}» разослал по {mail.level} лутбокс(а) каждому участнику ({len(members)} чел.)!"
     record_life_event(db, player.telegram_id, "social", msg)
+    await tglog(msg, tag="#clan_mail")
     await db.commit()
     detail = await get_clan_detail(db, player, clan.telegram_chat_id)
     assert detail is not None
@@ -582,3 +647,371 @@ async def run_clan_patrol(
     detail = await get_clan_detail(db, player, clan.telegram_chat_id)
     assert detail is not None
     return player, detail, [msg]
+
+
+async def upgrade_clan_building(
+    db: AsyncSession, player: User, building_key: str
+) -> tuple[User, dict[str, Any], list[str]]:
+    bdef = CLAN_BUILDINGS.get(building_key)
+    if bdef is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Постройка не найдена")
+    clan = await _require_clan_owner(db, player)
+    built = (
+        await db.execute(
+            select(ClanBuildingState).where(
+                ClanBuildingState.clan_id == clan.telegram_chat_id,
+                ClanBuildingState.building_key == building_key,
+            )
+        )
+    ).scalar_one_or_none()
+    if built is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Сначала возведите постройку")
+    if bdef.max_level <= 0 or bdef.upgrade_markup <= 0:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Эту постройку нельзя улучшать")
+    if built.level >= bdef.max_level:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Постройка уже максимального {bdef.max_level} уровня",
+        )
+
+    cost = bdef.price + built.level * bdef.upgrade_markup
+    if clan.balance < cost:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"В казне клана нужно ${cost} (сейчас ${clan.balance})",
+        )
+    clan.balance -= cost
+    built.level += 1
+    msg = f"⬆️ {bdef.ru_name} улучшено до уровня {built.level} (за ${cost})!"
+    record_life_event(db, player.telegram_id, "social", msg)
+    await db.commit()
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def sell_clan_building(
+    db: AsyncSession, player: User, building_key: str
+) -> tuple[User, dict[str, Any], list[str]]:
+    bdef = CLAN_BUILDINGS.get(building_key)
+    if bdef is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Постройка не найдена")
+    clan = await _require_clan_owner(db, player)
+    built = (
+        await db.execute(
+            select(ClanBuildingState).where(
+                ClanBuildingState.clan_id == clan.telegram_chat_id,
+                ClanBuildingState.building_key == building_key,
+            )
+        )
+    ).scalar_one_or_none()
+    if built is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Эта постройка не возведена")
+
+    invested = bdef.price + sum(bdef.price + lvl * bdef.upgrade_markup for lvl in range(1, built.level))
+    refund = invested // 2
+    await db.delete(built)
+    clan.balance += refund
+    msg = f"🏚 Постройка {bdef.ru_name} продана; в казну клана вернулось ${refund}."
+    record_life_event(db, player.telegram_id, "social", msg)
+    await db.commit()
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def sell_clan_addon(
+    db: AsyncSession, player: User, addon_key: str
+) -> tuple[User, dict[str, Any], list[str]]:
+    if addon_key not in CLAN_ADDON_COSTS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Улучшение не найдено")
+    clan = await _require_clan_owner(db, player)
+    if not getattr(clan, addon_key):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Это улучшение не куплено")
+    refund = CLAN_ADDON_COSTS[addon_key] // 2
+    setattr(clan, addon_key, False)
+    clan.balance += refund
+    label = "📍 Отображение на районе" if addon_key == "addon_location" else "🎰 Игровой клуб"
+    msg = f"💸 Аддон «{label}» продан за ${refund} в казну клана."
+    record_life_event(db, player.telegram_id, "social", msg)
+    await db.commit()
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def withdraw_clan_money(
+    db: AsyncSession, player: User, amount: int
+) -> tuple[User, dict[str, Any], list[str]]:
+    clan = await _require_clan_owner(db, player)
+    now = _utc_now()
+    if clan.last_withdrawal_at is not None:
+        ready = _ensure_aware(clan.last_withdrawal_at) + CLAN_WITHDRAW_COOLDOWN
+        if ready > now:
+            rem = int((ready - now).total_seconds())
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Следующий вывод из казны доступен через {rem // 3600} ч. {(rem % 3600) // 60} мин.",
+            )
+    if clan.balance < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="В казне должно быть минимум $2")
+    max_allowed = clan.balance // 2
+    if amount < 1 or amount > max_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"За раз можно снять до 50% казны (от $1 до ${max_allowed})",
+        )
+    clan.balance -= amount
+    player.balance += amount
+    clan.last_withdrawal_at = now
+    msg = f"💵 Вы вывели ${amount} из казны клана «{clan.name}»."
+    record_life_event(db, player.telegram_id, "social", msg)
+    await tglog(f"{player.nickname} ({player.telegram_id}) вывел ${amount} из казны {clan.name}", tag="#clan_withdraw")
+    await db.commit()
+    await db.refresh(player)
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def edit_clan_profile(
+    db: AsyncSession,
+    player: User,
+    *,
+    name: str | None = None,
+    description: str | None = None,
+    invite_link: str | None = None,
+    clan_type: str | None = None,
+    game_timeout: int | None = None,
+    photo_file_id: str | None = None,
+    clear_photo: bool = False,
+) -> tuple[User, dict[str, Any], list[str]]:
+    clan = await _require_clan_owner(db, player)
+    if name is not None:
+        clean_name = name.strip()[:120]
+        if len(clean_name) < 2:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Название клана слишком короткое")
+        clan.name = clean_name
+    if description is not None:
+        clan.description = description.strip()[:480] or None
+    if invite_link is not None:
+        clean_link = invite_link.strip()[:240]
+        if clean_link and not (
+            clean_link.startswith("https://t.me/")
+            or clean_link.startswith("http://t.me/")
+            or clean_link.startswith("t.me/")
+            or clean_link.startswith("@")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Ссылка должна начинаться с https://t.me/, t.me/ или @",
+            )
+        if clean_link.startswith("@"):
+            clean_link = f"https://t.me/{clean_link[1:]}"
+        elif clean_link.startswith("t.me/"):
+            clean_link = f"https://{clean_link}"
+        clan.invite_link = clean_link or None
+    if clan_type is not None:
+        if clan_type not in ("public", "private"):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Неверный тип клана")
+        if clan_type == "public" and player.level < MINIMUM_PUBLIC_CLAN_LEVEL:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Публичный клан доступен с {MINIMUM_PUBLIC_CLAN_LEVEL} уровня",
+            )
+        clan.clan_type = clan_type
+    if game_timeout is not None:
+        if game_timeout < 5 or game_timeout > 120:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Таймаут клуба: от 5 до 120 минут")
+        clan.game_timeout = game_timeout
+    if clear_photo:
+        clan.photo_file_id = None
+    elif photo_file_id is not None:
+        clean_photo = photo_file_id.strip()[:240]
+        clan.photo_file_id = clean_photo or None
+
+    msg = f"📝 Настройки клана «{clan.name}» обновлены."
+    await db.commit()
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def demolish_clan_hq(
+    db: AsyncSession, player: User
+) -> tuple[User, dict[str, Any], list[str]]:
+    clan = await _require_clan_owner(db, player)
+    clan.hq_place = None
+    clan.address = None
+    msg = f"🏚 Штаб-квартира клана «{clan.name}» снесена. Можно перенести её на новую остановку!"
+    await db.commit()
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def disband_clan(
+    db: AsyncSession, player: User
+) -> tuple[User, list[str]]:
+    clan = await _require_clan_owner(db, player)
+    cname = clan.name
+    members = (
+        await db.execute(select(User).where(User.clan_id == clan.telegram_chat_id))
+    ).scalars().all()
+    for m in members:
+        m.clan_id = None
+        if m.telegram_id != player.telegram_id:
+            await notify_user_dm(m.telegram_id, f"💔 Глава распустил клан «{cname}».")
+    await db.delete(clan)
+    msg = f"💔 Клан «{cname}» распущен."
+    record_life_event(db, player.telegram_id, "social", msg)
+    await tglog(f"{player.nickname} распустил клан «{cname}»", tag="#clan_disband")
+    await db.commit()
+    await db.refresh(player)
+    return player, [msg]
+
+
+async def toggle_clan_filter(
+    db: AsyncSession, player: User, filter_key: str, enabled: bool
+) -> tuple[User, dict[str, Any], list[str]]:
+    if filter_key not in CLAN_FILTER_LABELS:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Неизвестный фильтр")
+    clan = await _require_clan_owner(db, player)
+    updated_filters = dict(clan.filters_json or {})
+    updated_filters[filter_key] = bool(enabled)
+    clan.filters_json = updated_filters
+    state_word = "включён" if enabled else "выключен"
+    msg = f"🛡 Фильтр «{CLAN_FILTER_LABELS[filter_key]}» {state_word}."
+    await db.commit()
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def call_clan_members(
+    db: AsyncSession, player: User
+) -> tuple[User, dict[str, Any], list[str]]:
+    clan = await _require_clan_owner(db, player)
+    now = _utc_now()
+    cd = (
+        await db.execute(
+            select(UserCooldown).where(
+                UserCooldown.user_id == player.telegram_id,
+                UserCooldown.action_key == "clan_call",
+            )
+        )
+    ).scalar_one_or_none()
+    if cd and _ensure_aware(cd.ready_at) > now:
+        rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Общий сбор доступен через {rem // 60} мин. {rem % 60} сек.",
+        )
+    next_ready = now + CLAN_CALL_COOLDOWN
+    if cd is None:
+        db.add(UserCooldown(user_id=player.telegram_id, action_key="clan_call", ready_at=next_ready))
+    else:
+        cd.ready_at = next_ready
+
+    members = (
+        await db.execute(
+            select(User).where(
+                User.clan_id == clan.telegram_chat_id,
+                User.telegram_id != player.telegram_id,
+            )
+        )
+    ).scalars().all()
+    link_note = f"\n🔗 Чат: {clan.invite_link}" if clan.invite_link else ""
+    alert = f"📣 Общий сбор клана «{clan.name}» от {player.nickname}!{link_note}"
+    for m in members:
+        await notify_user_dm(m.telegram_id, alert)
+    msg = f"📣 Созвано участников клана: {len(members)} чел."
+    await db.commit()
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def spin_clan_gameclub(
+    db: AsyncSession, player: User
+) -> tuple[User, dict[str, Any], dict[str, Any], list[str]]:
+    if player.clan_id is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вы не состоите в клане")
+    clan = await db.get(Clan, player.clan_id)
+    if clan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Клан не найден")
+    if not clan.addon_gameclub:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="В клане не подключён аддон «Игровой клуб»")
+
+    cooldown_minutes = max(5, clan.game_timeout or 10)
+    now = _utc_now()
+    cd = (
+        await db.execute(
+            select(UserCooldown).where(
+                UserCooldown.user_id == player.telegram_id,
+                UserCooldown.action_key == "clan_gameclub",
+            )
+        )
+    ).scalar_one_or_none()
+    if cd and _ensure_aware(cd.ready_at) > now:
+        rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Игровой автомат перезагружается: {rem // 60} мин. {rem % 60} сек.",
+        )
+
+    next_ready = now + timedelta(minutes=cooldown_minutes)
+    if cd is None:
+        db.add(UserCooldown(user_id=player.telegram_id, action_key="clan_gameclub", ready_at=next_ready))
+    else:
+        cd.ready_at = next_ready
+
+    # Classic 1..64 Telegram 🎰 slot math (value 64 = 777 jackpot, 1/22/43 = triples)
+    roll = random.randint(1, 64)
+    if roll == 64:
+        symbols = ["7️⃣", "7️⃣", "7️⃣"]
+        total_win = 150
+    elif roll in (1, 22, 43):
+        sym = {1: "BAR", 22: "🍇", 43: "🍋"}[roll]
+        symbols = [sym, sym, sym]
+        total_win = 60
+    elif roll % 5 == 0:
+        symbols = ["🍒", "🍒", "🍋"]
+        total_win = 24
+    else:
+        pool = ["BAR", "🍇", "🍋", "7️⃣"]
+        a, b = random.sample(pool, 2)
+        c = random.choice([x for x in pool if x != b])
+        symbols = [a, b, c]
+        total_win = 0
+
+    player_share = 0
+    clan_share = 0
+    if total_win > 0:
+        player_share = total_win // 2
+        clan_share = total_win - player_share
+        player.balance += player_share
+        clan.balance += clan_share
+        player.xp += 1
+        player.level = compute_level(player.xp)
+        msg = (
+            f"🎰 [{' '.join(symbols)}] Джекпот клубом! +${total_win} "
+            f"(вам +${player_share}, в казну клана +${clan_share}, +1 XP)!"
+        )
+        record_life_event(db, player.telegram_id, "social", msg)
+    else:
+        msg = f"🎰 [{' '.join(symbols)}] Мимо! Следующая попытка через {cooldown_minutes} мин."
+
+    await db.commit()
+    await db.refresh(player)
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    spin_payload = {
+        "dice_value": roll,
+        "symbols": symbols,
+        "total_win": total_win,
+        "player_share": player_share,
+        "clan_share": clan_share,
+        "cooldown_minutes": cooldown_minutes,
+    }
+    return player, detail, spin_payload, [msg]

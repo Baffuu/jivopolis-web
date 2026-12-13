@@ -1,5 +1,17 @@
 import { useEffect, useState } from "react";
-import { Building2, Crown, PlusCircle, ShieldAlert, Users } from "lucide-react";
+import {
+  Building2,
+  Coins,
+  Crown,
+  Dices,
+  Filter,
+  Megaphone,
+  PlusCircle,
+  Settings,
+  ShieldAlert,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { api } from "../lib/api";
 import { ClanDetail, ClanSummary, Player } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -27,8 +39,20 @@ export function ClanPanel({
   );
   const [nameDraft, setNameDraft] = useState("");
   const [descDraft, setDescDraft] = useState("");
+  const [isPublicCreate, setIsPublicCreate] = useState(player.level >= 5);
   const [searchAddr, setSearchAddr] = useState("");
   const [donateAmt, setDonateAmt] = useState("100");
+  const [withdrawAmt, setWithdrawAmt] = useState("50");
+  const [showEdit, setShowEdit] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [confirmDisband, setConfirmDisband] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editLink, setEditLink] = useState("");
+  const [editType, setEditType] = useState<"public" | "private">("public");
+  const [editTimeout, setEditTimeout] = useState(10);
+  const [editPhoto, setEditPhoto] = useState("");
+  const [lastSpinInfo, setLastSpinInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const loadData = async (clanIdToOpen?: number) => {
@@ -52,6 +76,17 @@ export function ClanPanel({
     void loadData(initialClanId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialClanId, player.clan_id]);
+
+  useEffect(() => {
+    if (!selectedClan) return;
+    setEditName(selectedClan.name);
+    setEditDesc(selectedClan.description ?? "");
+    setEditLink(selectedClan.invite_link ?? "");
+    setEditType(selectedClan.clan_type === "private" ? "private" : "public");
+    setEditTimeout(selectedClan.game_timeout ?? 10);
+    setEditPhoto(selectedClan.photo_file_id ?? "");
+    setConfirmDisband(false);
+  }, [selectedClan?.clan_id, selectedClan?.name]);
 
   const run = async (
     fn: () => Promise<{ player: Player; clan?: ClanDetail; events: string[] }>
@@ -105,8 +140,21 @@ export function ClanPanel({
                   <span>{selectedClan.name}</span>
                 </div>
                 <div className="text-[11px] text-[#7ecba1]">
-                  Штаб: {selectedClan.hq_place ?? "Не выбран"}, д. {selectedClan.address ?? 1}
+                  Штаб: {selectedClan.hq_place ?? "Не выбран"}
+                  {selectedClan.hq_place ? `, д. ${selectedClan.address ?? 1}` : ""}
+                  {" · "}
+                  {selectedClan.clan_type === "private" ? "🔒 Приватный" : "🌐 Публичный"}
                 </div>
+                {selectedClan.invite_link && (
+                  <a
+                    href={selectedClan.invite_link}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block text-[11px] text-sky-300 underline mt-0.5"
+                  >
+                    💬 Чат клана
+                  </a>
+                )}
                 {selectedClan.description && (
                   <p className="text-xs text-[#9aa0b4] mt-1">{selectedClan.description}</p>
                 )}
@@ -180,34 +228,291 @@ export function ClanPanel({
                 </button>
               </div>
 
+              {selectedClan.addon_gameclub && (
+                <div className="rounded-2xl lantern-inset p-3.5 space-y-2 border border-[#efb15c]/25">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#efb15c] flex items-center gap-1.5">
+                      <Dices className="w-4 h-4" />
+                      <span>Игровой клуб клана (50/50 с казной)</span>
+                    </span>
+                    <span className="text-[10px] text-[#9aa0b4]">
+                      КД {selectedClan.game_timeout ?? 10}м
+                    </span>
+                  </div>
+                  {lastSpinInfo && (
+                    <div className="rounded-xl bg-black/35 px-3 py-1.5 text-[11px] text-[#d6d0c4]">
+                      {lastSpinInfo}
+                    </div>
+                  )}
+                  <button
+                    disabled={busy || player.is_dead || player.is_imprisoned}
+                    onClick={() =>
+                      void run(async () => {
+                        const res = await api.spinClanCasino();
+                        setLastSpinInfo(res.events[0] ?? null);
+                        return res;
+                      })
+                    }
+                    className="tactile-btn w-full rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-2 text-xs"
+                  >
+                    🎰 Крутить автомат клуба
+                  </button>
+                </div>
+              )}
+
               {selectedClan.is_owner && (
-                <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
                   <div className="text-xs font-bold text-[#efb15c]">Управление главой</div>
-                  <div className="flex flex-wrap gap-2">
+
+                  {/* Withdraw Treasury */}
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      max={Math.max(1, Math.floor(selectedClan.balance / 2))}
+                      value={withdrawAmt}
+                      onChange={(e) => setWithdrawAmt(e.target.value)}
+                      className="w-24 rounded-xl bg-black/40 border border-white/10 px-3 py-1.5 text-xs font-mono-num text-[#f4efe6]"
+                    />
+                    <button
+                      disabled={
+                        busy ||
+                        (selectedClan.withdraw_ready_in ?? 0) > 0 ||
+                        selectedClan.balance < 2 ||
+                        (Number(withdrawAmt) || 0) < 1 ||
+                        (Number(withdrawAmt) || 0) > Math.floor(selectedClan.balance / 2)
+                      }
+                      onClick={() =>
+                        void run(() => api.withdrawClanMoney(Math.floor(Number(withdrawAmt) || 1)))
+                      }
+                      className="tactile-btn flex-1 rounded-xl bg-white/10 disabled:opacity-35 py-1.5 px-2.5 text-[11px] font-bold text-[#f4efe6] flex items-center justify-center gap-1"
+                    >
+                      <Coins className="w-3.5 h-3.5 text-[#efb15c]" />
+                      <span>
+                        {(selectedClan.withdraw_ready_in ?? 0) > 0
+                          ? `Вывод через ${Math.ceil((selectedClan.withdraw_ready_in ?? 0) / 60)}м`
+                          : `Снять до 50% ($${Math.floor(selectedClan.balance / 2)})`}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       disabled={busy}
                       onClick={() => void run(() => api.relocateClan())}
-                      className="tactile-btn rounded-xl bg-white/10 px-3 py-1.5 text-[11px] font-bold text-[#f4efe6]"
+                      className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#f4efe6]"
                     >
                       📍 Перенести штаб сюда
                     </button>
-                    {!selectedClan.addon_location && (
+                    {selectedClan.hq_place && (
+                      <button
+                        disabled={busy}
+                        onClick={() => void run(() => api.demolishClanHq())}
+                        className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#d6d0c4]"
+                      >
+                        🏚 Снести штаб
+                      </button>
+                    )}
+                    <button
+                      disabled={busy}
+                      onClick={() => void run(() => api.callClanMembers())}
+                      className="tactile-btn rounded-xl bg-sky-500/15 border border-sky-400/30 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 flex items-center gap-1"
+                    >
+                      <Megaphone className="w-3 h-3" />
+                      <span>Созвать участников</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowEdit((v) => !v);
+                        setShowFilters(false);
+                      }}
+                      className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#efb15c] flex items-center gap-1"
+                    >
+                      <Settings className="w-3 h-3" />
+                      <span>Настройки</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setShowFilters((v) => !v);
+                        setShowEdit(false);
+                      }}
+                      className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#7ecba1] flex items-center gap-1"
+                    >
+                      <Filter className="w-3 h-3" />
+                      <span>Фильтры чата</span>
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {!selectedClan.addon_location ? (
                       <button
                         disabled={busy || selectedClan.balance < 1200}
                         onClick={() => void run(() => api.buyClanAddon("addon_location"))}
-                        className="tactile-btn rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 px-3 py-1.5 text-[11px] font-bold text-[#7ecba1] disabled:opacity-35"
+                        className="tactile-btn rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 px-2.5 py-1.5 text-[11px] font-bold text-[#7ecba1] disabled:opacity-35"
                       >
                         🏙 На карте района ($1200)
                       </button>
+                    ) : (
+                      <button
+                        disabled={busy}
+                        onClick={() => void run(() => api.sellClanAddon("addon_location"))}
+                        className="tactile-btn rounded-xl bg-white/5 border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
+                      >
+                        💸 Продать локацию (+$600)
+                      </button>
                     )}
-                    {!selectedClan.addon_gameclub && (
+
+                    {!selectedClan.addon_gameclub ? (
                       <button
                         disabled={busy || selectedClan.balance < 700}
                         onClick={() => void run(() => api.buyClanAddon("addon_gameclub"))}
-                        className="tactile-btn rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/35 px-3 py-1.5 text-[11px] font-bold text-[#efb15c] disabled:opacity-35"
+                        className="tactile-btn rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/35 px-2.5 py-1.5 text-[11px] font-bold text-[#efb15c] disabled:opacity-35"
                       >
                         🎰 Игровой клуб ($700)
                       </button>
+                    ) : (
+                      <button
+                        disabled={busy}
+                        onClick={() => void run(() => api.sellClanAddon("addon_gameclub"))}
+                        className="tactile-btn rounded-xl bg-white/5 border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
+                      >
+                        💸 Продать клуб (+$350)
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Edit Clan Profile */}
+                  {showEdit && (
+                    <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-2">
+                      <input
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        placeholder="Название клана"
+                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                      />
+                      <input
+                        value={editDesc}
+                        onChange={(e) => setEditDesc(e.target.value)}
+                        placeholder="Описание клана"
+                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                      />
+                      <input
+                        value={editLink}
+                        onChange={(e) => setEditLink(e.target.value)}
+                        placeholder="Ссылка на чат (https://t.me/...)"
+                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                      />
+                      <input
+                        value={editPhoto}
+                        onChange={(e) => setEditPhoto(e.target.value)}
+                        placeholder="URL фото или file_id (пусто или /clan_photo)"
+                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                      />
+                      <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <button
+                          onClick={() =>
+                            setEditType((t) => (t === "public" ? "private" : "public"))
+                          }
+                          className="rounded-lg bg-white/10 px-2.5 py-1 font-bold text-[#f4efe6]"
+                        >
+                          Тип: {editType === "public" ? "Публичный" : "Приватный"}
+                        </button>
+                        <select
+                          value={editTimeout}
+                          onChange={(e) => setEditTimeout(Number(e.target.value))}
+                          className="rounded-lg bg-black/60 border border-white/10 px-2 py-1 text-[#f4efe6]"
+                        >
+                          {[5, 10, 15, 25, 45, 60].map((m) => (
+                            <option key={m} value={m}>
+                              КД клуба: {m} мин
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const res = await api.editClanProfile({
+                              name: editName.trim() || undefined,
+                              description: editDesc,
+                              invite_link: editLink,
+                              clan_type: editType,
+                              game_timeout: editTimeout,
+                              photo_file_id: editPhoto.trim() || undefined,
+                              clear_photo: !editPhoto.trim(),
+                            });
+                            setShowEdit(false);
+                            return res;
+                          })
+                        }
+                        className="tactile-btn w-full rounded-lg bg-[#efb15c] text-[#0e1017] font-extrabold py-1.5 text-xs"
+                      >
+                        Сохранить настройки клана
+                      </button>
+                    </div>
+                  )}
+
+                  {/* 11 Telegram Group Filters */}
+                  {showFilters && selectedClan.filter_labels && (
+                    <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1.5">
+                      <div className="text-[11px] font-bold text-[#7ecba1] mb-1">
+                        Автомодерация привязанного Telegram-чата (11 фильтров):
+                      </div>
+                      <div className="grid grid-cols-1 gap-1.5">
+                        {Object.entries(selectedClan.filter_labels).map(([fk, label]) => {
+                          const enabled = Boolean(selectedClan.filters?.[fk]);
+                          return (
+                            <button
+                              key={fk}
+                              disabled={busy}
+                              onClick={() =>
+                                void run(() => api.toggleClanFilter(fk, !enabled))
+                              }
+                              className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] border ${
+                                enabled
+                                  ? "bg-rose-500/15 border-rose-400/35 text-rose-100"
+                                  : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                              }`}
+                            >
+                              <span>{label}</span>
+                              <span className="font-bold">
+                                {enabled ? "ЗАПРЕЩЕНО" : "Разрешено"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Disband Clan */}
+                  <div className="pt-1 border-t border-white/5 flex justify-end">
+                    {!confirmDisband ? (
+                      <button
+                        onClick={() => setConfirmDisband(true)}
+                        className="text-[11px] text-rose-300/80 hover:text-rose-200 flex items-center gap-1"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Распустить клан</span>
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-rose-200">Точно распустить?</span>
+                        <button
+                          disabled={busy}
+                          onClick={() => void run(() => api.disbandClan())}
+                          className="rounded-lg bg-rose-500 text-white px-2.5 py-1 text-[11px] font-bold"
+                        >
+                          Да, удалить
+                        </button>
+                        <button
+                          onClick={() => setConfirmDisband(false)}
+                          className="text-[11px] text-[#9aa0b4]"
+                        >
+                          Отмена
+                        </button>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -225,10 +530,18 @@ export function ClanPanel({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="text-xs font-bold text-[#f4efe6]">{b.name}</div>
+                        <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
+                          <span>{b.name}</span>
+                          {b.built && (
+                            <span className="rounded bg-[#7ecba1]/15 border border-[#7ecba1]/30 px-1.5 py-0.5 text-[10px] font-mono-num text-[#7ecba1]">
+                              Ур.{b.level}
+                              {b.max_level ? `/${b.max_level}` : ""}
+                            </span>
+                          )}
+                        </div>
                         <div className="text-[11px] text-[#9aa0b4]">{b.description}</div>
                       </div>
-                      {!b.built && selectedClan.is_owner && (
+                      {!b.built && selectedClan.is_owner ? (
                         <button
                           disabled={busy || selectedClan.balance < b.cost}
                           onClick={() => void run(() => api.buildClanBuilding(b.key))}
@@ -236,16 +549,37 @@ export function ClanPanel({
                         >
                           ${b.cost}
                         </button>
-                      )}
+                      ) : b.built && selectedClan.is_owner ? (
+                        <button
+                          disabled={busy}
+                          onClick={() => void run(() => api.sellClanBuilding(b.key))}
+                          className="tactile-btn shrink-0 rounded-lg bg-white/5 border border-white/10 px-2 py-1 text-[10px] text-[#9aa0b4] hover:text-rose-200"
+                        >
+                          Продать +${b.sell_refund ?? Math.floor(b.cost / 2)}
+                        </button>
+                      ) : null}
                     </div>
                     {b.built && b.key === "mail" && selectedClan.is_owner && (
-                      <button
-                        disabled={busy}
-                        onClick={() => void run(() => api.distributeClanMail())}
-                        className="tactile-btn rounded-lg bg-[#7ecba1]/20 border border-[#7ecba1]/35 px-3 py-1.5 text-[11px] font-bold text-[#7ecba1]"
-                      >
-                        📦 Раздать лутбоксы участникам
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          disabled={busy || (selectedClan.lootbox_ready_in ?? 0) > 0}
+                          onClick={() => void run(() => api.distributeClanMail())}
+                          className="tactile-btn rounded-lg bg-[#7ecba1]/20 border border-[#7ecba1]/35 disabled:opacity-35 px-3 py-1.5 text-[11px] font-bold text-[#7ecba1]"
+                        >
+                          {(selectedClan.lootbox_ready_in ?? 0) > 0
+                            ? `📦 Почта через ${Math.ceil((selectedClan.lootbox_ready_in ?? 0) / 3600)} ч`
+                            : `📦 Раздать по ${b.level} лутбокс(а)`}
+                        </button>
+                        {b.upgrade_cost && (
+                          <button
+                            disabled={busy || selectedClan.balance < b.upgrade_cost}
+                            onClick={() => void run(() => api.upgradeClanBuilding("mail"))}
+                            className="tactile-btn rounded-lg bg-[#efb15c]/20 border border-[#efb15c]/35 disabled:opacity-35 px-3 py-1.5 text-[11px] font-bold text-[#efb15c]"
+                          >
+                            ⬆️ Ур.{b.level + 1} (${b.upgrade_cost})
+                          </button>
+                        )}
+                      </div>
                     )}
                     {b.built && b.key === "canteen" && (
                       <div className="flex gap-2">
@@ -346,20 +680,47 @@ export function ClanPanel({
             placeholder="Девиз или описание"
             className="w-full rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-[#f4efe6]"
           />
+          <div className="flex gap-2 text-[11px]">
+            <button
+              onClick={() => setIsPublicCreate(false)}
+              className={`flex-1 rounded-xl py-2 font-bold border ${
+                !isPublicCreate
+                  ? "bg-[#7ecba1]/20 border-[#7ecba1]/40 text-[#7ecba1]"
+                  : "bg-white/5 border-white/10 text-[#9aa0b4]"
+              }`}
+            >
+              🔒 Приватный (с 0 ур.)
+            </button>
+            <button
+              onClick={() => setIsPublicCreate(true)}
+              disabled={player.level < 5}
+              className={`flex-1 rounded-xl py-2 font-bold border disabled:opacity-35 ${
+                isPublicCreate
+                  ? "bg-[#efb15c]/20 border-[#efb15c]/40 text-[#efb15c]"
+                  : "bg-white/5 border-white/10 text-[#9aa0b4]"
+              }`}
+            >
+              🌐 Публичный (5+ ур.)
+            </button>
+          </div>
           <button
-            disabled={busy || nameDraft.trim().length < 2 || player.level < 5}
+            disabled={busy || nameDraft.trim().length < 2 || (isPublicCreate && player.level < 5)}
             onClick={() =>
               void run(() =>
                 api.createClan({
                   name: nameDraft.trim(),
                   description: descDraft.trim(),
-                  is_public: true,
+                  is_public: isPublicCreate,
                 })
               )
             }
             className="tactile-btn w-full rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-2.5 text-xs"
           >
-            {player.level < 5 ? "Откроется с 5 уровня" : "Основать клан здесь"}
+            {isPublicCreate && player.level < 5
+              ? "Публичный с 5 ур. — выберите Приватный"
+              : isPublicCreate
+              ? "Основать публичный клан"
+              : "Основать приватный клан"}
           </button>
         </div>
       )}
