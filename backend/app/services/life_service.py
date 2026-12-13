@@ -249,7 +249,11 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
         ]
         events.append(random.choice(lines))
     elif roll <= 56 or (dog_lucky and roll <= 68):
-        item_pool = ["apple", "doughnut", "tea", "cookie", "cobble", "seashell"]
+        item_pool = ["apple", "doughnut", "tea", "cookie", "cobble", "seashell", "metrotoken", "chocolate"]
+        if any(w in player.current_place for w in ("Мор", "Причал", "Озер")):
+            item_pool.extend(["shrimp", "seashell"])
+        elif any(w in player.current_place for w in ("Роща", "Дерев", "Глинян")):
+            item_pool.extend(["milk", "clover"])
         if dog_lucky and random.random() < 0.35:
             item_pool.extend(["shrimp", "iron", "brick"])
         found_key = random.choice(item_pool)
@@ -258,7 +262,7 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
         player.xp += 1
         player.level = compute_level(player.xp)
         events.append(
-            f"🔎 Осматривая переулок, вы нашли: {idef.emoji} {idef.ru_name} (+1 XP)!"
+            f"🔎 Осматривая район «{player.current_place}», вы нашли: {idef.emoji} {idef.ru_name} (+1 XP)!"
         )
     elif roll <= 74:
         hp_gain = random.randint(4, 9)

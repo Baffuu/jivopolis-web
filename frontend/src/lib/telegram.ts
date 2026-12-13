@@ -10,6 +10,7 @@ interface TelegramWebApp {
     impactOccurred: (style: "light" | "medium" | "heavy") => void;
     notificationOccurred: (type: "error" | "success" | "warning") => void;
   };
+  openInvoice?: (url: string, callback?: (status: string) => void) => void;
 }
 
 declare global {
@@ -49,4 +50,20 @@ export function getInviterFromStartParam(): number | undefined {
 
 export function haptic(style: "light" | "medium" | "heavy" = "light"): void {
   getTelegramWebApp()?.HapticFeedback?.impactOccurred(style);
+}
+
+export function openTelegramInvoice(
+  url: string,
+  onPaid?: () => void
+): boolean {
+  const tg = getTelegramWebApp();
+  if (tg?.openInvoice) {
+    tg.openInvoice(url, (status) => {
+      if (status === "paid") {
+        onPaid?.();
+      }
+    });
+    return true;
+  }
+  return false;
 }

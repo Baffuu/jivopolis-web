@@ -5,8 +5,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from ..db.models import CryptoRate, LifeEvent, MarketListing, WorldState
+from ..db.models import CryptoRate, LifeEvent, MarketListing, User, WorldState
 from ..game_data import LIMITED_ITEMS
+from .notify_service import notify_player_if_enabled
 from .user_service import add_inventory_item, ensure_world_initialized
 
 
@@ -85,4 +86,22 @@ async def run_world_tick(db: AsyncSession, force: bool = False) -> dict[str, boo
         results["updated_weather"] = True
 
     await db.commit()
+
+    # 5. Auto-settle arrived travelers and notify via Telegram DM
+    from .travel_service import settle_player_travel
+
+    arrived_users = (
+        await db.execute(
+            select(User).where(
+                User.travel_destination.is_not(None),
+                User.travel_finishes_at <= now,
+            )
+        )
+    ).scalars().all()
+    for traveler in arrived_users:
+        was_unnotified = not getattr(traveler, "travel_notified", True)
+        arr_events = await settle_player_travel(db, traveler)
+        if arr_events and was_unnotified:
+            await notify_player_if_enabled(traveler, arr_events[0])
+
     return results

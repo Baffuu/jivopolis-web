@@ -20,6 +20,7 @@ from ...services.clan_service import (
     list_clans,
     relocate_clan_hq,
     rob_clan_treasury,
+    run_clan_patrol,
 )
 from ..deps import get_active_player, get_current_player
 from ..schemas import ActionResultResponse
@@ -180,3 +181,12 @@ async def clan_rob(
 ) -> ActionResultResponse:
     updated, events = await rob_clan_treasury(db, player, clan_id)
     return ActionResultResponse(player=to_player_response(updated), events=events)
+
+
+@router.post("/patrol")
+async def clan_patrol(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await run_clan_patrol(db, player)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}

@@ -171,6 +171,13 @@ export function ClanPanel({
                     Внести в казну
                   </button>
                 </div>
+                <button
+                  disabled={busy}
+                  onClick={() => void run(() => api.clanPatrol())}
+                  className="tactile-btn w-full rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 py-2 text-xs font-bold text-[#7ecba1] disabled:opacity-35"
+                >
+                  🛡 Клановый патруль района (раз в 2 ч · +казна, +$ и шанс 📦)
+                </button>
               </div>
 
               {selectedClan.is_owner && (

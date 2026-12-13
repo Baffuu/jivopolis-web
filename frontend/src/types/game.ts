@@ -28,6 +28,7 @@ export interface Player {
   clan_id: number | null;
   rank: number;
   is_ready: boolean;
+  notifications_enabled?: boolean;
   created_at?: string | null;
   total_jackpots: number;
   gears_today: number;

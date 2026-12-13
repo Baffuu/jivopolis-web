@@ -271,3 +271,65 @@ async def test_social_heal_resurrect_transfer_gift_attack_and_clans(
     ref = await client.get("/api/social/referrals", headers=h_doc)
     assert ref.status_code == 200
     assert ref.json()["invited_count"] == 1
+
+    # Clan patrol & cooldown
+    patrol = await client.post("/api/clans/patrol", headers=h_doc)
+    assert patrol.status_code == 200
+    assert any("Клановый патруль" in e for e in patrol.json()["events"])
+    patrol2 = await client.post("/api/clans/patrol", headers=h_doc)
+    assert patrol2.status_code == 400
+
+    # Notification toggle & Telegram Stars donation link
+    prof = await client.patch(
+        "/api/player/profile", headers=h_doc, json={"notifications_enabled": False}
+    )
+    assert prof.status_code == 200
+    assert prof.json()["notifications_enabled"] is False
+
+    don_off = await client.post(
+        "/api/player/donate-link", headers=h_doc, json={"tier": "tea"}
+    )
+    assert don_off.status_code == 503
+
+    from backend.app.services import notify_service
+
+    class _FakeBot:
+        async def create_invoice_link(self, **kwargs):
+            assert kwargs["currency"] == "XTR"
+            assert kwargs["amount"] if "amount" in kwargs else kwargs["prices"][0].amount == 25
+            return "https://t.me/$fake_stars_invoice"
+
+    monkeypatch.setattr(notify_service, "_ACTIVE_BOT", _FakeBot())
+    don_on = await client.post(
+        "/api/player/donate-link", headers=h_doc, json={"tier": "tea"}
+    )
+    assert don_on.status_code == 200
+    assert don_on.json()["invoice_url"].startswith("https://t.me/")
+    assert don_on.json()["currency"] == "XTR"
+
+
+@pytest.mark.asyncio
+async def test_db_beta_allowlist_service(
+    life_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from backend.app.core.config import Settings
+    from backend.app.services.beta_service import (
+        add_beta_user,
+        is_user_allowed_db,
+        list_beta_entries,
+        remove_beta_user,
+    )
+
+    _, session_factory = life_client
+    cfg = Settings(ADMIN_IDS="90001", BETA_USER_IDS="")
+    async with session_factory() as db:
+        # Both empty -> open
+        assert await is_user_allowed_db(db, cfg, 11111) is True
+        assert await add_beta_user(db, 22222, added_by=90001, note="friend") is True
+        assert await is_user_allowed_db(db, cfg, 22222) is True
+        assert await is_user_allowed_db(db, cfg, 90001) is True
+        assert await is_user_allowed_db(db, cfg, 11111) is False
+        entries = await list_beta_entries(db, cfg)
+        assert len(entries["db_entries"]) == 1  # type: ignore[arg-type]
+        assert await remove_beta_user(db, 22222) is True
+        assert await is_user_allowed_db(db, cfg, 11111) is True

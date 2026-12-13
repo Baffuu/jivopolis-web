@@ -73,6 +73,7 @@ def to_player_response(player: User) -> PlayerResponse:
         clan_id=player.clan_id,
         rank=player.rank,
         is_ready=player.is_ready,
+        notifications_enabled=getattr(player, "notifications_enabled", True),
         created_at=player.created_at,
         total_jackpots=player.total_jackpots,
         gears_today=player.gears_today,

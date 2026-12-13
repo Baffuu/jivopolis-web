@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Backpack, Building2, Map as MapIcon, Smartphone } from "lucide-react";
 import { api } from "./lib/api";
+import { playSfx } from "./lib/sounds";
 import { initTelegramApp } from "./lib/telegram";
 import {
   AchievementEntry,
@@ -183,6 +184,18 @@ export function App() {
     async (res: { player: Player; events: string[] }) => {
       setPlayer(res.player);
       pushNotices(res.events);
+      const joined = res.events.join(" ").toLowerCase();
+      if (/арест|сломал|промах|потерпел|потер|минус/.test(joined)) {
+        playSfx("hit");
+      } else if (/отправил|прибыл/.test(joined)) {
+        playSfx("travel");
+      } else if (/достиж|выигр|побед|джекпот|лутбокс/.test(joined)) {
+        playSfx("win");
+      } else if (/\+\$|\$|монет|купил|продал|перевёл/.test(joined)) {
+        playSfx("coin");
+      } else {
+        playSfx("tap");
+      }
       await loadPlayerData(res.player.current_place);
     },
     [loadPlayerData, pushNotices]
@@ -196,6 +209,7 @@ export function App() {
       await syncActionResult(res);
       return true;
     } catch (err) {
+      playSfx("error");
       pushNotices([err instanceof Error ? err.message : "Ошибка действия"]);
       return false;
     }

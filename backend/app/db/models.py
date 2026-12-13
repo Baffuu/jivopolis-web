@@ -60,6 +60,8 @@ class User(Base):
     rank: Mapped[int] = mapped_column(Integer, default=0)
     is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
     is_ready: Mapped[bool] = mapped_column(Boolean, default=True)
+    notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    travel_notified: Mapped[bool] = mapped_column(Boolean, default=True)
     last_fight_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -338,3 +340,16 @@ class DailyQuestState(Base):
     progress: Mapped[int] = mapped_column(Integer, default=0)
     target: Mapped[int] = mapped_column(Integer, default=1)
     claimed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class BetaAllowlist(Base):
+    """Dynamic closed-beta allowlist managed via bot admin commands."""
+
+    __tablename__ = "beta_allowlist"
+
+    telegram_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    added_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    note: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )

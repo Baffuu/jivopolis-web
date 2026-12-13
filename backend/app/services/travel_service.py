@@ -87,6 +87,7 @@ async def settle_player_travel(db: AsyncSession, player: User) -> list[str]:
             travel_destination=None,
             travel_transport=None,
             travel_finishes_at=None,
+            travel_notified=True,
         )
     )
     if claim.rowcount != 1:
@@ -97,6 +98,7 @@ async def settle_player_travel(db: AsyncSession, player: User) -> list[str]:
     player.travel_destination = None
     player.travel_transport = None
     player.travel_finishes_at = None
+    player.travel_notified = True
 
     events: list[str] = [f"📍 Вы прибыли в местность: {destination}"]
 
@@ -619,6 +621,7 @@ async def start_travel(
     player.travel_destination = destination
     player.travel_transport = mode
     player.travel_finishes_at = now + timedelta(seconds=duration)
+    player.travel_notified = False
     events.append(f"{mode_entry['emoji']} Вы отправились в «{destination}» ({duration} сек.)")
 
     await db.commit()

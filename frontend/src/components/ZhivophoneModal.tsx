@@ -37,7 +37,8 @@ import {
 import { ClanPanel } from "./ClanPanel";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { RadioPanel } from "./RadioPanel";
-import { haptic } from "../lib/telegram";
+import { isSfxEnabled, playSfx, setSfxEnabled } from "../lib/sounds";
+import { haptic, openTelegramInvoice } from "../lib/telegram";
 
 export type PhoneApp =
   | "home"
@@ -73,6 +74,7 @@ interface Props {
     race?: string;
     profile_type?: "public" | "private";
     is_ready?: boolean;
+    notifications_enabled?: boolean;
   }) => Promise<void>;
   onTradeCrypto: (cryptoKey: string, side: "buy" | "sell", qty: number) => Promise<void>;
   onBuyMarket: (listingId: number) => Promise<void>;
@@ -157,6 +159,7 @@ export function ZhivophoneModal({
   const [nickDraft, setNickDraft] = useState(player.nickname);
   const [referrals, setReferrals] = useState<ReferralsInfo | null>(null);
   const [bazaarSearch, setBazaarSearch] = useState("");
+  const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
   const [busy, setBusy] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [animReels, setAnimReels] = useState<string[]>(["🍒", "🍋", "💎"]);
@@ -492,6 +495,41 @@ export function ZhivophoneModal({
                     {player.is_ready ? "Готов" : "Мирный"}
                   </button>
                 </div>
+
+                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                  <span className="font-semibold text-[#d6d0c4]">
+                    Уведомления от бота в ЛС
+                  </span>
+                  <button
+                    onClick={() =>
+                      void run(() =>
+                        onUpdateProfile({
+                          notifications_enabled: !(player.notifications_enabled ?? true),
+                        })
+                      )
+                    }
+                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                  >
+                    {(player.notifications_enabled ?? true) ? "Вкл" : "Выкл"}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                  <span className="font-semibold text-[#d6d0c4]">
+                    Звуки интерфейса (SFX)
+                  </span>
+                  <button
+                    onClick={() => {
+                      const next = !sfxOn;
+                      setSfxEnabled(next);
+                      setSfxOn(next);
+                      if (next) playSfx("coin");
+                    }}
+                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                  >
+                    {sfxOn ? "Вкл" : "Выкл"}
+                  </button>
+                </div>
               </div>
 
               {/* Progression Roadmap */}
@@ -535,6 +573,52 @@ export function ZhivophoneModal({
                   <Copy className="w-3.5 h-3.5" />
                   <span>Скопировать ссылку приглашения</span>
                 </button>
+              </div>
+
+              {/* Support / Telegram Stars («Тюленям на чай») */}
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5 border border-[#efb15c]/20">
+                <div className="text-xs font-bold text-[#efb15c]">
+                  ☕ Тюленям на чай (поддержка Живополиса)
+                </div>
+                <p className="text-[11px] text-[#9aa0b4]">
+                  Бонус благодарности: игровые доллары и 📦 лутбокс в рюкзак!
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { tier: "tea", label: "☕ 25⭐ Чай", bonus: "+$2 500" },
+                      { tier: "mega", label: "🚀 75⭐ Мега-чай", bonus: "+$10 000" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.tier}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          try {
+                            const { invoice_url } = await api.createDonateLink(opt.tier);
+                            const opened = openTelegramInvoice(invoice_url, () => {
+                              onNotify("🍩 Спасибо! Бонус начислен, обновите профиль или баланс.");
+                            });
+                            if (!opened) {
+                              window.open(invoice_url, "_blank", "noopener,noreferrer");
+                            }
+                          } catch (err) {
+                            onNotify(
+                              err instanceof Error
+                                ? err.message
+                                : "Для оплаты отправьте команду /donate боту в чате"
+                            );
+                          }
+                        })
+                      }
+                      className="tactile-btn rounded-xl bg-[#efb15c]/15 hover:bg-[#efb15c]/25 border border-[#efb15c]/35 py-2 px-2.5 text-center"
+                    >
+                      <div className="text-xs font-bold text-[#f4efe6]">{opt.label}</div>
+                      <div className="text-[10px] text-[#7ecba1]">{opt.bonus} + 📦</div>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}

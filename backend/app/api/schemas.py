@@ -17,6 +17,7 @@ class UpdateProfileRequest(BaseModel):
     nonick_cmds: bool | None = None
     race: str | None = None
     is_ready: bool | None = None
+    notifications_enabled: bool | None = None
 
 
 class MaskRequest(BaseModel):
@@ -57,6 +58,7 @@ class PlayerResponse(BaseModel):
     clan_id: int | None
     rank: int
     is_ready: bool = True
+    notifications_enabled: bool = True
     created_at: datetime | None = None
     total_jackpots: int = 0
     gears_today: int = 0

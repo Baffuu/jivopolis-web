@@ -72,10 +72,16 @@ export const api = {
     race?: string;
     profile_type?: "public" | "private";
     is_ready?: boolean;
+    notifications_enabled?: boolean;
   }) =>
     request<Player>("/api/player/profile", {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+  createDonateLink: (tier: "tea" | "mega") =>
+    request<{ invoice_url: string; currency: string; amount: number }>("/api/player/donate-link", {
+      method: "POST",
+      body: JSON.stringify({ tier }),
     }),
   getInventory: () => request<InventoryEntry[]>("/api/player/inventory"),
   setMask: (item_key: string | null) =>
@@ -326,4 +332,8 @@ export const api = {
     }),
   robClan: (clanId: number) =>
     request<ActionResultResponse>(`/api/clans/${clanId}/rob`, { method: "POST" }),
+  clanPatrol: () =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/patrol", {
+      method: "POST",
+    }),
 };

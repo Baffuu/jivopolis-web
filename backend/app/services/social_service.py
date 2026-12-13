@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db.models import Clan, User, UserCooldown, UserHome
 from ..game_data import ITEMS
 from .life_service import advance_daily_quest, record_life_event
+from .notify_service import notify_player_if_enabled
 from .user_service import (
     add_inventory_item,
     compute_level,
@@ -122,6 +123,7 @@ async def transfer_money(
 
     await db.commit()
     await db.refresh(sender)
+    await notify_player_if_enabled(target, msg_target)
     return sender, [msg_sender]
 
 
@@ -153,6 +155,7 @@ async def gift_item(
 
     await db.commit()
     await db.refresh(sender)
+    await notify_player_if_enabled(target, msg_target)
     return sender, [msg_sender]
 
 
@@ -206,6 +209,12 @@ async def heal_or_resurrect_player(
     await advance_daily_quest(db, medic.telegram_id, "citizen_pulse", 1)
     await db.commit()
     await db.refresh(medic)
+    target_dm = (
+        f"💊 {medic.nickname} воскресил вас таблеткой ({target.health} ❤️)!"
+        if was_dead
+        else f"🩺 {medic.nickname} вылечил вас (теперь {target.health} ❤️)!"
+    )
+    await notify_player_if_enabled(target, target_dm)
     return medic, events
 
 
@@ -266,6 +275,7 @@ async def attack_other_player(
     hit_chance = 0.60 if inv_att.get("ninja", 0) > 0 else 0.50
 
     events: list[str] = []
+    target_dm: str | None = None
     if random.random() > hit_chance:
         msg = (
             "🔫 Промах! Пуля ушла в фонарный столб."
@@ -282,6 +292,7 @@ async def attack_other_player(
 
         if weapon_key == "gun":
             events.append(f"🔫 Вы выстрелили в {target.nickname}{vest_note}: -{dmg} ❤️!")
+            target_dm = f"🔫 В вас выстрелил {attacker.nickname}{vest_note} (-{dmg} ❤️, осталось {target.health} ❤️)!"
             record_life_event(
                 db,
                 target.telegram_id,
@@ -303,6 +314,7 @@ async def attack_other_player(
                 )
         else:
             events.append(f"🧪 Вы подсыпали яд для {target.nickname}: -{dmg} ❤️!")
+            target_dm = f"🧪 Вам подсыпали яд (-{dmg} ❤️, осталось {target.health} ❤️)! Следы ведут к {attacker.nickname}."
             record_life_event(
                 db,
                 target.telegram_id,
@@ -317,6 +329,8 @@ async def attack_other_player(
 
     await db.commit()
     await db.refresh(attacker)
+    if target_dm:
+        await notify_player_if_enabled(target, target_dm)
     return attacker, events
 
 

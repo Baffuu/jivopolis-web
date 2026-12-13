@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..db.models import Clan, ClanBuildingState, User, UserCooldown
 from ..game_data import CLAN_BUILDINGS, ITEMS
 from .life_service import record_life_event
-from .user_service import add_inventory_item, get_inventory_map, unequip_mask_if_empty
+from .notify_service import notify_user_dm
+from .user_service import add_inventory_item, compute_level, get_inventory_map, unequip_mask_if_empty
 
 MINIMUM_PUBLIC_CLAN_LEVEL = 5
 CLAN_ADDON_COSTS = {"addon_location": 1200, "addon_gameclub": 700}
@@ -504,6 +505,11 @@ async def rob_clan_treasury(
         thief.balance += steal
         msg = f"🖥 Взлом удался! Вы вынесли ${steal} из казны клана «{clan.name}»."
         record_life_event(db, None, "crime", f"🖥 Хакер {thief.nickname} обчистил казну клана «{clan.name}» (-${steal})!")
+        if clan.owner_id:
+            await notify_user_dm(
+                clan.owner_id,
+                f"🚨 Казну вашего клана «{clan.name}» взломал {thief.nickname} (-${steal})!",
+            )
     else:
         thief.prison_until = now + timedelta(minutes=5)
         msg = f"🚓 Взлом казны клана «{clan.name}» провалился! Вас посадили на 5 минут."
@@ -512,3 +518,67 @@ async def rob_clan_treasury(
     await db.commit()
     await db.refresh(thief)
     return thief, [msg]
+
+
+async def run_clan_patrol(
+    db: AsyncSession, player: User
+) -> tuple[User, dict[str, Any], list[str]]:
+    """Run a 2-hour co-op district patrol scaling with clan buildings & cows."""
+    if player.clan_id is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вы не состоите в клане")
+    clan = await db.get(Clan, player.clan_id)
+    if clan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Клан не найден")
+
+    now = _utc_now()
+    cd = (
+        await db.execute(
+            select(UserCooldown).where(
+                UserCooldown.user_id == player.telegram_id,
+                UserCooldown.action_key == "clan_patrol",
+            )
+        )
+    ).scalar_one_or_none()
+    if cd and _ensure_aware(cd.ready_at) > now:
+        rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+        mins, secs = divmod(rem, 60)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Следующий клановый патруль доступен через {mins} мин. {secs} сек.",
+        )
+
+    next_ready = now + timedelta(hours=2)
+    if cd is None:
+        db.add(UserCooldown(user_id=player.telegram_id, action_key="clan_patrol", ready_at=next_ready))
+    else:
+        cd.ready_at = next_ready
+
+    b_count = len(
+        (
+            await db.execute(
+                select(ClanBuildingState).where(ClanBuildingState.clan_id == clan.telegram_chat_id)
+            )
+        ).scalars().all()
+    )
+    clan_gain = random.randint(45, 95) + b_count * 15 + min(50, clan.cows * 5)
+    player_gain = 30 + b_count * 5
+    clan.balance += clan_gain
+    player.balance += player_gain
+    player.xp += 2
+    player.level = compute_level(player.xp)
+
+    bonus_note = ""
+    if (clan.addon_location or b_count >= 2) and random.random() < 0.30:
+        await add_inventory_item(db, player.telegram_id, "lootbox", 1)
+        bonus_note = " + 📦 Лутбокс!"
+
+    msg = (
+        f"🛡 Клановый патруль успешен! Казна «{clan.name}» +${clan_gain}, "
+        f"вам начислено +${player_gain} и +2 XP{bonus_note}"
+    )
+    record_life_event(db, player.telegram_id, "social", msg)
+    await db.commit()
+    await db.refresh(player)
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]

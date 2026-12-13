@@ -49,3 +49,15 @@ async def init_db() -> None:
                 await conn.execute(
                     text("ALTER TABLE users ADD COLUMN last_fight_at DATETIME")
                 )
+            if "notifications_enabled" not in existing_cols:
+                await conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN notifications_enabled BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )
+            if "travel_notified" not in existing_cols:
+                await conn.execute(
+                    text(
+                        "ALTER TABLE users ADD COLUMN travel_notified BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )

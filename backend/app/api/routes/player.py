@@ -1,10 +1,15 @@
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, status
+from aiogram.types import LabeledPrice
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...core.config import Settings, get_settings
 from ...db import get_db
 from ...db.models import User, UserAchievement
 from ...game_data import ACHIEVEMENTS, ITEMS, RACES, RESOURCES
+from ...services.notify_service import get_active_bot
 from ...services.user_service import (
     eat_food,
     get_inventory_map,
@@ -57,6 +62,8 @@ async def update_profile(
         player.nonick_cmds = payload.nonick_cmds
     if payload.is_ready is not None:
         player.is_ready = payload.is_ready
+    if payload.notifications_enabled is not None:
+        player.notifications_enabled = payload.notifications_enabled
     if payload.race is not None:
         if payload.race not in RACES:
             raise HTTPException(
@@ -197,3 +204,46 @@ async def leaderboard(
             )
         )
     return out
+
+
+class DonateLinkRequest(BaseModel):
+    tier: Literal["tea", "mega"] = "tea"
+
+
+@router.post("/donate-link")
+async def create_donate_link(
+    payload: DonateLinkRequest,
+    player: User = Depends(get_current_player),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, object]:
+    """Create a Telegram Stars (XTR) or provider invoice link for «Тюленям на чай»."""
+    bot = get_active_bot()
+    if bot is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Бот сейчас не подключён — для доната запустите мини-апп через Telegram-бота.",
+        )
+
+    is_mega = payload.tier == "mega"
+    stars_amount = 75 if is_mega else 25
+    title = "🚀 Мега-чай тюленям (Живополис)" if is_mega else "☕ Тюленям на чай (Живополис)"
+    desc = (
+        "Поддержка разработки Живополиса! В награду: +$10 000 и редкий лутбокс."
+        if is_mega
+        else "Тёплый чай разработчикам! В награду: +$2 500 и лутбокс благодарности."
+    )
+
+    use_provider = bool(settings.payments_provider_token.strip())
+    currency = "USD" if use_provider else "XTR"
+    price_amount = (500 if is_mega else 200) if use_provider else stars_amount
+    provider_token = settings.payments_provider_token if use_provider else ""
+
+    invoice_url = await bot.create_invoice_link(
+        title=title,
+        description=desc,
+        payload=f"donate:{payload.tier}:{player.telegram_id}",
+        provider_token=provider_token,
+        currency=currency,
+        prices=[LabeledPrice(label=title, amount=price_amount)],
+    )
+    return {"invoice_url": invoice_url, "currency": currency, "amount": price_amount}

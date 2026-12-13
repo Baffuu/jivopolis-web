@@ -7,6 +7,7 @@ from ..core.config import Settings, get_settings
 from ..core.security import TelegramUser, verify_telegram_init_data
 from ..db import get_db
 from ..db.models import User
+from ..services.beta_service import is_user_allowed_db
 from ..services.travel_service import settle_player_travel
 from ..services.user_service import get_user
 
@@ -21,6 +22,7 @@ async def get_current_tg_user(
     x_telegram_init_data: str | None = Header(default=None),
     x_dev_user_id: int | None = Header(default=None, ge=1, le=_MAX_SQLITE_INT),
     settings: Settings = Depends(get_settings),
+    db: AsyncSession = Depends(get_db),
 ) -> TelegramUser:
     """Authenticate request via Telegram initData or dev fallback, enforcing closed beta."""
     tg_user: TelegramUser | None = None
@@ -35,7 +37,7 @@ async def get_current_tg_user(
             detail="Откройте Живополис через Telegram-бота (отсутствует подпись initData)",
         )
 
-    if not settings.is_user_allowed(tg_user.id):
+    if not await is_user_allowed_db(db, settings, tg_user.id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=(
