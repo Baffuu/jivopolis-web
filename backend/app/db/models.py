@@ -1,0 +1,340 @@
+from datetime import datetime, timezone
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .base import Base
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class User(Base):
+    """Player account and current character state."""
+
+    __tablename__ = "users"
+
+    telegram_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    nickname: Mapped[str] = mapped_column(String(64))
+    bio: Mapped[str] = mapped_column(String(500), default="пусто")
+    race: Mapped[str] = mapped_column(String(16), default="🤔")
+    mask_item_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    photo_file_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    profile_type: Mapped[str] = mapped_column(String(16), default="public")
+    nonick_cmds: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    # Economy & progression
+    balance: Mapped[int] = mapped_column(Integer, default=0)
+    health: Mapped[int] = mapped_column(Integer, default=100)
+    level: Mapped[int] = mapped_column(Integer, default=0)
+    xp: Mapped[int] = mapped_column(Integer, default=0)
+    oscar_purchases: Mapped[int] = mapped_column(Integer, default=0)
+
+    # Location & active travel (replaces blocking sleep + is_in_ride)
+    current_place: Mapped[str] = mapped_column(String(64), default="Вокзальная")
+    metro_line: Mapped[int] = mapped_column(Integer, default=2)
+    travel_destination: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    travel_transport: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    travel_finishes_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    # Pizza delivery job
+    delivery_place: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    delivery_deadline_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    # Moderation & social
+    rank: Mapped[int] = mapped_column(Integer, default=0)
+    is_banned: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_ready: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_fight_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    prison_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    inviter_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="SET NULL"), nullable=True
+    )
+    clan_id: Mapped[int | None] = mapped_column(
+        BigInteger,
+        ForeignKey("clans.telegram_chat_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    # Counters
+    gears_today: Mapped[int] = mapped_column(Integer, default=0)
+    total_jackpots: Mapped[int] = mapped_column(Integer, default=0)
+
+    # Timestamps
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+    # Relationships
+    inventory: Mapped[list["InventoryItem"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    achievements: Mapped[list["UserAchievement"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+    cooldowns: Mapped[list["UserCooldown"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
+
+
+class InventoryItem(Base):
+    """Normalized inventory: items, resources, and crypto balances."""
+
+    __tablename__ = "inventory_items"
+    __table_args__ = (
+        UniqueConstraint("user_id", "item_key", name="uq_inventory_user_item"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    item_key: Mapped[str] = mapped_column(String(64), index=True)
+    quantity: Mapped[int] = mapped_column(Integer, default=0)
+
+    user: Mapped["User"] = relationship(back_populates="inventory")
+
+
+class UserAchievement(Base):
+    """Per-user achievement progress and unlock state."""
+
+    __tablename__ = "user_achievements"
+    __table_args__ = (
+        UniqueConstraint("user_id", "achievement_key", name="uq_user_achievement"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    achievement_key: Mapped[str] = mapped_column(String(64))
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    unlocked: Mapped[bool] = mapped_column(Boolean, default=False)
+    unlocked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    user: Mapped["User"] = relationship(back_populates="achievements")
+
+
+class UserCooldown(Base):
+    """Per-user action cooldowns (mining, fishing, milking, box, etc.)."""
+
+    __tablename__ = "user_cooldowns"
+    __table_args__ = (
+        UniqueConstraint("user_id", "action_key", name="uq_user_cooldown"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    action_key: Mapped[str] = mapped_column(String(64))
+    ready_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    user: Mapped["User"] = relationship(back_populates="cooldowns")
+
+
+class Clan(Base):
+    """Telegram group clan."""
+
+    __tablename__ = "clans"
+
+    telegram_chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    clan_type: Mapped[str] = mapped_column(String(16), default="public")
+    balance: Mapped[int] = mapped_column(Integer, default=0)
+    owner_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    hq_place: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    address: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    invite_link: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    photo_file_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
+
+    lootboxes: Mapped[int] = mapped_column(Integer, default=0)
+    cows: Mapped[int] = mapped_column(Integer, default=0)
+
+    addon_location: Mapped[bool] = mapped_column(Boolean, default=False)
+    addon_gameclub: Mapped[bool] = mapped_column(Boolean, default=False)
+    game_timeout: Mapped[int] = mapped_column(Integer, default=10)
+    filters_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+    last_box_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_lootbox_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_withdrawal_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+    buildings: Mapped[list["ClanBuildingState"]] = relationship(
+        back_populates="clan", cascade="all, delete-orphan"
+    )
+
+
+class ClanBuildingState(Base):
+    """Buildings constructed in a clan."""
+
+    __tablename__ = "clan_buildings"
+    __table_args__ = (
+        UniqueConstraint("clan_id", "building_key", name="uq_clan_building"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    clan_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("clans.telegram_chat_id", ondelete="CASCADE"),
+        index=True,
+    )
+    building_key: Mapped[str] = mapped_column(String(64))
+    level: Mapped[int] = mapped_column(Integer, default=1)
+
+    clan: Mapped["Clan"] = relationship(back_populates="buildings")
+
+
+class MarketListing(Base):
+    """Player-to-player marketplace listings."""
+
+    __tablename__ = "market_listings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    seller_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    item_key: Mapped[str] = mapped_column(String(64), index=True)
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    price: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class CryptoRate(Base):
+    """Current and historical cryptocurrency exchange rates."""
+
+    __tablename__ = "crypto_rates"
+
+    crypto_key: Mapped[str] = mapped_column(String(32), primary_key=True)
+    current_value: Mapped[int] = mapped_column(Integer, default=5)
+    prev_value: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    history_json: Mapped[list[int]] = mapped_column(JSON, default=list)
+    bought_volume: Mapped[int] = mapped_column(Integer, default=0)
+    sold_volume: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class WorldState(Base):
+    """Singleton global world state (treasury, weather, 24/7 limited stock)."""
+
+    __tablename__ = "world_state"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    treasury: Mapped[int] = mapped_column(Integer, default=0)
+    weather_code: Mapped[str] = mapped_column(String(16), default="0000000")
+    limited_stock_json: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+    last_market_refill_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_crypto_update_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_market_cleanup_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    last_weather_update_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class ConsumedQuizNonce(Base):
+    """Persisted consumed quiz nonces to prevent replay across restarts."""
+
+    __tablename__ = "consumed_quiz_nonces"
+
+    nonce: Mapped[str] = mapped_column(String(64), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class UserHome(Base):
+    """Player apartment/house in a district of Jivopolis."""
+
+    __tablename__ = "user_homes"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), primary_key=True
+    )
+    district: Mapped[str] = mapped_column(String(64), index=True)
+    address: Mapped[int] = mapped_column(Integer, default=1)
+    level: Mapped[int] = mapped_column(Integer, default=1)
+    last_rest_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class LifeEvent(Base):
+    """Personal life log and shared city chronicle news (user_id=None for global)."""
+
+    __tablename__ = "life_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    category: Mapped[str] = mapped_column(String(32), default="life", index=True)
+    text: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, index=True
+    )
+
+
+class DailyQuestState(Base):
+    """Per-user daily life objectives (reset each UTC date)."""
+
+    __tablename__ = "daily_quest_states"
+    __table_args__ = (
+        UniqueConstraint("user_id", "day_key", "quest_key", name="uq_user_daily_quest"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    day_key: Mapped[str] = mapped_column(String(16), index=True)
+    quest_key: Mapped[str] = mapped_column(String(64))
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    target: Mapped[int] = mapped_column(Integer, default=1)
+    claimed: Mapped[bool] = mapped_column(Boolean, default=False)

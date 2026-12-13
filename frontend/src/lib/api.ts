@@ -1,0 +1,329 @@
+import {
+  AchievementEntry,
+  ActionResultResponse,
+  ActivitiesStatus,
+  ArenaStatus,
+  AuthMeResponse,
+  CasinoSpinResponse,
+  ClanDetail,
+  ClanSummary,
+  CryptoOverviewEntry,
+  FishCastResponse,
+  FishPullResponse,
+  HomeInfo,
+  InventoryEntry,
+  LeaderboardEntry,
+  LifeFeedResponse,
+  MarketListingEntry,
+  NearbyPlayer,
+  OscarOverview,
+  Player,
+  PublicPlayerCard,
+  QuizAnswerResponse,
+  QuizChallenge,
+  RadioBroadcast,
+  ReferralsInfo,
+  ShopInfo,
+  TravelActionResponse,
+  TravelOptionsResponse,
+  WorldMeta,
+  WorldState,
+} from "../types/game";
+import { getInitData } from "./telegram";
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const initData = getInitData();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.headers as Record<string, string> | undefined),
+  };
+
+  if (initData) {
+    headers["X-Telegram-Init-Data"] = initData;
+  }
+
+  const res = await fetch(path, { ...options, headers });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    let message = "Ошибка запроса";
+    if (typeof err?.detail === "string") {
+      message = err.detail;
+    } else if (Array.isArray(err?.detail)) {
+      message = err.detail
+        .map((item: { msg?: string }) => item?.msg || "Некорректные данные")
+        .join("; ");
+    }
+    throw new Error(message);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  authMe: () => request<AuthMeResponse>("/api/auth/me"),
+  register: (payload: { nickname?: string; race: string; inviter_id?: number }) =>
+    request<Player>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getProfile: () => request<Player>("/api/player/profile"),
+  updateProfile: (payload: {
+    nickname?: string;
+    bio?: string;
+    race?: string;
+    profile_type?: "public" | "private";
+    is_ready?: boolean;
+  }) =>
+    request<Player>("/api/player/profile", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  getInventory: () => request<InventoryEntry[]>("/api/player/inventory"),
+  setMask: (item_key: string | null) =>
+    request<Player>("/api/player/mask", {
+      method: "POST",
+      body: JSON.stringify({ item_key }),
+    }),
+  eatItem: (item_key: string) =>
+    request<Player>("/api/player/eat", {
+      method: "POST",
+      body: JSON.stringify({ item_key }),
+    }),
+  respawn: () =>
+    request<ActionResultResponse>("/api/player/respawn", { method: "POST" }),
+  doOddJob: () =>
+    request<ActionResultResponse>("/api/activities/odd-job", { method: "POST" }),
+  getAchievements: () => request<AchievementEntry[]>("/api/player/achievements"),
+  getLeaderboard: () => request<LeaderboardEntry[]>("/api/player/leaderboard"),
+  getWorldMeta: () => request<WorldMeta>("/api/world/meta"),
+  getWorldState: () => request<WorldState>("/api/world/state"),
+  getRadio: () => request<RadioBroadcast>("/api/world/radio"),
+  fetchRadioAudioBlobUrl: async (voice: "dmitry" | "svetlana"): Promise<string> => {
+    const initData = getInitData();
+    const headers: Record<string, string> = {};
+    if (initData) headers["X-Telegram-Init-Data"] = initData;
+    const res = await fetch(`/api/world/radio/audio?voice=${voice}`, { headers });
+    if (!res.ok) throw new Error("TTS unavailable");
+    const blob = await res.blob();
+    return URL.createObjectURL(blob);
+  },
+
+  // Travel
+  getTravelOptions: () => request<TravelOptionsResponse>("/api/travel/options"),
+  startTravel: (mode: string, destination: string) =>
+    request<TravelActionResponse>("/api/travel/start", {
+      method: "POST",
+      body: JSON.stringify({ mode, destination }),
+    }),
+  completeTravel: () =>
+    request<TravelActionResponse>("/api/travel/complete", {
+      method: "POST",
+    }),
+  switchMetroLine: (line_index: number) =>
+    request<Player>("/api/travel/metro-line", {
+      method: "POST",
+      body: JSON.stringify({ line_index }),
+    }),
+  buyTicket: (item_key: string, quantity = 1) =>
+    request<Player>("/api/travel/tickets/buy", {
+      method: "POST",
+      body: JSON.stringify({ item_key, quantity }),
+    }),
+  getNearbyPlayers: () => request<NearbyPlayer[]>("/api/travel/nearby"),
+
+  // Economy
+  getShops: () => request<ShopInfo[]>("/api/economy/shops"),
+  buyFromShop: (shop_key: string, item_key: string, quantity = 1) =>
+    request<ActionResultResponse>("/api/economy/shops/buy", {
+      method: "POST",
+      body: JSON.stringify({ shop_key, item_key, quantity }),
+    }),
+  getOscar: () => request<OscarOverview>("/api/economy/oscar"),
+  buyOscar: (item_key: string) =>
+    request<ActionResultResponse>("/api/economy/oscar/buy", {
+      method: "POST",
+      body: JSON.stringify({ item_key }),
+    }),
+  sellToState: (item_key: string, quantity = 1) =>
+    request<ActionResultResponse>("/api/economy/sell-state", {
+      method: "POST",
+      body: JSON.stringify({ item_key, quantity }),
+    }),
+  getMarket: () => request<MarketListingEntry[]>("/api/economy/market"),
+  listOnMarket: (item_key: string, quantity: number, price: number) =>
+    request<{ id: number; status: string; player: Player }>("/api/economy/market/list", {
+      method: "POST",
+      body: JSON.stringify({ item_key, quantity, price }),
+    }),
+  buyFromMarket: (listing_id: number) =>
+    request<ActionResultResponse>(`/api/economy/market/${listing_id}/buy`, {
+      method: "POST",
+    }),
+  getCrypto: () => request<CryptoOverviewEntry[]>("/api/economy/crypto"),
+  tradeCrypto: (crypto_key: string, side: "buy" | "sell", quantity = 1) =>
+    request<ActionResultResponse>("/api/economy/crypto/trade", {
+      method: "POST",
+      body: JSON.stringify({ crypto_key, side, quantity }),
+    }),
+  donateBank: (amount: number) =>
+    request<ActionResultResponse>("/api/economy/bank/donate", {
+      method: "POST",
+      body: JSON.stringify({ amount }),
+    }),
+  robBank: () =>
+    request<ActionResultResponse>("/api/economy/bank/rob", {
+      method: "POST",
+    }),
+
+  // Activities & Minigames
+  getActivitiesStatus: () => request<ActivitiesStatus>("/api/activities/status"),
+  milkCow: () =>
+    request<ActionResultResponse>("/api/activities/farm/milk", { method: "POST" }),
+  goMining: () =>
+    request<ActionResultResponse>("/api/activities/mine", { method: "POST" }),
+  processResources: () =>
+    request<ActionResultResponse>("/api/activities/process", { method: "POST" }),
+  goFishing: () =>
+    request<ActionResultResponse>("/api/activities/fish", { method: "POST" }),
+  fishCast: () =>
+    request<FishCastResponse>("/api/activities/fish/cast", { method: "POST" }),
+  fishPull: (cast_token: string, timed_out = false) =>
+    request<FishPullResponse>("/api/activities/fish/pull", {
+      method: "POST",
+      body: JSON.stringify({ cast_token, timed_out }),
+    }),
+  startOwlpizza: () =>
+    request<ActionResultResponse>("/api/activities/owlpizza/start", {
+      method: "POST",
+    }),
+  startQuiz: (game: "gears" | "math" | "geo") =>
+    request<QuizChallenge>("/api/activities/quiz/start", {
+      method: "POST",
+      body: JSON.stringify({ game }),
+    }),
+  answerQuiz: (token: string, answer: string) =>
+    request<QuizAnswerResponse>("/api/activities/quiz/answer", {
+      method: "POST",
+      body: JSON.stringify({ token, answer }),
+    }),
+  openLootbox: () =>
+    request<ActionResultResponse>("/api/activities/lootbox/open", {
+      method: "POST",
+    }),
+  spinCasino: () =>
+    request<CasinoSpinResponse>("/api/activities/casino/spin", { method: "POST" }),
+
+  // Life, Home, Quests & Arena
+  getLifeFeed: () => request<LifeFeedResponse>("/api/life/feed"),
+  exploreStreet: () =>
+    request<ActionResultResponse>("/api/life/explore", { method: "POST" }),
+  claimQuest: (quest_key: string) =>
+    request<ActionResultResponse>(`/api/life/quests/${quest_key}/claim`, {
+      method: "POST",
+    }),
+  getHome: () => request<HomeInfo>("/api/life/home"),
+  buildHome: (payment_mode: "cash" | "materials") =>
+    request<{ player: Player; home: HomeInfo; events: string[] }>("/api/life/home/build", {
+      method: "POST",
+      body: JSON.stringify({ payment_mode }),
+    }),
+  restHome: () =>
+    request<{ player: Player; home: HomeInfo; events: string[] }>("/api/life/home/rest", {
+      method: "POST",
+    }),
+  cookHome: (recipe_key: string) =>
+    request<{ player: Player; home: HomeInfo; events: string[] }>("/api/life/home/cook", {
+      method: "POST",
+      body: JSON.stringify({ recipe_key }),
+    }),
+  getArena: () => request<ArenaStatus>("/api/life/arena"),
+  fightArena: (opponent_key: string, stance: "strike" | "guard" | "trick") =>
+    request<{
+      player: Player;
+      result: { won: boolean; medal: string | null };
+      arena: ArenaStatus;
+      events: string[];
+    }>("/api/life/arena/fight", {
+      method: "POST",
+      body: JSON.stringify({ opponent_key, stance }),
+    }),
+
+  // Social & P2P Interactions
+  inspectPlayer: (targetId: number) =>
+    request<PublicPlayerCard>(`/api/social/player/${targetId}`),
+  transferMoney: (target_id: number, amount: number) =>
+    request<ActionResultResponse>("/api/social/transfer", {
+      method: "POST",
+      body: JSON.stringify({ target_id, amount }),
+    }),
+  giftItem: (target_id: number, item_key: string, quantity = 1) =>
+    request<ActionResultResponse>("/api/social/gift", {
+      method: "POST",
+      body: JSON.stringify({ target_id, item_key, quantity }),
+    }),
+  healPlayer: (target_id: number) =>
+    request<ActionResultResponse>("/api/social/heal", {
+      method: "POST",
+      body: JSON.stringify({ target_id }),
+    }),
+  attackPlayer: (target_id: number, weapon_key: "gun" | "poison") =>
+    request<ActionResultResponse>("/api/social/attack", {
+      method: "POST",
+      body: JSON.stringify({ target_id, weapon_key }),
+    }),
+  getReferrals: () => request<ReferralsInfo>("/api/social/referrals"),
+
+  // Clans
+  listClans: (place?: string, address?: number) => {
+    const params = new URLSearchParams();
+    if (place) params.set("place", place);
+    if (address) params.set("address", String(address));
+    const qs = params.toString();
+    return request<ClanSummary[]>(`/api/clans/${qs ? `?${qs}` : ""}`);
+  },
+  getMyClan: () => request<ClanDetail | null>("/api/clans/mine"),
+  getClan: (clanId: number) => request<ClanDetail | null>(`/api/clans/${clanId}`),
+  createClan: (payload: { name: string; description: string; is_public: boolean }) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/create", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  joinClan: (clanId: number) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>(`/api/clans/${clanId}/join`, {
+      method: "POST",
+    }),
+  leaveClan: () =>
+    request<ActionResultResponse>("/api/clans/leave", { method: "POST" }),
+  donateClan: (amount: number) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/donate", {
+      method: "POST",
+      body: JSON.stringify({ amount }),
+    }),
+  relocateClan: () =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/relocate", {
+      method: "POST",
+    }),
+  buyClanAddon: (addonKey: string) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>(`/api/clans/addon/${addonKey}`, {
+      method: "POST",
+    }),
+  buildClanBuilding: (buildingKey: string) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>(`/api/clans/buildings/${buildingKey}`, {
+      method: "POST",
+    }),
+  distributeClanMail: () =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/mail/distribute", {
+      method: "POST",
+    }),
+  buyClanStore: (item_key: "juice" | "fondue" | "pill") =>
+    request<ActionResultResponse>("/api/clans/store/buy", {
+      method: "POST",
+      body: JSON.stringify({ item_key }),
+    }),
+  clanFarmAction: (action: "donate_cow" | "milk") =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/farm/action", {
+      method: "POST",
+      body: JSON.stringify({ action }),
+    }),
+  robClan: (clanId: number) =>
+    request<ActionResultResponse>(`/api/clans/${clanId}/rob`, { method: "POST" }),
+};

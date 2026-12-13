@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+:root {
+  --night-bg: #0e1017;
+  --night-card: #171a24;
+  --night-elevated: #1f2330;
+  --lantern-amber: #efb15c;
+  --sage-mint: #7ecba1;
+  --warm-cream: #f4efe6;
+  --muted-stone: #9aa0b4;
+}
+
+body {
+  background-color: var(--night-bg);
+  background-image: radial-gradient(
+    ellipse at 50% -10%,
+    rgba(239, 177, 92, 0.08),
+    transparent 55%
+  );
+  color: var(--warm-cream);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+
+.font-display {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+.font-mono-num {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.lantern-panel {
+  background: var(--night-card);
+  border: 1px solid rgba(244, 239, 230, 0.09);
+  box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.85);
+}
+
+.lantern-inset {
+  background: rgba(10, 12, 18, 0.55);
+  border: 1px solid rgba(244, 239, 230, 0.07);
+}
+
+.tactile-btn {
+  transition: transform 110ms ease, filter 150ms ease, background-color 150ms ease;
+}
+
+.tactile-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Dark sleek scrollbar for scrollable lists */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 177, 92, 0.25) transparent;
+}
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(239, 177, 92, 0.25);
+  border-radius: 999px;
+}
+
+@keyframes weatherFall {
+  0% {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(250px);
+    opacity: 0;
+  }
+}
+
+.weather-streak {
+  animation: weatherFall 1.1s linear infinite;
+}
+
+@keyframes floatBobber {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.float-bobber {
+  animation: floatBobber 1.1s ease-in-out infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gear-spin-cw {
+  animation: spinSlow 4s linear infinite;
+}
+
+.gear-spin-ccw {
+  animation: spinSlow 4s linear infinite reverse;
+}

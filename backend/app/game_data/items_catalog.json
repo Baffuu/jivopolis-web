@@ -1,0 +1,1142 @@
+{
+  "walrus": {
+    "key": "walrus",
+    "name": "walrus",
+    "ru_name": "Тюлень",
+    "emoji": "🦭",
+    "cost": 1000,
+    "type": "mask",
+    "type_param": null,
+    "description": "очень любят баны",
+    "tags": [
+      "OSCAR_SHOP_GOLD"
+    ]
+  },
+  "lootbox": {
+    "key": "lootbox",
+    "name": "lootbox",
+    "ru_name": "Лутбокс",
+    "emoji": "📦",
+    "cost": 750,
+    "type": "lootbox",
+    "type_param": null,
+    "description": "в нём может быть что-то интересное",
+    "tags": [
+      "OSCAR_SHOP_TOPAZ"
+    ]
+  },
+  "cow": {
+    "key": "cow",
+    "name": "cow",
+    "ru_name": "Корова",
+    "emoji": "🐄",
+    "cost": 250,
+    "type": "mask",
+    "type_param": "can_get_milk",
+    "description": "даёт молоко, но только на ферме",
+    "tags": [
+      "OSCAR_SHOP_GOLD"
+    ]
+  },
+  "key": {
+    "key": "key",
+    "name": "key",
+    "ru_name": "Ключ",
+    "emoji": "🗝️",
+    "cost": -1,
+    "type": "key",
+    "type_param": null,
+    "description": "очень старый ключ.Кто знает, может быть, однажды он пригодится…",
+    "tags": []
+  },
+  "gun": {
+    "key": "gun",
+    "name": "gun",
+    "ru_name": "Пистолет",
+    "emoji": "🔫",
+    "cost": 1000,
+    "type": "robber",
+    "type_param": null,
+    "description": "водный пистолет. Кажется, его потерял какой-то ребёнок",
+    "tags": []
+  },
+  "wolf": {
+    "key": "wolf",
+    "name": "wolf",
+    "ru_name": "Волк",
+    "emoji": "🐺",
+    "cost": 500,
+    "type": "mask",
+    "type_param": null,
+    "description": "слабее льва и тигра, но волк не выступает в цирке ☝",
+    "tags": []
+  },
+  "vest": {
+    "key": "vest",
+    "name": "vest",
+    "ru_name": "Бронежилет",
+    "emoji": "🦺",
+    "cost": 1000,
+    "type": "robber",
+    "type_param": null,
+    "description": "спасёт от пистолета. Или нет...",
+    "tags": []
+  },
+  "japanese_goblin": {
+    "key": "japanese_goblin",
+    "name": "japanese_goblin",
+    "ru_name": "Маска Тенгу",
+    "emoji": "👺",
+    "cost": 5000,
+    "type": "robber",
+    "type_param": null,
+    "description": "её нельзя надеть",
+    "tags": []
+  },
+  "ninja": {
+    "key": "ninja",
+    "name": "ninja",
+    "ru_name": "Ниндзя",
+    "emoji": "🥷",
+    "cost": 2000,
+    "type": "robber",
+    "type_param": null,
+    "description": "древний китайский ниндзя, которому уже много-много лет...\n\n**китайский Партия одобряет",
+    "tags": []
+  },
+  "bomb": {
+    "key": "bomb",
+    "name": "bomb",
+    "ru_name": "Бомбa",
+    "emoji": "💣",
+    "cost": 650,
+    "type": "robber",
+    "type_param": null,
+    "description": "бум",
+    "tags": []
+  },
+  "confetti": {
+    "key": "confetti",
+    "name": "confetti",
+    "ru_name": "Конфетти",
+    "emoji": "🎊",
+    "cost": 50,
+    "type": "mask",
+    "type_param": null,
+    "description": "поздравляем!",
+    "tags": []
+  },
+  "pill": {
+    "key": "pill",
+    "name": "pill",
+    "ru_name": "Таблетка",
+    "emoji": "💊",
+    "cost": 500,
+    "type": "medicine",
+    "type_param": null,
+    "description": "принимайте, только если у вас есть рецепт от врача",
+    "tags": [
+      "OSCAR_SHOP_GOLD"
+    ]
+  },
+  "fireworks": {
+    "key": "fireworks",
+    "name": "fireworks",
+    "ru_name": "Фейерверки",
+    "emoji": "🎆",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "удовольствие на пять минут, а стоят, как целый город",
+    "tags": []
+  },
+  "party_popper": {
+    "key": "party_popper",
+    "name": "party_popper",
+    "ru_name": "Хлопушка",
+    "emoji": "🎉",
+    "cost": 50,
+    "type": "mask",
+    "type_param": null,
+    "description": "будьте аккуратны при использовании!",
+    "tags": []
+  },
+  "window": {
+    "key": "window",
+    "name": "window",
+    "ru_name": "Окно",
+    "emoji": "🪟",
+    "cost": 400,
+    "type": "building_material",
+    "type_param": null,
+    "description": "не выпрыгивать и не вылетать!",
+    "tags": []
+  },
+  "brick": {
+    "key": "brick",
+    "name": "brick",
+    "ru_name": "Кирпич",
+    "emoji": "🧱",
+    "cost": 100,
+    "type": "building_material",
+    "type_param": null,
+    "description": "просто кирпич. Нужен для постройки дома",
+    "tags": []
+  },
+  "door": {
+    "key": "door",
+    "name": "door",
+    "ru_name": "Дверь",
+    "emoji": "🚪",
+    "cost": 500,
+    "type": null,
+    "type_param": null,
+    "description": "тук-тук",
+    "tags": []
+  },
+  "fox": {
+    "key": "fox",
+    "name": "fox",
+    "ru_name": "Лиса",
+    "emoji": "🦊",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "лиса украла описание, поэтому тут ничего нет",
+    "tags": []
+  },
+  "baguette": {
+    "key": "baguette",
+    "name": "baguette",
+    "ru_name": "Багет",
+    "emoji": "🥖",
+    "cost": 25,
+    "type": "food",
+    "type_param": 5,
+    "description": "ah, tu viens de France?",
+    "tags": []
+  },
+  "apple": {
+    "key": "apple",
+    "name": "apple",
+    "ru_name": "Яблоко",
+    "emoji": "🍎",
+    "cost": 50,
+    "type": "food",
+    "type_param": 8,
+    "description": "одна из причин массового увольнения врачей в Живополисе",
+    "tags": []
+  },
+  "doughnut": {
+    "key": "doughnut",
+    "name": "doughnut",
+    "ru_name": "Пончик",
+    "emoji": "🍩",
+    "cost": 10,
+    "type": "food",
+    "type_param": 15,
+    "description": "любимая еда американских полицейских",
+    "tags": []
+  },
+  "fries": {
+    "key": "fries",
+    "name": "fries",
+    "ru_name": "Картофель Фри",
+    "emoji": "🍟",
+    "cost": 10,
+    "type": "food",
+    "type_param": 900,
+    "description": "вопреки названию, к сожалению, платный",
+    "tags": []
+  },
+  "ice_cream": {
+    "key": "ice_cream",
+    "name": "ice_cream",
+    "ru_name": "Мороженое",
+    "emoji": "🍨",
+    "cost": 250,
+    "type": "food",
+    "type_param": 10,
+    "description": "мозг замёрз...",
+    "tags": []
+  },
+  "shaved_ice": {
+    "key": "shaved_ice",
+    "name": "shaved_ice",
+    "ru_name": "Фруктовый лед",
+    "emoji": "🍧",
+    "cost": 41,
+    "type": "food",
+    "type_param": 9,
+    "description": "когда не хватает денег на обычное мороженое",
+    "tags": []
+  },
+  "fairy": {
+    "key": "fairy",
+    "name": "fairy",
+    "ru_name": "Фея",
+    "emoji": "🧚",
+    "cost": 200,
+    "type": "mask",
+    "type_param": null,
+    "description": "сворует все ваши зубы",
+    "tags": []
+  },
+  "kiwi": {
+    "key": "kiwi",
+    "name": "kiwi",
+    "ru_name": "Kиви",
+    "emoji": "🥝",
+    "cost": 10,
+    "type": "food",
+    "type_param": 12,
+    "description": "птица или платёжный сервис?",
+    "tags": []
+  },
+  "ramen": {
+    "key": "ramen",
+    "name": "ramen",
+    "ru_name": "Рамен",
+    "emoji": "🍜",
+    "cost": 25,
+    "type": "food",
+    "type_param": 5,
+    "description": "любимое блюдо живополисских студентов",
+    "tags": []
+  },
+  "gold_medal": {
+    "key": "gold_medal",
+    "name": "gold_medal",
+    "ru_name": "Золотая медаль",
+    "emoji": "🥇",
+    "cost": -1,
+    "type": "mask",
+    "type_param": null,
+    "description": "она не золотая, а позолоченная :(",
+    "tags": []
+  },
+  "silver_medal": {
+    "key": "silver_medal",
+    "name": "silver_medal",
+    "ru_name": "Серебряная медаль",
+    "emoji": "🥈",
+    "cost": -1,
+    "type": "mask",
+    "type_param": null,
+    "description": "к сожалению, серебра в ней енот наплакал",
+    "tags": []
+  },
+  "bronze_medal": {
+    "key": "bronze_medal",
+    "name": "bronze_medal",
+    "ru_name": "Бронзовая медаль",
+    "emoji": "🥉",
+    "cost": -1,
+    "type": "mask",
+    "type_param": null,
+    "description": "прямиком из бронзового века",
+    "tags": []
+  },
+  "mrs_claus": {
+    "key": "mrs_claus",
+    "name": "mrs_claus",
+    "ru_name": "Миссис Клаус",
+    "emoji": "🤶",
+    "cost": 75,
+    "type": "mask",
+    "type_param": null,
+    "description": "любит есть печенье, которое сама и готовит",
+    "tags": []
+  },
+  "santa_claus": {
+    "key": "santa_claus",
+    "name": "santa_claus",
+    "ru_name": "Санта Клaус",
+    "emoji": "🎅",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "ты хорошо себя вёл в этом году?",
+    "tags": []
+  },
+  "snowflake": {
+    "key": "snowflake",
+    "name": "snowflake",
+    "ru_name": "Снежинка",
+    "emoji": "❄️",
+    "cost": 30,
+    "type": "mask",
+    "type_param": null,
+    "description": "тает на ладони, как и надежды на счастливую жизнь в Живополисе...",
+    "tags": []
+  },
+  "snowman": {
+    "key": "snowman",
+    "name": "snowman",
+    "ru_name": "Снеговик",
+    "emoji": "☃️",
+    "cost": 50,
+    "type": "mask",
+    "type_param": null,
+    "description": "главный враг детей на улице",
+    "tags": []
+  },
+  "hedgehog": {
+    "key": "hedgehog",
+    "name": "hedgehog",
+    "ru_name": "Ёж",
+    "emoji": "🦔",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "ходячий кактус",
+    "tags": []
+  },
+  "truck": {
+    "key": "truck",
+    "name": "truck",
+    "ru_name": "Грузовик",
+    "emoji": "🚚",
+    "cost": 3000,
+    "type": "robber",
+    "type_param": null,
+    "description": "ездить на нём, к сожалению, нельзя",
+    "tags": []
+  },
+  "poison": {
+    "key": "poison",
+    "name": "poison",
+    "ru_name": "Яд",
+    "emoji": "🧪",
+    "cost": 4000,
+    "type": "robber",
+    "type_param": null,
+    "description": "содержится в любом блюде из Енот Кебаба. Ой",
+    "tags": []
+  },
+  "milk": {
+    "key": "milk",
+    "name": "milk",
+    "ru_name": "Молоко",
+    "emoji": "🥛",
+    "cost": 25,
+    "type": "food",
+    "type_param": 9,
+    "description": "натуральное, без ГМО",
+    "tags": []
+  },
+  "pelmeni": {
+    "key": "pelmeni",
+    "name": "pelmeni",
+    "ru_name": "Пельмени",
+    "emoji": "🍲",
+    "cost": 50,
+    "type": "food",
+    "type_param": 8,
+    "description": "много мяса, мало теста",
+    "tags": []
+  },
+  "shawarma": {
+    "key": "shawarma",
+    "name": "shawarma",
+    "ru_name": "Шаурма",
+    "emoji": "🌯",
+    "cost": 25,
+    "type": "food",
+    "type_param": 1000,
+    "description": "ешьте осторожнее...",
+    "tags": []
+  },
+  "burger": {
+    "key": "burger",
+    "name": "burger",
+    "ru_name": "Бургер",
+    "emoji": "🍔",
+    "cost": 500,
+    "type": "food",
+    "type_param": 900,
+    "description": "деликатес для студентов Котайского университета",
+    "tags": []
+  },
+  "pizza": {
+    "key": "pizza",
+    "name": "pizza",
+    "ru_name": "Пицца",
+    "emoji": "🍕",
+    "cost": 200,
+    "type": "food",
+    "type_param": 900,
+    "description": "она же без ананасов, верно?",
+    "tags": []
+  },
+  "coconut": {
+    "key": "coconut",
+    "name": "coconut",
+    "ru_name": "Кокос",
+    "emoji": "🥥",
+    "cost": 25,
+    "type": "food",
+    "type_param": 12,
+    "description": "больно бьёт по голове и по карману",
+    "tags": []
+  },
+  "tomato": {
+    "key": "tomato",
+    "name": "tomato",
+    "ru_name": "Помидор",
+    "emoji": "🍅",
+    "cost": 10,
+    "type": "food",
+    "type_param": 10,
+    "description": "красный овощ... Или фрукт? Биологи из Котайского университета утверждают, что помидоры - это млекопитающие",
+    "tags": []
+  },
+  "cucumber": {
+    "key": "cucumber",
+    "name": "cucumber",
+    "ru_name": "Огурец",
+    "emoji": "🥒",
+    "cost": 10,
+    "type": "food",
+    "type_param": 10,
+    "description": "не солёный",
+    "tags": []
+  },
+  "spaghetti": {
+    "key": "spaghetti",
+    "name": "spaghetti",
+    "ru_name": "Спагетти",
+    "emoji": "🍝",
+    "cost": 10,
+    "type": "food",
+    "type_param": 9,
+    "description": "buonissimo!",
+    "tags": []
+  },
+  "bento": {
+    "key": "bento",
+    "name": "bento",
+    "ru_name": "Бенто",
+    "emoji": "🍱",
+    "cost": 500,
+    "type": "food",
+    "type_param": 17,
+    "description": "деликатес...",
+    "tags": []
+  },
+  "beer": {
+    "key": "beer",
+    "name": "beer",
+    "ru_name": "Пиво",
+    "emoji": "🍺",
+    "cost": 200,
+    "type": "food",
+    "type_param": 900,
+    "description": "сегодня пятница, а завтра выходной",
+    "tags": []
+  },
+  "meat_on_bone": {
+    "key": "meat_on_bone",
+    "name": "meat_on_bone",
+    "ru_name": "Мясо на кости",
+    "emoji": "🍖",
+    "cost": 200,
+    "type": "food",
+    "type_param": 8,
+    "description": "немного обглодано собаками, но выбирать не приходится",
+    "tags": []
+  },
+  "cheburek": {
+    "key": "cheburek",
+    "name": "cheburek",
+    "ru_name": "Чебурек",
+    "emoji": "🥟",
+    "cost": 50,
+    "type": "food",
+    "type_param": 1000,
+    "description": "я бы такое не пробовал...",
+    "tags": []
+  },
+  "tea": {
+    "key": "tea",
+    "name": "tea",
+    "ru_name": "Чай",
+    "emoji": "🍵",
+    "cost": 50,
+    "type": "food",
+    "type_param": 8,
+    "description": "по мнению британских учёных, лучшее лекарство ото всех болезней",
+    "tags": []
+  },
+  "coffee": {
+    "key": "coffee",
+    "name": "coffee",
+    "ru_name": "Кофе",
+    "emoji": "☕",
+    "cost": 50,
+    "type": "food",
+    "type_param": 8,
+    "description": "не пейте перед сном!",
+    "tags": []
+  },
+  "rice": {
+    "key": "rice",
+    "name": "rice",
+    "ru_name": "Рис",
+    "emoji": "🍚",
+    "cost": 70,
+    "type": "food",
+    "type_param": 13,
+    "description": "при его сборе не использовалась никакая рабская сила",
+    "tags": []
+  },
+  "cookie": {
+    "key": "cookie",
+    "name": "cookie",
+    "ru_name": "Печенье",
+    "emoji": "🍪",
+    "cost": 20,
+    "type": "food",
+    "type_param": 9,
+    "description": "вкусно...",
+    "tags": []
+  },
+  "cake": {
+    "key": "cake",
+    "name": "cake",
+    "ru_name": "Торт",
+    "emoji": "🍰",
+    "cost": 500,
+    "type": "food",
+    "type_param": 10,
+    "description": "раз в год можно себе позволить",
+    "tags": []
+  },
+  "sake": {
+    "key": "sake",
+    "name": "sake",
+    "ru_name": "Саке",
+    "emoji": "🍶",
+    "cost": 100,
+    "type": "food",
+    "type_param": 9,
+    "description": "распивать алкогольные напитки плохо!",
+    "tags": []
+  },
+  "pita": {
+    "key": "pita",
+    "name": "pita",
+    "ru_name": "Пита Сэндвич",
+    "emoji": "🥙",
+    "cost": 200,
+    "type": "food",
+    "type_param": 7,
+    "description": "мало кто знает, что это такое, но вроде бы оно съедобное",
+    "tags": []
+  },
+  "red_car": {
+    "key": "red_car",
+    "name": "red_car",
+    "ru_name": "Красная машина",
+    "emoji": "🚗",
+    "cost": 10000,
+    "type": "car",
+    "type_param": null,
+    "description": "врум-врум",
+    "tags": [
+      "OSCAR_SHOP_GEM"
+    ]
+  },
+  "blue_car": {
+    "key": "blue_car",
+    "name": "blue_car",
+    "ru_name": "Синяя машина",
+    "emoji": "🚙",
+    "cost": 15000,
+    "type": "car",
+    "type_param": null,
+    "description": "отличается от красной только ценой",
+    "tags": [
+      "OSCAR_SHOP_GEM"
+    ]
+  },
+  "racing_car": {
+    "key": "racing_car",
+    "name": "racing_car",
+    "ru_name": "Гоночный автомобиль",
+    "emoji": "🏎️",
+    "cost": 40000,
+    "type": "car",
+    "type_param": null,
+    "description": "стоит дороже, чем 1000 годовых зарплат типичного жителя Живополиса",
+    "tags": []
+  },
+  "clown": {
+    "key": "clown",
+    "name": "clown",
+    "ru_name": "Клоун",
+    "emoji": "🤡",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "кто как обзывается, тот сам так называется",
+    "tags": []
+  },
+  "ghost": {
+    "key": "ghost",
+    "name": "ghost",
+    "ru_name": "Призрак",
+    "emoji": "👻",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "говорят, что их не существует",
+    "tags": []
+  },
+  "alien": {
+    "key": "alien",
+    "name": "alien",
+    "ru_name": "Пришелец",
+    "emoji": "👽",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "наверно, ему на своей планете живётся лучше, чем типичному жителю Живополиса",
+    "tags": []
+  },
+  "robot": {
+    "key": "robot",
+    "name": "robot",
+    "ru_name": "Робот",
+    "emoji": "🤖",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "говорят, что они когда-нибудь заменят людей. Но вам волноваться нечего, поскольку ни один робот не согласится работать за такую маленькую зарплату",
+    "tags": []
+  },
+  "shit": {
+    "key": "shit",
+    "name": "shit",
+    "ru_name": "Какашка",
+    "emoji": "💩",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "кто вообще мог додуматься купить такую маску? Вместе с ней нужно купить хороший освежитель воздуха",
+    "tags": []
+  },
+  "fondue": {
+    "key": "fondue",
+    "name": "fondue",
+    "ru_name": "Фондю",
+    "emoji": "🫕",
+    "cost": 100,
+    "type": "food",
+    "type_param": 10,
+    "description": "оу, вы из Швейцарии?",
+    "tags": []
+  },
+  "juice": {
+    "key": "juice",
+    "name": "juice",
+    "ru_name": "Сок",
+    "emoji": "🥤",
+    "cost": 100,
+    "type": "food",
+    "type_param": 7,
+    "description": "не так дорого, но достаточно вкусно",
+    "tags": []
+  },
+  "cactus": {
+    "key": "cactus",
+    "name": "cactus",
+    "ru_name": "Кактус",
+    "emoji": "🌵",
+    "cost": -1,
+    "type": "mask",
+    "type_param": null,
+    "description": "колется",
+    "tags": []
+  },
+  "palm": {
+    "key": "palm",
+    "name": "palm",
+    "ru_name": "Пальма",
+    "emoji": "🌴",
+    "cost": 345,
+    "type": "mask",
+    "type_param": null,
+    "description": "представьте, что вы на Мальдивах",
+    "tags": []
+  },
+  "potted_plant": {
+    "key": "potted_plant",
+    "name": "potted_plant",
+    "ru_name": "Комнатное растение",
+    "emoji": "🪴",
+    "cost": 55,
+    "type": "mask",
+    "type_param": null,
+    "description": "вкусно пахнет...",
+    "tags": []
+  },
+  "clover": {
+    "key": "clover",
+    "name": "clover",
+    "ru_name": "Клевер",
+    "emoji": "🍀",
+    "cost": 55,
+    "type": "mask",
+    "type_param": null,
+    "description": "вам сегодня везёт!",
+    "tags": []
+  },
+  "tulip": {
+    "key": "tulip",
+    "name": "tulip",
+    "ru_name": "Тюльпан",
+    "emoji": "🌷",
+    "cost": 99,
+    "type": "mask",
+    "type_param": null,
+    "description": "прямиком из Амстердама. Жаль, что это не столица Нидерландов, а село в Живополисе",
+    "tags": []
+  },
+  "rose": {
+    "key": "rose",
+    "name": "rose",
+    "ru_name": "Роза",
+    "emoji": "🌹",
+    "cost": 123,
+    "type": "mask",
+    "type_param": null,
+    "description": "романтично. Если только у вас нет на неё аллергии",
+    "tags": []
+  },
+  "xmas_tree": {
+    "key": "xmas_tree",
+    "name": "xmas_tree",
+    "ru_name": "Новогодняя ёлка",
+    "emoji": "🎄",
+    "cost": 123,
+    "type": "mask",
+    "type_param": null,
+    "description": "раз, два, три, ёлочка, гори!",
+    "tags": []
+  },
+  "moyai": {
+    "key": "moyai",
+    "name": "moyai",
+    "ru_name": "Моаи",
+    "emoji": "🗿",
+    "cost": 123,
+    "type": "mask",
+    "type_param": null,
+    "description": "...",
+    "tags": []
+  },
+  "chocolate": {
+    "key": "chocolate",
+    "name": "chocolate",
+    "ru_name": "Плитка шоколада",
+    "emoji": "🍫",
+    "cost": 321,
+    "type": "food",
+    "type_param": 7,
+    "description": "много не ешьте, пожалуйста, а то у нас дефицит шоколада и врачей",
+    "tags": []
+  },
+  "stethoscope": {
+    "key": "stethoscope",
+    "name": "stethoscope",
+    "ru_name": "Стетоскоп",
+    "emoji": "🩺",
+    "cost": 444,
+    "type": "mask",
+    "type_param": null,
+    "description": "что-то на медицинском",
+    "tags": []
+  },
+  "metrotoken": {
+    "key": "metrotoken",
+    "name": "metrotoken",
+    "ru_name": "Метрожетон",
+    "emoji": "🚇",
+    "cost": 25,
+    "type": "token",
+    "type_param": null,
+    "description": "лучший способ избежать пробок",
+    "tags": []
+  },
+  "traintoken": {
+    "key": "traintoken",
+    "name": "traintoken",
+    "ru_name": "Билет на поезд",
+    "emoji": "🎫",
+    "cost": 75,
+    "type": "token",
+    "type_param": null,
+    "description": "чтобы уехать из Живополиса в поисках лучшей жизни",
+    "tags": []
+  },
+  "regtraintoken": {
+    "key": "regtraintoken",
+    "name": "regtraintoken",
+    "ru_name": "Билет на электричку",
+    "emoji": "🚆",
+    "cost": 35,
+    "type": "token",
+    "type_param": null,
+    "description": "менее комфортный, зато более дешёвый способ свалить навсегда из Живополиса",
+    "tags": []
+  },
+  "phone": {
+    "key": "phone",
+    "name": "phone",
+    "ru_name": "Смартфон",
+    "emoji": "📱",
+    "cost": 800,
+    "type": "phone",
+    "type_param": null,
+    "description": "go touch some grass",
+    "tags": []
+  },
+  "radio": {
+    "key": "radio",
+    "name": "radio",
+    "ru_name": "Радиоприёмник",
+    "emoji": "📻",
+    "cost": 250,
+    "type": "radio",
+    "type_param": null,
+    "description": "если не хватает денег на смартфон",
+    "tags": []
+  },
+  "trolleytoken": {
+    "key": "trolleytoken",
+    "name": "trolleytoken",
+    "ru_name": "Билет на троллейбус",
+    "emoji": "🚎",
+    "cost": 30,
+    "type": "token",
+    "type_param": null,
+    "description": "зато экологично",
+    "tags": []
+  },
+  "tramtoken": {
+    "key": "tramtoken",
+    "name": "trolleytoken",
+    "ru_name": "Билет на трамвай",
+    "emoji": "🚋",
+    "cost": 45,
+    "type": "token",
+    "type_param": null,
+    "description": "я бы не советовал путешествовать на этом дряхлом трамвае...",
+    "tags": []
+  },
+  "hamster": {
+    "key": "hamster",
+    "name": "hamster",
+    "ru_name": "Хомяк",
+    "emoji": "🐹",
+    "cost": 100,
+    "type": "mask",
+    "type_param": null,
+    "description": "милота... Надеюсь, он проживёт больше недели",
+    "tags": []
+  },
+  "fyCoin": {
+    "key": "fyCoin",
+    "name": "fyCoin",
+    "ru_name": "fyCoin",
+    "emoji": "💎",
+    "cost": -1,
+    "type": "crypto",
+    "type_param": null,
+    "description": "видимо, единственный способ выжить на зарплату рабочего в Живополисе",
+    "tags": []
+  },
+  "Mithereum": {
+    "key": "Mithereum",
+    "name": "Mithereum",
+    "ru_name": "Mithereum",
+    "emoji": "🧿",
+    "cost": -1,
+    "type": "crypto",
+    "type_param": null,
+    "description": "возможно, это поможет вам разбогатеть",
+    "tags": []
+  },
+  "Gather": {
+    "key": "Gather",
+    "name": "Gather",
+    "ru_name": "Gather",
+    "emoji": "🧬",
+    "cost": -1,
+    "type": "crypto",
+    "type_param": null,
+    "description": "вкладывайтесь с умом!",
+    "tags": []
+  },
+  "Recegon": {
+    "key": "Recegon",
+    "name": "Recegon",
+    "ru_name": "Recegon",
+    "emoji": "🪙",
+    "cost": -1,
+    "type": "crypto",
+    "type_param": null,
+    "description": "как же хорошо жить в XXI веке...",
+    "tags": []
+  },
+  "fan": {
+    "key": "fan",
+    "name": "fan",
+    "ru_name": "Веep",
+    "emoji": "🪭",
+    "cost": -1,
+    "type": "mask",
+    "type_param": null,
+    "description": "хорошая защита от жары. Наверное",
+    "tags": []
+  },
+  "pickaxe": {
+    "key": "pickaxe",
+    "name": "pickaxe",
+    "ru_name": "Одноразовая кирка",
+    "emoji": "⛏",
+    "cost": 100,
+    "type": "tool",
+    "type_param": null,
+    "description": "отправляйтесь в шахту в Горном, чтобы получить ценные ресурсы и опыт!",
+    "tags": []
+  },
+  "parrot": {
+    "key": "parrot",
+    "name": "parrot",
+    "ru_name": "Попугай",
+    "emoji": "🦜",
+    "cost": 1000,
+    "type": "mask",
+    "type_param": null,
+    "description": "легенда гласит, что именно ради этой маски создававался Живополис",
+    "tags": []
+  },
+  "beaver": {
+    "key": "beaver",
+    "name": "beaver",
+    "ru_name": "Бобр",
+    "emoji": "🦫",
+    "cost": 900,
+    "type": "mask",
+    "type_param": null,
+    "description": "дерево грызть, дерево грызть нужно каждый день",
+    "tags": []
+  },
+  "penguin": {
+    "key": "penguin",
+    "name": "penguin",
+    "ru_name": "Пингвин",
+    "emoji": "🐧",
+    "cost": 900,
+    "type": "mask",
+    "type_param": null,
+    "description": "нут-нут",
+    "tags": [
+      "OSCAR_SHOP_GOLD"
+    ]
+  },
+  "seashell": {
+    "key": "seashell",
+    "name": "seashell",
+    "ru_name": "Ракушка",
+    "emoji": "🐚",
+    "cost": 900,
+    "type": "mask",
+    "type_param": null,
+    "description": "ракушка",
+    "tags": [
+      "FISHING",
+      "CHANCE_5"
+    ]
+  },
+  "blue_fish": {
+    "key": "blue_fish",
+    "name": "blue_fish",
+    "ru_name": "Рыба",
+    "emoji": "🐟",
+    "cost": 100,
+    "type": "food",
+    "type_param": 5,
+    "description": "буль-буль",
+    "tags": [
+      "FISHING",
+      "CHANCE_80"
+    ]
+  },
+  "tropical_fish": {
+    "key": "tropical_fish",
+    "name": "tropical_fish",
+    "ru_name": "Тропическая рыба",
+    "emoji": "🐠",
+    "cost": 150,
+    "type": "food",
+    "type_param": 7,
+    "description": "существует 2700 вариантов, встречающихся в дикой природе",
+    "tags": [
+      "FISHING",
+      "CHANCE_60"
+    ]
+  },
+  "blowfish": {
+    "key": "blowfish",
+    "name": "blowfish",
+    "ru_name": "Рыба фугу",
+    "emoji": "🐡",
+    "cost": 50,
+    "type": "food",
+    "type_param": 1000,
+    "description": "если неправильно приготовить, можно отравиться. Но вы же не будете сами её готовить? (Ешьте на свой страх и риск)",
+    "tags": [
+      "FISHING",
+      "CHANCE_70"
+    ]
+  },
+  "shrimp": {
+    "key": "shrimp",
+    "name": "shrimp",
+    "ru_name": "Креветка",
+    "emoji": "🦐",
+    "cost": 300,
+    "type": "food",
+    "type_param": 10,
+    "description": "не забудьте пожарить!",
+    "tags": [
+      "FISHING",
+      "CHANCE_40"
+    ]
+  },
+  "fried_shrimp": {
+    "key": "fried_shrimp",
+    "name": "fried_shrimp",
+    "ru_name": "Жареная креветка",
+    "emoji": "🍤",
+    "cost": 500,
+    "type": "food",
+    "type_param": 15,
+    "description": "вот теперь можно есть",
+    "tags": []
+  },
+  "fishing_rod": {
+    "key": "fishing_rod",
+    "name": "fishing_rod",
+    "ru_name": "Удочка",
+    "emoji": "🎣",
+    "cost": 75,
+    "type": "tool",
+    "type_param": 15,
+    "description": "отправляйтесь в посёлок Морской на рыбалку!",
+    "tags": []
+  }
+}

@@ -1,0 +1,68 @@
+"""Typed game data registries for Jivopolis."""
+
+from .achievements import ACHIEVEMENTS, AchievementDef
+from .clan_buildings import CLAN_BUILDINGS, ClanBuildingDef
+from .items import ITEMS, ItemDef
+from .resources import RESOURCES, ResourceDef
+from .shops import LIMITED_ITEMS, OSCAR_TIERS, SHOPS, ShopDef
+from .world import (
+    AUTOSTATIONS,
+    CITY_STATIONS,
+    EXPRESS_TRAIN_STATIONS,
+    HELLOS,
+    LEVEL_DESCRIPTIONS,
+    LEVEL_THRESHOLDS,
+    LOCATIONS,
+    METRO_LINE_NAMES,
+    METRO_LINES,
+    MINIMUM_TAXI_LEVEL,
+    RACES,
+    RANDOM_TEXTS,
+    REGTRAIN_STATIONS,
+    TRAM_CRASH_CHANCE,
+    TRAM_ROUTE,
+    TRANSPORT_COSTS,
+    TRANSPORT_INTERVALS,
+    VILLAGE_BUS_STATIONS,
+    WALK_LINKS,
+    LocationDef,
+    RaceDef,
+    get_walk_neighbors,
+)
+
+__all__ = [
+    "ACHIEVEMENTS",
+    "AUTOSTATIONS",
+    "AchievementDef",
+    "CITY_STATIONS",
+    "CLAN_BUILDINGS",
+    "ClanBuildingDef",
+    "EXPRESS_TRAIN_STATIONS",
+    "HELLOS",
+    "ITEMS",
+    "ItemDef",
+    "LEVEL_DESCRIPTIONS",
+    "LEVEL_THRESHOLDS",
+    "LIMITED_ITEMS",
+    "LOCATIONS",
+    "LocationDef",
+    "METRO_LINE_NAMES",
+    "METRO_LINES",
+    "MINIMUM_TAXI_LEVEL",
+    "OSCAR_TIERS",
+    "RACES",
+    "RANDOM_TEXTS",
+    "RaceDef",
+    "REGTRAIN_STATIONS",
+    "RESOURCES",
+    "ResourceDef",
+    "SHOPS",
+    "ShopDef",
+    "TRAM_CRASH_CHANCE",
+    "TRAM_ROUTE",
+    "TRANSPORT_COSTS",
+    "TRANSPORT_INTERVALS",
+    "VILLAGE_BUS_STATIONS",
+    "WALK_LINKS",
+    "get_walk_neighbors",
+]

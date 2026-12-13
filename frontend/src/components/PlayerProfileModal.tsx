@@ -1,0 +1,317 @@
+import { useEffect, useState } from "react";
+import {
+  Gift,
+  Heart,
+  HeartPulse,
+  Home,
+  MapPin,
+  Send,
+  Shield,
+  Skull,
+  Swords,
+  Users,
+  X,
+} from "lucide-react";
+import { api } from "../lib/api";
+import { InventoryEntry, Player, PublicPlayerCard } from "../types/game";
+import { PlayerAvatar } from "./PlayerAvatar";
+import { haptic } from "../lib/telegram";
+
+interface Props {
+  targetId: number;
+  viewer: Player;
+  inventory: InventoryEntry[];
+  onClose: () => void;
+  onHealPlayer: (targetId: number) => Promise<void>;
+  onTransferMoney: (targetId: number, amount: number) => Promise<void>;
+  onGiftItem: (targetId: number, itemKey: string, qty: number) => Promise<void>;
+  onAttackPlayer: (targetId: number, weapon: "gun" | "poison") => Promise<void>;
+}
+
+const RANK_LABELS: Record<number, string> = {
+  0: "Житель",
+  1: "VIP",
+  2: "Админ",
+  3: "Создатель",
+};
+
+export function PlayerProfileModal({
+  targetId,
+  viewer,
+  inventory,
+  onClose,
+  onHealPlayer,
+  onTransferMoney,
+  onGiftItem,
+  onAttackPlayer,
+}: Props) {
+  const [card, setCard] = useState<PublicPlayerCard | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [sendAmountText, setSendAmountText] = useState("25");
+  const [giftKey, setGiftKey] = useState(inventory[0]?.item_key ?? "");
+
+  const loadCard = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.inspectPlayer(targetId);
+      setCard(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Не удалось загрузить профиль");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadCard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [targetId]);
+
+  const pillCount = inventory.find((i) => i.item_key === "pill")?.quantity ?? 0;
+  const gunCount = inventory.find((i) => i.item_key === "gun")?.quantity ?? 0;
+  const poisonCount = inventory.find((i) => i.item_key === "poison")?.quantity ?? 0;
+  const giftable = inventory.filter((i) => i.quantity > 0);
+  const activeGiftKey = giftable.some((g) => g.item_key === giftKey)
+    ? giftKey
+    : giftable[0]?.item_key ?? "";
+
+  const isSelf = viewer.telegram_id === targetId;
+  const parsedAmount = Math.max(1, Math.min(1_000_000, Math.floor(Number(sendAmountText) || 0)));
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    haptic("medium");
+    try {
+      await fn();
+      await loadCard();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] lantern-panel rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
+          <h2 className="font-display text-lg font-bold text-[#f4efe6]">
+            Паспорт жителя
+          </h2>
+          <button
+            onClick={onClose}
+            className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          {loading ? (
+            <div className="py-12 text-center text-xs text-[#9aa0b4]">
+              Открываем личное дело…
+            </div>
+          ) : error || !card ? (
+            <div className="rounded-2xl bg-rose-500/15 border border-rose-400/30 p-4 text-xs text-rose-200">
+              {error ?? "Житель не найден"}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-4">
+                <PlayerAvatar
+                  race={card.race}
+                  displayEmoji={card.display_emoji}
+                  alt={card.nickname}
+                  sizeClass="h-24 w-24"
+                  roundedClass="rounded-2xl"
+                  borderClass="border border-[#efb15c]/40"
+                  showEffectRing
+                />
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-display text-xl font-bold text-[#f4efe6] truncate">
+                      {card.nickname}
+                    </span>
+                    <span className="rounded bg-amber-300/15 border border-amber-300/30 px-1.5 py-0.5 text-[10px] font-bold text-[#efb15c]">
+                      {RANK_LABELS[card.rank] ?? "Житель"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs text-[#9aa0b4]">
+                    <span>Ур.{card.level}</span>
+                    {card.balance !== null && (
+                      <span className="font-mono-num text-[#efb15c] font-bold">
+                        · ${card.balance.toLocaleString("ru-RU")}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-rose-300">
+                      · {card.is_dead ? <Skull className="w-3 h-3" /> : <Heart className="w-3 h-3" />}
+                      {card.health} HP
+                    </span>
+                  </div>
+                  {card.current_place && (
+                    <div className="text-[11px] text-[#7ecba1] flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      <span>
+                        {card.current_place}
+                        {card.same_place ? " (рядом с вами)" : ""}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2 text-xs">
+                <p className="text-[#d6d0c4] italic">«{card.bio}»</p>
+                <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#9aa0b4]">
+                  {card.clan_name && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1">
+                      <Users className="w-3 h-3 text-[#efb15c]" />
+                      {card.clan_name}
+                    </span>
+                  )}
+                  {card.home_summary && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1">
+                      <Home className="w-3 h-3 text-[#7ecba1]" />
+                      {card.home_summary}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1">
+                    <Shield className="w-3 h-3 text-sky-300" />
+                    {card.is_ready ? "Боевая готовность: ВКЛ" : "Мирный режим"}
+                  </span>
+                </div>
+              </div>
+
+              {!isSelf && !viewer.is_dead && !viewer.is_imprisoned && (
+                <div className="space-y-3">
+                  {/* Medic Heal / Resurrect */}
+                  {card.health < 100 && (
+                    <div className="rounded-2xl bg-[#7ecba1]/10 border border-[#7ecba1]/30 p-3.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs font-extrabold text-[#7ecba1] flex items-center gap-1.5">
+                          <HeartPulse className="w-4 h-4" />
+                          <span>
+                            {card.is_dead
+                              ? "Игрок при смерти! Воскресить таблеткой"
+                              : "Ранен — можно вылечить"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-[#9aa0b4]">
+                          {pillCount > 0
+                            ? `У вас ${pillCount} 💊 · открывает ачивки врача`
+                            : "Нужна 💊 Таблетка (больница или клановая аптека)"}
+                        </div>
+                      </div>
+                      <button
+                        disabled={busy || pillCount < 1}
+                        onClick={() => void run(() => onHealPlayer(card.telegram_id))}
+                        className="tactile-btn shrink-0 rounded-xl bg-[#7ecba1] disabled:opacity-35 text-[#0e1017] font-extrabold px-3 py-2 text-xs"
+                      >
+                        {card.is_dead ? "Воскресить" : "Вылечить"}
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Money Transfer */}
+                  <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+                    <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
+                      <Send className="w-3.5 h-3.5 text-[#efb15c]" />
+                      <span>Передать деньги</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        max={1000000}
+                        value={sendAmountText}
+                        onChange={(e) => setSendAmountText(e.target.value)}
+                        className="w-24 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
+                      />
+                      <button
+                        disabled={busy || viewer.balance < parsedAmount}
+                        onClick={() =>
+                          void run(() => onTransferMoney(card.telegram_id, parsedAmount))
+                        }
+                        className="tactile-btn flex-1 rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-2 text-xs"
+                      >
+                        Перевести ${parsedAmount}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Gift Item */}
+                  {giftable.length > 0 && (
+                    <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+                      <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-amber-300" />
+                        <span>Подарить предмет из рюкзака</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <select
+                          value={activeGiftKey}
+                          onChange={(e) => setGiftKey(e.target.value)}
+                          className="flex-1 min-w-0 rounded-xl bg-[#10131b] border border-white/10 px-2.5 py-2 text-xs text-[#f4efe6]"
+                        >
+                          {giftable.map((g) => (
+                            <option key={g.item_key} value={g.item_key}>
+                              {g.emoji} {g.ru_name} (×{g.quantity})
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          disabled={busy || !activeGiftKey}
+                          onClick={() =>
+                            void run(() => onGiftItem(card.telegram_id, activeGiftKey, 1))
+                          }
+                          className="tactile-btn shrink-0 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-35 px-3 py-2 text-xs font-bold text-[#f4efe6]"
+                        >
+                          Подарить 1
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* PvP Crime Interactions */}
+                  {card.profile_type === "public" && !card.is_dead && (gunCount > 0 || poisonCount > 0) && (
+                    <div className="rounded-2xl bg-rose-500/10 border border-rose-400/25 p-3.5 space-y-2">
+                      <div className="text-xs font-bold text-rose-200 flex items-center gap-1.5">
+                        <Swords className="w-3.5 h-3.5" />
+                        <span>Разборки в Живополисе</span>
+                      </div>
+                      <p className="text-[11px] text-rose-200/75">
+                        Бронежилет 🦺 снижает урон. За выстрел можно уехать в тюрьму (или открыть ачивку «Криминальный район»!).
+                      </p>
+                      <div className="flex gap-2">
+                        {gunCount > 0 && (
+                          <button
+                            disabled={busy}
+                            onClick={() => void run(() => onAttackPlayer(card.telegram_id, "gun"))}
+                            className="tactile-btn flex-1 rounded-xl bg-rose-400/20 border border-rose-400/40 py-2 text-xs font-bold text-rose-200"
+                          >
+                            🔫 Выстрелить ({gunCount})
+                          </button>
+                        )}
+                        {poisonCount > 0 && (
+                          <button
+                            disabled={busy}
+                            onClick={() => void run(() => onAttackPlayer(card.telegram_id, "poison"))}
+                            className="tactile-btn flex-1 rounded-xl bg-amber-500/20 border border-amber-400/40 py-2 text-xs font-bold text-amber-200"
+                          >
+                            🧪 Подсыпать яд ({poisonCount})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

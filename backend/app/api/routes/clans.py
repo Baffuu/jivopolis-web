@@ -1,0 +1,182 @@
+from typing import Literal
+
+from fastapi import APIRouter, Depends, Path, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ...db import get_db
+from ...db.models import User
+from ...services.clan_service import (
+    build_clan_building,
+    buy_clan_addon,
+    buy_clan_building_item,
+    clan_farm_action,
+    create_clan,
+    distribute_clan_lootboxes,
+    donate_to_clan,
+    get_clan_detail,
+    join_clan,
+    leave_clan,
+    list_clans,
+    relocate_clan_hq,
+    rob_clan_treasury,
+)
+from ..deps import get_active_player, get_current_player
+from ..schemas import ActionResultResponse
+from .auth import to_player_response
+
+router = APIRouter(prefix="/clans", tags=["clans"])
+_MAX_ID = 9_223_372_036_854_775_807
+
+
+class CreateClanRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=480)
+    is_public: bool = True
+
+
+class ClanAmountRequest(BaseModel):
+    amount: int = Field(ge=1, le=1_000_000)
+
+
+class ClanStoreBuyRequest(BaseModel):
+    item_key: Literal["juice", "fondue", "pill"]
+
+
+class ClanFarmRequest(BaseModel):
+    action: Literal["donate_cow", "milk"]
+
+
+@router.get("/")
+async def clans_list(
+    place: str | None = None,
+    address: int | None = Query(default=None, ge=1, le=100_000),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    return await list_clans(db, place=place, address=address)
+
+
+@router.get("/mine")
+async def my_clan(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict | None:
+    return await get_clan_detail(db, player)
+
+
+@router.get("/{clan_id}")
+async def clan_detail(
+    clan_id: int = Path(ge=-_MAX_ID, le=_MAX_ID),
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict | None:
+    return await get_clan_detail(db, player, clan_id=clan_id)
+
+
+@router.post("/create")
+async def clan_create(
+    payload: CreateClanRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await create_clan(
+        db, player, payload.name, payload.description, payload.is_public
+    )
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/{clan_id}/join")
+async def clan_join(
+    clan_id: int = Path(ge=-_MAX_ID, le=_MAX_ID),
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await join_clan(db, player, clan_id)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/leave", response_model=ActionResultResponse)
+async def clan_leave(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> ActionResultResponse:
+    updated, events = await leave_clan(db, player)
+    return ActionResultResponse(player=to_player_response(updated), events=events)
+
+
+@router.post("/donate")
+async def clan_donate(
+    payload: ClanAmountRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await donate_to_clan(db, player, payload.amount)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/relocate")
+async def clan_relocate(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await relocate_clan_hq(db, player)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/addon/{addon_key}")
+async def clan_addon(
+    addon_key: str,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await buy_clan_addon(db, player, addon_key)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/buildings/{building_key}")
+async def clan_building(
+    building_key: str,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await build_clan_building(db, player, building_key)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/mail/distribute")
+async def clan_mail_distribute(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await distribute_clan_lootboxes(db, player)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/store/buy", response_model=ActionResultResponse)
+async def clan_store_buy(
+    payload: ClanStoreBuyRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> ActionResultResponse:
+    updated, events = await buy_clan_building_item(db, player, payload.item_key)
+    return ActionResultResponse(player=to_player_response(updated), events=events)
+
+
+@router.post("/farm/action")
+async def clan_farm(
+    payload: ClanFarmRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await clan_farm_action(db, player, payload.action)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
+
+
+@router.post("/{clan_id}/rob", response_model=ActionResultResponse)
+async def clan_rob(
+    clan_id: int = Path(ge=-_MAX_ID, le=_MAX_ID),
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> ActionResultResponse:
+    updated, events = await rob_clan_treasury(db, player, clan_id)
+    return ActionResultResponse(player=to_player_response(updated), events=events)

@@ -1,0 +1,652 @@
+import { useCallback, useEffect, useState } from "react";
+import { Backpack, Building2, Map as MapIcon, Smartphone } from "lucide-react";
+import { api } from "./lib/api";
+import { initTelegramApp } from "./lib/telegram";
+import {
+  AchievementEntry,
+  ActivitiesStatus,
+  AuthMeResponse,
+  ClanSummary,
+  CryptoOverviewEntry,
+  InventoryEntry,
+  LeaderboardEntry,
+  LifeFeedResponse,
+  MarketListingEntry,
+  NearbyPlayer,
+  OscarOverview,
+  Player,
+  ShopInfo,
+  TravelOptionsResponse,
+  WorldMeta,
+  WorldState,
+} from "./types/game";
+import { TopHud } from "./components/TopHud";
+import { OnboardingView } from "./components/OnboardingView";
+import { SceneHub } from "./components/SceneHub";
+import { BackpackModal } from "./components/BackpackModal";
+import { TransitModal } from "./components/TransitModal";
+import { LocalActionModal, LocalTarget } from "./components/LocalActionModal";
+import { PhoneApp, ZhivophoneModal } from "./components/ZhivophoneModal";
+import { HomeModal } from "./components/HomeModal";
+import { PlayerProfileModal } from "./components/PlayerProfileModal";
+
+export function App() {
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [auth, setAuth] = useState<AuthMeResponse | null>(null);
+  const [player, setPlayer] = useState<Player | null>(null);
+  const [worldMeta, setWorldMeta] = useState<WorldMeta | null>(null);
+  const [worldState, setWorldState] = useState<WorldState | null>(null);
+  const [inventory, setInventory] = useState<InventoryEntry[]>([]);
+  const [achievements, setAchievements] = useState<AchievementEntry[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
+  const [travelOptions, setTravelOptions] = useState<TravelOptionsResponse | null>(null);
+  const [nearbyPlayers, setNearbyPlayers] = useState<NearbyPlayer[]>([]);
+  const [shops, setShops] = useState<ShopInfo[]>([]);
+  const [oscar, setOscar] = useState<OscarOverview | null>(null);
+  const [market, setMarket] = useState<MarketListingEntry[]>([]);
+  const [crypto, setCrypto] = useState<CryptoOverviewEntry[]>([]);
+  const [activitiesStatus, setActivitiesStatus] = useState<ActivitiesStatus | null>(null);
+  const [lifeFeed, setLifeFeed] = useState<LifeFeedResponse | null>(null);
+  const [localClans, setLocalClans] = useState<ClanSummary[]>([]);
+  const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
+
+  const [showBackpack, setShowBackpack] = useState(false);
+  const [showTransit, setShowTransit] = useState(false);
+  const [showHome, setShowHome] = useState(false);
+  const [inspectTargetId, setInspectTargetId] = useState<number | null>(null);
+  const [phoneState, setPhoneState] = useState<{ app: PhoneApp; clanId?: number } | null>(null);
+  const [localTarget, setLocalTarget] = useState<LocalTarget | null>(null);
+
+  const pushNotices = useCallback((items: string[]) => {
+    if (items.length === 0) return;
+    setNotices((prev) =>
+      [...items.map((text, idx) => ({ id: Date.now() + idx + Math.random(), text })), ...prev].slice(
+        0,
+        3
+      )
+    );
+  }, []);
+
+  useEffect(() => {
+    if (notices.length === 0) return;
+    const id = window.setTimeout(() => {
+      setNotices((prev) => prev.slice(0, -1));
+    }, 4500);
+    return () => window.clearTimeout(id);
+  }, [notices]);
+
+  // Live 1-second cooldown & prison timer tick so modal buttons never freeze
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setActivitiesStatus((prev) => {
+        if (!prev) return prev;
+        let changed = false;
+        const nextCds: Record<string, number> = {};
+        for (const [k, v] of Object.entries(prev.cooldowns)) {
+          if (v > 0) {
+            nextCds[k] = v - 1;
+            changed = true;
+          } else {
+            nextCds[k] = 0;
+          }
+        }
+        return changed ? { ...prev, cooldowns: nextCds } : prev;
+      });
+      setPlayer((prev) => {
+        if (!prev || prev.prison_seconds_left <= 0) return prev;
+        const nextLeft = prev.prison_seconds_left - 1;
+        return {
+          ...prev,
+          prison_seconds_left: nextLeft,
+          is_imprisoned: nextLeft > 0,
+        };
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const loadPlayerData = useCallback(async (placeHint?: string) => {
+    const [
+      inv,
+      ach,
+      lb,
+      state,
+      opts,
+      nearby,
+      shopList,
+      oscarData,
+      marketData,
+      cryptoData,
+      actStatus,
+      feedData,
+      clansHere,
+    ] = await Promise.all([
+      api.getInventory(),
+      api.getAchievements(),
+      api.getLeaderboard(),
+      api.getWorldState(),
+      api.getTravelOptions(),
+      api.getNearbyPlayers(),
+      api.getShops(),
+      api.getOscar(),
+      api.getMarket(),
+      api.getCrypto(),
+      api.getActivitiesStatus(),
+      api.getLifeFeed(),
+      api.listClans(placeHint),
+    ]);
+    setInventory(inv);
+    setAchievements(ach);
+    setLeaderboard(lb);
+    setWorldState(state);
+    setTravelOptions(opts);
+    setNearbyPlayers(nearby);
+    setShops(shopList);
+    setOscar(oscarData);
+    setMarket(marketData);
+    setCrypto(cryptoData);
+    setActivitiesStatus(actStatus);
+    setLifeFeed(feedData);
+    setLocalClans(clansHere.filter((c) => c.addon_location));
+  }, []);
+
+  useEffect(() => {
+    initTelegramApp();
+    let cancelled = false;
+    (async () => {
+      try {
+        const [me, meta] = await Promise.all([api.authMe(), api.getWorldMeta()]);
+        if (cancelled) return;
+        setAuth(me);
+        setWorldMeta(meta);
+        if (me.registered && me.player) {
+          setPlayer(me.player);
+          await loadPlayerData(me.player.current_place);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Не удалось подключиться к серверу");
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadPlayerData]);
+
+  const syncActionResult = useCallback(
+    async (res: { player: Player; events: string[] }) => {
+      setPlayer(res.player);
+      pushNotices(res.events);
+      await loadPlayerData(res.player.current_place);
+    },
+    [loadPlayerData, pushNotices]
+  );
+
+  const withAction = async (
+    fn: () => Promise<{ player: Player; events: string[] }>
+  ): Promise<boolean> => {
+    try {
+      const res = await fn();
+      await syncActionResult(res);
+      return true;
+    } catch (err) {
+      pushNotices([err instanceof Error ? err.message : "Ошибка действия"]);
+      return false;
+    }
+  };
+
+  const handleRegister = async (payload: {
+    nickname: string;
+    race: string;
+    inviter_id?: number;
+  }) => {
+    const created = await api.register(payload);
+    setPlayer(created);
+    setAuth((prev) => (prev ? { ...prev, registered: true, player: created } : prev));
+    await loadPlayerData(created.current_place);
+  };
+
+  const handleCompleteTravel = useCallback(async () => {
+    try {
+      const res = await api.completeTravel();
+      await syncActionResult(res);
+    } catch (err) {
+      pushNotices([err instanceof Error ? err.message : "Ошибка завершения поездки"]);
+    }
+  }, [pushNotices, syncActionResult]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-center">
+        <div className="space-y-2">
+          <div className="font-display text-2xl font-bold text-[#efb15c] animate-pulse">
+            Живополис
+          </div>
+          <div className="text-xs text-[#9aa0b4]">Зажигаем фонари города…</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 text-center">
+        <div className="max-w-sm lantern-panel rounded-3xl p-6 space-y-2 border-rose-500/40">
+          <div className="font-bold text-rose-200">Ошибка подключения</div>
+          <p className="text-xs text-rose-300/80">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!player && worldMeta && auth) {
+    return (
+      <OnboardingView
+        defaultName={auth.telegram_name}
+        races={worldMeta.races}
+        onRegister={handleRegister}
+      />
+    );
+  }
+
+  if (!player || !worldMeta) {
+    return null;
+  }
+
+  const localLocations = worldMeta.locations.filter(
+    (loc) => loc.place === player.current_place
+  );
+  const localShops = shops.filter(
+    (s) => s.places.length > 0 && s.places.includes(player.current_place)
+  );
+  const totalItems = inventory.reduce((sum, i) => sum + i.quantity, 0);
+
+  return (
+    <div className="min-h-screen pb-24">
+      <TopHud
+        player={player}
+        worldState={worldState}
+        onCompleteTravel={handleCompleteTravel}
+        onOpenPassport={() => setPhoneState({ app: "passport" })}
+        onOpenWeather={() => setPhoneState({ app: "weather" })}
+      />
+
+      {/* Toast Feed — always renders above modals (z-50) */}
+      {notices.length > 0 && (
+        <div className="fixed top-16 left-0 right-0 z-50 max-w-lg mx-auto px-4 space-y-1.5 pointer-events-none">
+          {notices.map((n) => (
+            <div
+              key={n.id}
+              className="rounded-xl bg-[#171a24]/95 backdrop-blur-md border border-[#efb15c]/40 px-3.5 py-2 text-xs font-semibold text-[#f4efe6] shadow-xl"
+            >
+              {n.text}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <main className="max-w-lg mx-auto px-4 pt-4">
+        <SceneHub
+          player={player}
+          worldState={worldState}
+          localLocations={localLocations}
+          localShops={localShops}
+          localClans={localClans}
+          nearbyPlayers={nearbyPlayers}
+          activitiesStatus={activitiesStatus}
+          lifeFeed={lifeFeed}
+          onOpenLocation={(loc) => setLocalTarget({ kind: "location", loc })}
+          onOpenShop={(shopKey) => setLocalTarget({ kind: "shop", shopKey })}
+          onOpenMailbox={() => void withAction(() => api.openLootbox())}
+          onOpenTransit={() => setShowTransit(true)}
+          onOpenHome={() => setShowHome(true)}
+          onOpenClan={(clanId) => setPhoneState({ app: "clans", clanId })}
+          onOpenRadio={() => setPhoneState({ app: "radio" })}
+          onInspectPlayer={(id) => setInspectTargetId(id)}
+          onExploreStreet={async () => {
+            await withAction(() => api.exploreStreet());
+          }}
+          onClaimQuest={async (qKey) => {
+            await withAction(() => api.claimQuest(qKey));
+          }}
+          onRespawn={async () => {
+            await withAction(() => api.respawn());
+          }}
+          onDoOddJob={async () => {
+            await withAction(() => api.doOddJob());
+          }}
+        />
+      </main>
+
+      {/* Balanced 4-Button Bottom Life Dock */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#0e1017]/95 backdrop-blur-lg border-t border-white/[0.08]">
+        <div className="max-w-lg mx-auto px-3 py-2 grid grid-cols-4 gap-1.5">
+          <button
+            onClick={() => {
+              setShowBackpack(false);
+              setShowTransit(false);
+              setShowHome(false);
+              setPhoneState(null);
+              setLocalTarget(null);
+              setInspectTargetId(null);
+            }}
+            className={`tactile-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+              !showBackpack && !showTransit && !showHome && !phoneState && !localTarget
+                ? "bg-[#efb15c] text-[#0e1017]"
+                : "bg-white/5 text-[#d6d0c4]"
+            }`}
+          >
+            <Building2 className="w-4 h-4" />
+            <span>Город</span>
+          </button>
+
+          <button
+            onClick={() => setShowTransit(true)}
+            className={`tactile-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+              showTransit
+                ? "bg-[#7ecba1] text-[#0e1017]"
+                : "bg-white/5 text-[#d6d0c4]"
+            }`}
+          >
+            <MapIcon className="w-4 h-4 text-[#7ecba1]" />
+            <span>Карта</span>
+          </button>
+
+          <button
+            onClick={() => setShowBackpack(true)}
+            className="tactile-btn relative rounded-xl bg-white/5 hover:bg-white/10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-[#d6d0c4]"
+          >
+            <Backpack className="w-4 h-4 text-[#efb15c]" />
+            <span>Рюкзак</span>
+            {totalItems > 0 && (
+              <span className="absolute top-1 right-2.5 rounded-full bg-white/10 px-1.5 text-[9px] font-mono-num text-[#efb15c]">
+                {totalItems}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setPhoneState({ app: "home" })}
+            className="tactile-btn rounded-xl bg-white/5 hover:bg-white/10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-[#d6d0c4]"
+          >
+            <Smartphone className="w-4 h-4 text-sky-300" />
+            <span>Живофон</span>
+          </button>
+        </div>
+      </nav>
+
+      {showBackpack && (
+        <BackpackModal
+          player={player}
+          items={inventory}
+          onClose={() => setShowBackpack(false)}
+          onEquipMask={async (key) => {
+            try {
+              const updated = await api.setMask(key);
+              setPlayer(updated);
+              pushNotices([key ? "Маска надета" : "Маска снята"]);
+              await loadPlayerData(updated.current_place);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка"]);
+            }
+          }}
+          onEatItem={async (key) => {
+            try {
+              const prevHp = player.health;
+              const updated = await api.eatItem(key);
+              const delta = updated.health - prevHp;
+              setPlayer(updated);
+              pushNotices([
+                delta > 0
+                  ? `❤️ Здоровье +${delta} HP (${updated.health}/100)`
+                  : delta < 0
+                  ? `🤢 Отравление! ${delta} HP (${updated.health}/100)`
+                  : "Использовано",
+              ]);
+              await loadPlayerData(updated.current_place);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка"]);
+            }
+          }}
+          onOpenLootbox={async () => {
+            await withAction(() => api.openLootbox());
+          }}
+          onSellState={async (key, qty) => {
+            await withAction(() => api.sellToState(key, qty));
+          }}
+          onListOnMarket={async (key, qty, price) => {
+            try {
+              const res = await api.listOnMarket(key, qty, price);
+              setPlayer(res.player);
+              pushNotices([`📦 Выставлено на барахолку ×${qty} за $${price}`]);
+              await loadPlayerData(res.player.current_place);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка"]);
+            }
+          }}
+        />
+      )}
+
+      {showTransit && travelOptions && (
+        <TransitModal
+          player={player}
+          options={travelOptions}
+          worldMeta={worldMeta}
+          shops={shops}
+          onClose={() => setShowTransit(false)}
+          onStartTravel={async (mode, dest) =>
+            withAction(() => api.startTravel(mode, dest))
+          }
+          onSwitchMetroLine={async (idx) => {
+            try {
+              const updated = await api.switchMetroLine(idx);
+              setPlayer(updated);
+              pushNotices([`Пересадка на линию ${idx + 1}`]);
+              await loadPlayerData(updated.current_place);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка пересадки"]);
+            }
+          }}
+          onBuyTicket={async (key, qty) => {
+            try {
+              const updated = await api.buyTicket(key, qty);
+              setPlayer(updated);
+              pushNotices([`Куплено билетов: ${qty}`]);
+              await loadPlayerData(updated.current_place);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка покупки билета"]);
+            }
+          }}
+        />
+      )}
+
+      {showHome && lifeFeed?.home && (
+        <HomeModal
+          player={player}
+          home={lifeFeed.home}
+          onClose={() => setShowHome(false)}
+          onBuildHome={async (mode) => {
+            await withAction(() => api.buildHome(mode));
+          }}
+          onRestHome={async () => {
+            await withAction(() => api.restHome());
+          }}
+          onCookHome={async (recipeKey) => {
+            await withAction(() => api.cookHome(recipeKey));
+          }}
+        />
+      )}
+
+      {inspectTargetId !== null && (
+        <PlayerProfileModal
+          targetId={inspectTargetId}
+          viewer={player}
+          inventory={inventory}
+          onClose={() => setInspectTargetId(null)}
+          onHealPlayer={async (tid) => {
+            await withAction(() => api.healPlayer(tid));
+          }}
+          onTransferMoney={async (tid, amt) => {
+            await withAction(() => api.transferMoney(tid, amt));
+          }}
+          onGiftItem={async (tid, itemKey, qty) => {
+            await withAction(() => api.giftItem(tid, itemKey, qty));
+          }}
+          onAttackPlayer={async (tid, weapon) => {
+            await withAction(() => api.attackPlayer(tid, weapon));
+          }}
+        />
+      )}
+
+      {localTarget && (
+        <LocalActionModal
+          target={localTarget}
+          player={player}
+          shops={shops}
+          oscar={oscar}
+          inventory={inventory}
+          activitiesStatus={activitiesStatus}
+          worldState={worldState}
+          onClose={() => setLocalTarget(null)}
+          onSwitchTarget={(next) => setLocalTarget(next)}
+          onBuyShopItem={async (sk, ik, q) => {
+            await withAction(() => api.buyFromShop(sk, ik, q));
+          }}
+          onBuyOscar={async (ik) => {
+            await withAction(() => api.buyOscar(ik));
+          }}
+          onSellState={async (ik, q) => {
+            await withAction(() => api.sellToState(ik, q));
+          }}
+          onMilkCow={async () => {
+            await withAction(() => api.milkCow());
+          }}
+          onMine={async () => {
+            await withAction(() => api.goMining());
+          }}
+          onProcess={async () => {
+            await withAction(() => api.processResources());
+          }}
+          onCastFish={async () => {
+            try {
+              const cast = await api.fishCast();
+              await loadPlayerData(player.current_place);
+              return cast;
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка заброса"]);
+              return null;
+            }
+          }}
+          onPullFish={async (token, timedOut) => {
+            await withAction(() => api.fishPull(token, timedOut));
+          }}
+          onStartPizza={async () => {
+            await withAction(() => api.startOwlpizza());
+          }}
+          onStartQuiz={async (game) => {
+            try {
+              return await api.startQuiz(game);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка"]);
+              throw err;
+            }
+          }}
+          onAnswerQuiz={async (token, ans) => {
+            let correct = false;
+            try {
+              const res = await api.answerQuiz(token, ans);
+              correct = res.correct;
+              await syncActionResult({ player: res.player, events: res.events });
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка"]);
+            }
+            return correct;
+          }}
+          onDonateBank={async (amt) => {
+            await withAction(() => api.donateBank(amt));
+          }}
+          onRobBank={async () => {
+            await withAction(() => api.robBank());
+          }}
+          onFightArena={async (opp, st) => {
+            await withAction(() => api.fightArena(opp, st));
+          }}
+          onToggleReady={async (ready) => {
+            try {
+              const updated = await api.updateProfile({ is_ready: ready });
+              setPlayer(updated);
+              pushNotices([ready ? "Боевая готовность включена" : "Переключено на мирный режим"]);
+              await loadPlayerData(updated.current_place);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка"]);
+            }
+          }}
+        />
+      )}
+
+      {phoneState && (
+        <ZhivophoneModal
+          initialApp={phoneState.app}
+          initialClanId={phoneState.clanId}
+          player={player}
+          botUsername={auth?.bot_username}
+          races={worldMeta.races}
+          worldMeta={worldMeta}
+          achievements={achievements}
+          leaderboard={leaderboard}
+          crypto={crypto}
+          market={market}
+          shops={shops}
+          worldState={worldState}
+          activitiesStatus={activitiesStatus}
+          onClose={() => setPhoneState(null)}
+          onUpdateProfile={async (payload) => {
+            try {
+              const updated = await api.updateProfile(payload);
+              setPlayer(updated);
+              pushNotices(["Профиль обновлён"]);
+              await loadPlayerData(updated.current_place);
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка"]);
+            }
+          }}
+          onTradeCrypto={async (key, side, qty) => {
+            await withAction(() => api.tradeCrypto(key, side, qty));
+          }}
+          onBuyMarket={async (id) => {
+            await withAction(() => api.buyFromMarket(id));
+          }}
+          onBuyShopItem={async (sk, ik, q) => {
+            await withAction(() => api.buyFromShop(sk, ik, q));
+          }}
+          onSpinCasino={async () => {
+            try {
+              const res = await api.spinCasino();
+              setPlayer(res.player);
+              pushNotices(res.events);
+              await loadPlayerData(res.player.current_place);
+              return res.spin;
+            } catch (err) {
+              pushNotices([err instanceof Error ? err.message : "Ошибка автомата"]);
+              throw err;
+            }
+          }}
+          onSyncClanAction={syncActionResult}
+          onNotify={(msg) => pushNotices([msg])}
+          onInspectPlayer={(id) => {
+            setPhoneState(null);
+            setInspectTargetId(id);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;

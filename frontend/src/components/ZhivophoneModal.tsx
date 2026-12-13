@@ -1,0 +1,971 @@
+import { useEffect, useState } from "react";
+import {
+  ArrowLeft,
+  Award,
+  Check,
+  CloudSun,
+  Copy,
+  Dices,
+  Edit3,
+  Gift,
+  Radio,
+  Search,
+  ShoppingBag,
+  Store,
+  TrendingDown,
+  TrendingUp,
+  Trophy,
+  UserCheck,
+  Users,
+  X,
+} from "lucide-react";
+import { api } from "../lib/api";
+import { formatFoodEffect } from "../lib/art";
+import {
+  AchievementEntry,
+  ActivitiesStatus,
+  CryptoOverviewEntry,
+  LeaderboardEntry,
+  MarketListingEntry,
+  Player,
+  RaceDef,
+  ReferralsInfo,
+  ShopInfo,
+  WorldMeta,
+  WorldState,
+} from "../types/game";
+import { ClanPanel } from "./ClanPanel";
+import { PlayerAvatar } from "./PlayerAvatar";
+import { RadioPanel } from "./RadioPanel";
+import { haptic } from "../lib/telegram";
+
+export type PhoneApp =
+  | "home"
+  | "passport"
+  | "achievements"
+  | "clans"
+  | "leaders"
+  | "crypto"
+  | "bazaar"
+  | "global_shops"
+  | "casino"
+  | "radio"
+  | "weather";
+
+interface Props {
+  initialApp?: PhoneApp;
+  initialClanId?: number;
+  player: Player;
+  botUsername?: string | null;
+  races: RaceDef[];
+  worldMeta: WorldMeta;
+  achievements: AchievementEntry[];
+  leaderboard: LeaderboardEntry[];
+  crypto: CryptoOverviewEntry[];
+  market: MarketListingEntry[];
+  shops: ShopInfo[];
+  worldState: WorldState | null;
+  activitiesStatus: ActivitiesStatus | null;
+  onClose: () => void;
+  onUpdateProfile: (payload: {
+    nickname?: string;
+    bio?: string;
+    race?: string;
+    profile_type?: "public" | "private";
+    is_ready?: boolean;
+  }) => Promise<void>;
+  onTradeCrypto: (cryptoKey: string, side: "buy" | "sell", qty: number) => Promise<void>;
+  onBuyMarket: (listingId: number) => Promise<void>;
+  onBuyShopItem: (shopKey: string, itemKey: string, qty: number) => Promise<void>;
+  onSpinCasino: () => Promise<{ roll: number; prize: number; jackpot: boolean }>;
+  onSyncClanAction: (res: { player: Player; events: string[] }) => Promise<void>;
+  onNotify: (msg: string) => void;
+  onInspectPlayer: (targetId: number) => void;
+}
+
+function CryptoChart({ history, up }: { history: number[]; up: boolean }) {
+  const pts = history.length >= 2 ? history : [history[0] ?? 100, history[0] ?? 100];
+  const min = Math.min(...pts);
+  const max = Math.max(...pts);
+  const span = Math.max(1, max - min);
+  const coords = pts
+    .map((v, i) => {
+      const x = (i / (pts.length - 1)) * 90;
+      const y = 28 - ((v - min) / span) * 22 - 3;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(" ");
+
+  return (
+    <svg width="90" height="28" className="overflow-visible shrink-0">
+      <polyline
+        fill="none"
+        stroke={up ? "#7ecba1" : "#e06c75"}
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={coords}
+      />
+    </svg>
+  );
+}
+
+const APP_TITLES: Record<PhoneApp, string> = {
+  home: "Живофон",
+  passport: "Паспорт жителя",
+  achievements: "Достижения",
+  clans: "Кланы города",
+  leaders: "Рейтинг жителей",
+  crypto: "Крипта",
+  bazaar: "Барахолка",
+  global_shops: "24/7 и Доставка",
+  casino: "Игровой клуб",
+  radio: "71.0 Голос Котая",
+  weather: "Город и Казна",
+};
+
+const SPIN_SYMBOLS = ["🍒", "🍋", "💎", "🍇", "🔔", "777"];
+
+export function ZhivophoneModal({
+  initialApp = "home",
+  initialClanId,
+  player,
+  botUsername,
+  races,
+  worldMeta,
+  achievements,
+  leaderboard,
+  crypto,
+  market,
+  shops,
+  worldState,
+  activitiesStatus,
+  onClose,
+  onUpdateProfile,
+  onTradeCrypto,
+  onBuyMarket,
+  onBuyShopItem,
+  onSpinCasino,
+  onSyncClanAction,
+  onNotify,
+  onInspectPlayer,
+}: Props) {
+  const [app, setApp] = useState<PhoneApp>(initialApp);
+  const [editingBio, setEditingBio] = useState(false);
+  const [bioDraft, setBioDraft] = useState(player.bio);
+  const [editingNick, setEditingNick] = useState(false);
+  const [nickDraft, setNickDraft] = useState(player.nickname);
+  const [referrals, setReferrals] = useState<ReferralsInfo | null>(null);
+  const [bazaarSearch, setBazaarSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [spinning, setSpinning] = useState(false);
+  const [animReels, setAnimReels] = useState<string[]>(["🍒", "🍋", "💎"]);
+  const [lastSpin, setLastSpin] = useState<{
+    roll: number;
+    prize: number;
+    jackpot: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (app === "passport") {
+      void api.getReferrals().then(setReferrals).catch(() => {});
+    }
+  }, [app]);
+
+  useEffect(() => {
+    if (!spinning) return;
+    const id = window.setInterval(() => {
+      setAnimReels([
+        SPIN_SYMBOLS[Math.floor(Math.random() * SPIN_SYMBOLS.length)],
+        SPIN_SYMBOLS[Math.floor(Math.random() * SPIN_SYMBOLS.length)],
+        SPIN_SYMBOLS[Math.floor(Math.random() * SPIN_SYMBOLS.length)],
+      ]);
+    }, 90);
+    return () => window.clearInterval(id);
+  }, [spinning]);
+
+  const globalShops = shops.filter((s) => s.places.length === 0);
+  const unlockedCount = achievements.filter((a) => a.unlocked).length;
+  const activeRaceObj = races.find((r) => r.emoji === player.race);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    haptic("light");
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reels = spinning
+    ? animReels
+    : lastSpin === null
+    ? ["🍒", "🍋", "💎"]
+    : lastSpin.jackpot
+    ? ["777", "777", "777"]
+    : lastSpin.roll === 22 || lastSpin.roll === 43
+    ? ["🍇", "🍇", "🍇"]
+    : lastSpin.roll === 1
+    ? ["BAR", "BAR", "BAR"]
+    : ["🍋", "🍒", "🍇"];
+
+  const saveBio = async () => {
+    await run(async () => {
+      await onUpdateProfile({ bio: bioDraft });
+      setEditingBio(false);
+    });
+  };
+
+  const saveNick = async () => {
+    const clean = nickDraft.trim();
+    if (!clean) return;
+    await run(async () => {
+      await onUpdateProfile({ nickname: clean });
+      setEditingNick(false);
+    });
+  };
+
+  const copyRefLink = async () => {
+    const code = referrals?.start_param ?? `ref_${player.telegram_id}`;
+    const url = botUsername
+      ? `https://t.me/${botUsername}?startapp=${code}`
+      : `${window.location.origin}/?startapp=${code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      onNotify(`🔗 Ссылка скопирована! Друг получит $100, вы — 📦 лутбокс.`);
+    } catch {
+      onNotify(`Код приглашения: ${code}`);
+    }
+  };
+
+  const filteredMarket = market.filter((lot) => {
+    const q = bazaarSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      lot.ru_name.toLowerCase().includes(q) ||
+      lot.seller_name.toLowerCase().includes(q)
+    );
+  });
+
+  const fmtTimer = (sec: number | undefined) => {
+    if (!sec || sec <= 0) return "скоро";
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    return h > 0 ? `${h}ч ${m}м` : `${m}м`;
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] lantern-panel rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        {/* Phone Top Bar */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {app !== "home" && (
+              <button
+                onClick={() => setApp("home")}
+                className="tactile-btn h-8 w-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#f4efe6] shrink-0"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            )}
+            <div className="min-w-0">
+              <h2 className="font-display text-lg font-bold text-[#f4efe6] truncate">
+                {APP_TITLES[app]}
+              </h2>
+              {app !== "home" && (
+                <div className="text-[11px] font-mono-num text-[#efb15c] font-bold">
+                  Баланс: ${player.balance.toLocaleString("ru-RU")}
+                </div>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4] shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-4">
+          {/* HOME APP GRID — clean non-truncating tiles */}
+          {app === "home" && (
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { id: "passport", title: "Паспорт", sub: `Ур.${player.level} · Зов друзей`, icon: UserCheck, tone: "text-[#efb15c]" },
+                { id: "clans", title: "Кланы", sub: player.clan_id ? "Мой штаб" : "Сообщества", icon: Users, tone: "text-[#7ecba1]" },
+                { id: "achievements", title: "Ачивки", sub: `${unlockedCount} из ${achievements.length}`, icon: Award, tone: "text-[#7ecba1]" },
+                { id: "crypto", title: "Крипта", sub: "Курсы и торги", icon: TrendingUp, tone: "text-sky-300" },
+                { id: "bazaar", title: "Барахолка", sub: `Лотов: ${market.length}`, icon: ShoppingBag, tone: "text-amber-300" },
+                { id: "global_shops", title: "Магазины", sub: "24/7 и Доставка", icon: Store, tone: "text-emerald-300" },
+                { id: "casino", title: "Казино", sub: "Автоматы $10", icon: Dices, tone: "text-rose-300" },
+                { id: "radio", title: "Радио 71.0", sub: "Голос Котая", icon: Radio, tone: "text-[#efb15c]" },
+                { id: "leaders", title: "Лидеры", sub: "Топ-10 жителей", icon: Trophy, tone: "text-amber-200" },
+                { id: "weather", title: "Экономика", sub: worldState?.weather_today?.label ?? "Ясно", icon: CloudSun, tone: "text-sky-200" },
+              ].map(({ id, title, sub, icon: Icon, tone }) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    haptic("light");
+                    setApp(id as PhoneApp);
+                  }}
+                  className="tactile-btn rounded-2xl lantern-inset hover:bg-white/[0.04] p-3.5 text-left flex items-center gap-2.5 min-w-0"
+                >
+                  <div className="h-9 w-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                    <Icon className={`w-4 h-4 ${tone}`} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-bold text-[#f4efe6] leading-tight">
+                      {title}
+                    </div>
+                    <div className="text-[10px] text-[#9aa0b4] truncate">{sub}</div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* PASSPORT */}
+          {app === "passport" && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <PlayerAvatar
+                  race={player.race}
+                  maskItemKey={player.mask_item_key}
+                  displayEmoji={player.display_emoji}
+                  alt={player.nickname}
+                  sizeClass="h-24 w-24"
+                  roundedClass="rounded-2xl"
+                  borderClass="border border-[#efb15c]/40"
+                  showEffectRing
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  {editingNick ? (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void saveNick();
+                      }}
+                      className="flex gap-1.5"
+                    >
+                      <input
+                        value={nickDraft}
+                        maxLength={64}
+                        onChange={(e) => setNickDraft(e.target.value)}
+                        className="flex-1 min-w-0 lantern-inset rounded-lg px-2.5 py-1 text-xs text-[#f4efe6]"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-lg bg-[#efb15c] text-[#0e1017] font-bold px-2.5 text-xs shrink-0"
+                      >
+                        OK
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <div className="font-display text-xl font-bold text-[#f4efe6] truncate">
+                        {player.nickname}
+                      </div>
+                      <button
+                        onClick={() => {
+                          setNickDraft(player.nickname);
+                          setEditingNick(true);
+                        }}
+                        className="text-[#9aa0b4] hover:text-white shrink-0"
+                        title="Изменить имя"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="text-xs text-[#9aa0b4]">
+                    Ур.{player.level} · Опыт: {player.xp}
+                    {player.next_level_xp ? ` / ${player.next_level_xp}` : ""} · Оскар: {player.oscar_purchases}
+                  </div>
+                  <div>
+                    {editingBio ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void saveBio();
+                        }}
+                        className="flex gap-1.5"
+                      >
+                        <input
+                          value={bioDraft}
+                          maxLength={500}
+                          onChange={(e) => setBioDraft(e.target.value)}
+                          className="flex-1 min-w-0 lantern-inset rounded-lg px-2.5 py-1 text-xs text-[#f4efe6]"
+                        />
+                        <button
+                          type="submit"
+                          className="rounded-lg bg-[#efb15c] text-[#0e1017] font-bold px-2.5 text-xs shrink-0"
+                        >
+                          OK
+                        </button>
+                      </form>
+                    ) : (
+                      <div className="flex items-center gap-2 text-xs text-[#d6d0c4]">
+                        <span className="truncate">{player.bio}</span>
+                        <button
+                          onClick={() => {
+                            setBioDraft(player.bio);
+                            setEditingBio(true);
+                          }}
+                          className="text-[#9aa0b4] hover:text-white shrink-0"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Race & Perks */}
+              <div className="space-y-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-[#9aa0b4]">
+                  Облик и бонус вида
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {races.map((r) => (
+                    <button
+                      key={r.key}
+                      onClick={() => void run(() => onUpdateProfile({ race: r.emoji }))}
+                      className={`tactile-btn min-w-0 rounded-xl overflow-hidden border ${
+                        player.race === r.emoji
+                          ? "border-[#efb15c] ring-2 ring-[#efb15c]/30"
+                          : "border-white/10 opacity-70"
+                      }`}
+                    >
+                      <PlayerAvatar
+                        race={r.emoji}
+                        maskItemKey={player.mask_item_key}
+                        displayEmoji={player.display_emoji}
+                        alt={r.ru_name}
+                        sizeClass="aspect-square w-full"
+                        roundedClass="rounded-none"
+                        borderClass="border-0"
+                      />
+                    </button>
+                  ))}
+                </div>
+                {activeRaceObj?.perk_desc && (
+                  <div className="rounded-xl lantern-inset px-3 py-2 text-[11px] text-[#7ecba1]">
+                    <b>{activeRaceObj.ru_name} · {activeRaceObj.perk_title}:</b> {activeRaceObj.perk_desc}
+                  </div>
+                )}
+              </div>
+
+              {/* Toggles */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                  <span className="font-semibold text-[#d6d0c4]">
+                    Видимость в списке лидеров
+                  </span>
+                  <button
+                    onClick={() =>
+                      void run(() =>
+                        onUpdateProfile({
+                          profile_type: player.profile_type === "public" ? "private" : "public",
+                        })
+                      )
+                    }
+                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                  >
+                    {player.profile_type === "public" ? "Публичный" : "Скрытый"}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                  <span className="font-semibold text-[#d6d0c4]">
+                    Боевая готовность (PvP вызовы)
+                  </span>
+                  <button
+                    onClick={() =>
+                      void run(() => onUpdateProfile({ is_ready: !player.is_ready }))
+                    }
+                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                  >
+                    {player.is_ready ? "Готов" : "Мирный"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Progression Roadmap */}
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                <div className="text-xs font-bold text-[#efb15c]">Открытия по уровням</div>
+                <div className="space-y-1.5 text-[11px]">
+                  {Object.entries(worldMeta.level_descriptions ?? {}).map(([lvl, desc]) => {
+                    const unlocked = player.level >= Number(lvl);
+                    return (
+                      <div key={lvl} className="flex items-center justify-between">
+                        <span className={unlocked ? "text-[#7ecba1] font-bold" : "text-[#9aa0b4]"}>
+                          Ур.{lvl}: {desc}
+                        </span>
+                        <span className="text-[10px]">
+                          {unlocked ? "✓" : `ост. ${Math.max(0, Number(lvl) - player.level)} ур.`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Referrals */}
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
+                    <Gift className="w-3.5 h-3.5 text-[#7ecba1]" />
+                    <span>Позвать друзей (+📦 лутбокс)</span>
+                  </div>
+                  <span className="text-[11px] font-mono-num text-[#7ecba1]">
+                    Приглашено: {referrals?.invited_count ?? 0}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#9aa0b4]">
+                  Друг получает стартовые $100 вместо $50, а вы — редкий лутбокс!
+                </p>
+                <button
+                  onClick={() => void copyRefLink()}
+                  className="tactile-btn w-full rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 py-2 text-xs font-bold text-[#7ecba1] flex items-center justify-center gap-1.5"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>Скопировать ссылку приглашения</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* CLANS */}
+          {app === "clans" && (
+            <ClanPanel
+              player={player}
+              initialClanId={initialClanId}
+              onSyncAction={onSyncClanAction}
+              onError={onNotify}
+              onInspectPlayer={onInspectPlayer}
+            />
+          )}
+
+          {/* RADIO 71.0 */}
+          {app === "radio" && <RadioPanel />}
+
+          {/* ACHIEVEMENTS */}
+          {app === "achievements" && (
+            <div className="space-y-2">
+              {achievements.map((ach) => (
+                <div
+                  key={ach.key}
+                  className={`rounded-2xl lantern-inset p-3.5 ${
+                    ach.unlocked ? "border-[#7ecba1]/45" : "opacity-80"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-sm font-bold text-[#f4efe6]">
+                          {ach.ru_name}
+                        </span>
+                        {ach.unlocked && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#7ecba1]/20 border border-[#7ecba1]/40 px-2 py-0.5 text-[10px] font-bold text-[#7ecba1]">
+                            <Check className="w-2.5 h-2.5" /> Получено
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-[#9aa0b4] mt-0.5">
+                        {ach.description}
+                      </p>
+                      {ach.special_reward && (
+                        <div className="text-[10px] text-[#efb15c] mt-1 font-semibold">
+                          Бонус: редкий предмет ({ach.special_reward})
+                        </div>
+                      )}
+                      {ach.completion_progress > 0 && !ach.unlocked && (
+                        <div className="mt-1.5 text-[11px] font-mono-num text-[#efb15c]">
+                          Прогресс: {ach.progress} / {ach.completion_progress}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-right text-[11px] font-mono-num shrink-0">
+                      <div className="text-[#efb15c] font-bold">+${ach.money_reward}</div>
+                      <div className="text-[#7ecba1]">+{ach.xp_reward} XP</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* LEADERS */}
+          {app === "leaders" && (
+            <div className="space-y-2">
+              {leaderboard.map((entry, idx) => (
+                <button
+                  key={entry.telegram_id}
+                  onClick={() => onInspectPlayer(entry.telegram_id)}
+                  className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between text-left"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-5 text-center text-xs font-mono-num font-bold text-[#9aa0b4] shrink-0">
+                      {idx + 1}
+                    </span>
+                    <PlayerAvatar
+                      race={entry.race}
+                      displayEmoji={entry.display_emoji}
+                      alt={entry.nickname}
+                      sizeClass="h-9 w-9"
+                      borderClass="border border-white/10"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-[#f4efe6] truncate">
+                        {entry.nickname}
+                      </div>
+                      <div className="text-[11px] text-[#9aa0b4]">
+                        Уровень {entry.level} · нажми для паспорта
+                      </div>
+                    </div>
+                  </div>
+                  <span className="font-mono-num font-bold text-sm text-[#efb15c] shrink-0">
+                    ${entry.balance.toLocaleString("ru-RU")}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* CRYPTO */}
+          {app === "crypto" && (
+            <div className="space-y-2.5">
+              {crypto.map((c) => {
+                const up = c.change_pct >= 0;
+                return (
+                  <div key={c.crypto_key} className="rounded-2xl lantern-inset p-3.5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#f4efe6] truncate">
+                          {c.ru_name}
+                        </div>
+                        <div className="text-[11px] text-[#9aa0b4]">
+                          В портфеле:{" "}
+                          <span className="text-white font-mono-num">{c.owned}</span>
+                        </div>
+                      </div>
+                      <CryptoChart history={c.history} up={up} />
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-mono-num font-bold text-[#f4efe6]">
+                          ${c.current_value}
+                        </div>
+                        <div
+                          className={`inline-flex items-center gap-0.5 text-[11px] font-mono-num ${
+                            up ? "text-[#7ecba1]" : "text-rose-400"
+                          }`}
+                        >
+                          {up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                          {c.change_pct}%
+                        </div>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      <button
+                        disabled={busy || player.balance < c.current_value}
+                        onClick={() => void run(() => onTradeCrypto(c.crypto_key, "buy", 1))}
+                        className="tactile-btn rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 py-2 text-[11px] font-bold text-[#7ecba1] disabled:opacity-35"
+                      >
+                        +1
+                      </button>
+                      <button
+                        disabled={busy || player.balance < c.current_value * 5}
+                        onClick={() => void run(() => onTradeCrypto(c.crypto_key, "buy", 5))}
+                        className="tactile-btn rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 py-2 text-[11px] font-bold text-[#7ecba1] disabled:opacity-35"
+                      >
+                        +5
+                      </button>
+                      <button
+                        disabled={busy || c.owned < 1}
+                        onClick={() => void run(() => onTradeCrypto(c.crypto_key, "sell", 1))}
+                        className="tactile-btn rounded-xl bg-rose-500/20 border border-rose-400/35 py-2 text-[11px] font-bold text-rose-200 disabled:opacity-35"
+                      >
+                        -1
+                      </button>
+                      <button
+                        disabled={busy || c.owned < 5}
+                        onClick={() => void run(() => onTradeCrypto(c.crypto_key, "sell", 5))}
+                        className="tactile-btn rounded-xl bg-rose-500/20 border border-rose-400/35 py-2 text-[11px] font-bold text-rose-200 disabled:opacity-35"
+                      >
+                        -5
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* BAZAAR */}
+          {app === "bazaar" && (
+            <div className="space-y-3">
+              {market.length > 0 && (
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[#9aa0b4] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={bazaarSearch}
+                    onChange={(e) => setBazaarSearch(e.target.value)}
+                    placeholder="Поиск лотов и продавцов…"
+                    className="w-full lantern-inset rounded-xl pl-9 pr-3 py-2 text-xs text-[#f4efe6]"
+                  />
+                </div>
+              )}
+              {filteredMarket.length === 0 ? (
+                <div className="py-10 text-center text-xs text-[#9aa0b4]">
+                  Лотов пока нет. Выставить предмет можно из «Рюкзака».
+                </div>
+              ) : (
+                filteredMarket.map((lot) => {
+                  const mine = lot.seller_id === player.telegram_id;
+                  return (
+                    <div
+                      key={lot.id}
+                      className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#f4efe6] truncate">
+                          {lot.emoji} {lot.ru_name} ×{lot.quantity}
+                        </div>
+                        <button
+                          onClick={() => onInspectPlayer(lot.seller_id)}
+                          className="text-[11px] text-[#9aa0b4] hover:text-[#7ecba1] text-left"
+                        >
+                          Продавец: <span className="underline">{lot.seller_name}</span> ·{" "}
+                          <span className="text-[#efb15c] font-mono-num font-bold">
+                            ${lot.price}
+                          </span>
+                        </button>
+                      </div>
+                      <button
+                        disabled={busy || (!mine && player.balance < lot.price)}
+                        onClick={() => void run(() => onBuyMarket(lot.id))}
+                        className={`tactile-btn shrink-0 rounded-xl px-3 py-2 text-xs font-bold font-mono-num ${
+                          mine
+                            ? "bg-rose-500/20 text-rose-200 border border-rose-400/35"
+                            : "bg-[#efb15c] text-[#0e1017] disabled:opacity-35"
+                        }`}
+                      >
+                        {mine ? `Снять ($${lot.price})` : `Купить $${lot.price}`}
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
+          {/* GLOBAL SHOPS */}
+          {app === "global_shops" && (
+            <div className="space-y-4">
+              {globalShops.map((shop) => (
+                <div key={shop.key} className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-sm font-bold text-[#f4efe6]">{shop.name}</div>
+                      <div className="text-[11px] text-[#9aa0b4]">{shop.description}</div>
+                    </div>
+                    {!shop.accessible && shop.locked_reason && (
+                      <span className="text-[11px] text-amber-300 shrink-0">
+                        {shop.locked_reason}
+                      </span>
+                    )}
+                  </div>
+                  {shop.accessible &&
+                    shop.items.map((item) => {
+                      const eff = formatFoodEffect(item.type, item.type_param);
+                      return (
+                        <div
+                          key={item.key}
+                          className="rounded-xl lantern-inset px-3 py-2.5 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold text-[#f4efe6]">
+                              {item.emoji} {item.ru_name}
+                              {item.stock !== null && (
+                                <span className="ml-2 text-[10px] text-[#9aa0b4]">
+                                  ({item.stock === 0 ? "дефицит" : `${item.stock} шт.`})
+                                </span>
+                              )}
+                            </div>
+                            {eff && (
+                              <div className="text-[10px] text-[#7ecba1]">{eff}</div>
+                            )}
+                          </div>
+                          <div className="flex gap-1.5 shrink-0">
+                            <button
+                              disabled={
+                                busy ||
+                                player.balance < item.cost ||
+                                (item.stock !== null && item.stock < 1)
+                              }
+                              onClick={() =>
+                                void run(() => onBuyShopItem(shop.key, item.key, 1))
+                              }
+                              className="tactile-btn rounded-lg bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-bold px-2.5 py-1 text-xs font-mono-num"
+                            >
+                              ${item.cost}
+                            </button>
+                            <button
+                              disabled={
+                                busy ||
+                                player.balance < item.cost * 5 ||
+                                (item.stock !== null && item.stock < 5)
+                              }
+                              onClick={() =>
+                                void run(() => onBuyShopItem(shop.key, item.key, 5))
+                              }
+                              className="tactile-btn rounded-lg bg-white/10 disabled:opacity-30 text-[#f4efe6] font-bold px-2 py-1 text-xs font-mono-num"
+                            >
+                              ×5
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* CASINO WITH ANIMATED REEL ROLL */}
+          {app === "casino" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-2.5 rounded-2xl lantern-inset p-4 text-center">
+                {reels.map((sym, i) => (
+                  <div
+                    key={i}
+                    className={`rounded-xl bg-white/[0.04] border border-white/10 py-4 font-mono-num text-2xl font-black text-[#efb15c] ${
+                      spinning ? "scale-105 border-[#efb15c]/50" : ""
+                    }`}
+                  >
+                    {sym}
+                  </div>
+                ))}
+              </div>
+              {lastSpin && !spinning && (
+                <div
+                  className={`rounded-xl px-3.5 py-2 text-xs font-bold text-center border ${
+                    lastSpin.prize > 0
+                      ? "bg-[#7ecba1]/15 border-[#7ecba1]/35 text-[#7ecba1]"
+                      : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                  }`}
+                >
+                  {lastSpin.jackpot
+                    ? `Джекпот! Выигрыш +$${lastSpin.prize}`
+                    : lastSpin.prize > 0
+                    ? `Выигрыш: +$${lastSpin.prize}!`
+                    : "Мимо — повезёт в следующий раз!"}
+                </div>
+              )}
+              <div className="flex items-center justify-between text-xs text-[#9aa0b4]">
+                <span>Ставка: $10 · Джекпотов: {player.total_jackpots}</span>
+                <span>Призовой фонд: ${worldState?.treasury ?? 0}</span>
+              </div>
+              <button
+                disabled={
+                  busy ||
+                  player.is_dead ||
+                  player.is_imprisoned ||
+                  player.balance < 10 ||
+                  (activitiesStatus?.cooldowns?.gameclub ?? 0) > 0
+                }
+                onClick={() =>
+                  void run(async () => {
+                    setSpinning(true);
+                    try {
+                      const [spin] = await Promise.all([
+                        onSpinCasino(),
+                        new Promise((r) => window.setTimeout(r, 650)),
+                      ]);
+                      setLastSpin(spin);
+                    } finally {
+                      setSpinning(false);
+                    }
+                  })
+                }
+                className="tactile-btn w-full rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-3 text-sm"
+              >
+                {(activitiesStatus?.cooldowns?.gameclub ?? 0) > 0
+                  ? `Подождите (${activitiesStatus?.cooldowns?.gameclub}с)`
+                  : "Крутить автомат ($10)"}
+              </button>
+            </div>
+          )}
+
+          {/* WEATHER, TREASURY & ECONOMY */}
+          {app === "weather" && worldState && (
+            <div className="space-y-4">
+              <div className="rounded-2xl lantern-inset p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[#9aa0b4]">
+                    Государственная казна
+                  </span>
+                  <span className="font-mono-num text-lg font-bold text-[#efb15c]">
+                    ${worldState.treasury.toLocaleString("ru-RU")}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-[#9aa0b4]">
+                  <span>Завоз в 24/7 через: {fmtTimer(worldState.next_restock_seconds)}</span>
+                  <span>Крипта обновится: {fmtTimer(worldState.next_crypto_seconds)}</span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                <div className="text-xs font-bold text-[#f4efe6]">Остатки дефицита в 24/7</div>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                  {Object.entries(worldState.limited_stock ?? {}).map(([k, qty]) => {
+                    const s24Item = shops
+                      .find((s) => s.key === "shop_24")
+                      ?.items.find((it) => it.key === k);
+                    return (
+                      <div
+                        key={k}
+                        className="flex items-center justify-between gap-1.5 rounded-lg bg-black/30 px-2.5 py-1.5 min-w-0"
+                      >
+                        <span className="text-[#d6d0c4] truncate">
+                          {s24Item ? `${s24Item.emoji} ${s24Item.ru_name}` : k}
+                        </span>
+                        <span
+                          className={`font-mono-num font-bold shrink-0 ${
+                            qty > 0 ? "text-[#7ecba1]" : "text-rose-400"
+                          }`}
+                        >
+                          {qty > 0 ? `${qty} шт.` : "дефицит"}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {worldState.weather_forecast.map((d) => (
+                  <div
+                    key={d.day}
+                    className="rounded-xl lantern-inset px-3.5 py-2.5 flex items-center justify-between text-xs"
+                  >
+                    <span className="text-[#9aa0b4] font-semibold">
+                      {d.day === 0 ? "Сегодня" : `Через ${d.day} д.`}
+                    </span>
+                    <span className="font-bold text-[#f4efe6]">
+                      {d.emoji} {d.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

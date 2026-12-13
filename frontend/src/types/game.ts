@@ -1,0 +1,481 @@
+export interface Player {
+  telegram_id: number;
+  nickname: string;
+  bio: string;
+  race: string;
+  mask_item_key: string | null;
+  display_emoji: string;
+  profile_type: "public" | "private";
+  nonick_cmds: boolean;
+  balance: number;
+  health: number;
+  level: number;
+  xp: number;
+  current_level_xp: number;
+  next_level_xp: number | null;
+  is_dead: boolean;
+  is_imprisoned: boolean;
+  prison_seconds_left: number;
+  oscar_purchases: number;
+  current_place: string;
+  metro_line: number;
+  travel_destination: string | null;
+  travel_transport: string | null;
+  travel_finishes_at: string | null;
+  delivery_place: string | null;
+  delivery_deadline_at: string | null;
+  prison_until: string | null;
+  clan_id: number | null;
+  rank: number;
+  is_ready: boolean;
+  created_at?: string | null;
+  total_jackpots: number;
+  gears_today: number;
+}
+
+export interface AuthMeResponse {
+  registered: boolean;
+  telegram_id: number;
+  telegram_name: string;
+  player: Player | null;
+  bot_username?: string | null;
+}
+
+export interface InventoryEntry {
+  item_key: string;
+  quantity: number;
+  ru_name: string;
+  emoji: string;
+  type: string | null;
+  type_param?: number | null;
+  cost: number;
+  description: string | null;
+}
+
+export interface AchievementEntry {
+  key: string;
+  ru_name: string;
+  description: string;
+  category: string;
+  money_reward: number;
+  xp_reward: number;
+  special_reward: string | null;
+  completion_progress: number;
+  progress: number;
+  unlocked: boolean;
+  unlocked_at: string | null;
+}
+
+export interface LeaderboardEntry {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  display_emoji: string;
+  balance: number;
+  level: number;
+}
+
+export interface RaceDef {
+  emoji: string;
+  key: string;
+  ru_name: string;
+  image_url: string;
+  perk_title: string;
+  perk_desc: string;
+  lore: string;
+}
+
+export interface LocationDef {
+  key: string;
+  name: string;
+  description: string;
+  place: string;
+  category: string;
+}
+
+export interface WorldMeta {
+  races: RaceDef[];
+  locations: LocationDef[];
+  city_stations: string[];
+  metro_lines: { index: number; name: string; stations: string[] }[];
+  regtrain_stations: { place: string; station: string }[];
+  village_bus_stations: string[];
+  autostations: string[];
+  express_train_stations: { place: string; station: string }[];
+  tram_route: string[];
+  walk_links: { from_place: string; to_place: string; duration_seconds: number }[];
+  transport_costs: Record<string, number>;
+  level_thresholds: number[];
+  level_descriptions: Record<string, string>;
+}
+
+export interface WeatherDay {
+  day: number;
+  code: number;
+  emoji: string;
+  label: string;
+}
+
+export interface WorldState {
+  treasury: number;
+  weather_code: string;
+  weather_today: WeatherDay;
+  weather_forecast: WeatherDay[];
+  limited_stock: Record<string, number>;
+  next_restock_seconds?: number;
+  next_crypto_seconds?: number;
+  crypto_rates: {
+    crypto_key: string;
+    current_value: number;
+    prev_value: number | null;
+    history: number[];
+  }[];
+}
+
+export interface TicketInfo {
+  key: string;
+  ru_name: string;
+  emoji: string;
+  cost: number;
+  owned: number;
+}
+
+export interface TravelDestination {
+  place: string;
+  label: string;
+  duration_seconds: number;
+  cost: number;
+  stops?: number;
+}
+
+export interface TransportModeOption {
+  mode: string;
+  title: string;
+  emoji: string;
+  ticket_key: string | null;
+  ticket_count: number;
+  flat_cost: number | null;
+  locked_reason: string | null;
+  current_line?: number;
+  current_line_name?: string;
+  transfers?: { line_index: number; name: string }[];
+  destinations: TravelDestination[];
+}
+
+export interface TravelOptionsResponse {
+  current_place: string;
+  metro_line: number;
+  tickets: TicketInfo[];
+  modes: TransportModeOption[];
+}
+
+export interface TravelActionResponse {
+  player: Player;
+  crashed: boolean;
+  events: string[];
+}
+
+export interface NearbyPlayer {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  display_emoji: string;
+  level: number;
+}
+
+export interface ShopItemInfo {
+  key: string;
+  ru_name: string;
+  emoji: string;
+  cost: number;
+  description: string | null;
+  type: string | null;
+  type_param?: number | null;
+  stock: number | null;
+  owned: number;
+}
+
+export interface ShopInfo {
+  key: string;
+  name: string;
+  emoji: string;
+  description: string;
+  accessible: boolean;
+  locked_reason: string | null;
+  places: string[];
+  items: ShopItemInfo[];
+}
+
+export interface OscarOverview {
+  at_location: boolean;
+  oscar_purchases: number;
+  tiers: {
+    tier: string;
+    ru_name: string;
+    required_purchases: number;
+    unlocked: boolean;
+    owned_resource: number;
+    items: {
+      key: string;
+      ru_name: string;
+      emoji: string;
+      description: string | null;
+      resource_key: string;
+      resource_name: string;
+      resource_cost: number;
+    }[];
+  }[];
+}
+
+export interface MarketListingEntry {
+  id: number;
+  seller_id: number;
+  seller_name: string;
+  seller_emoji: string;
+  item_key: string;
+  ru_name: string;
+  emoji: string;
+  quantity: number;
+  price: number;
+  created_at: string;
+}
+
+export interface CryptoOverviewEntry {
+  crypto_key: string;
+  ru_name: string;
+  emoji: string;
+  current_value: number;
+  prev_value: number | null;
+  change_pct: number;
+  history: number[];
+  owned: number;
+}
+
+export interface ActionResultResponse {
+  player: Player;
+  events: string[];
+  treasury?: number | null;
+}
+
+export interface ActivitiesStatus {
+  current_place: string;
+  gears_today: number;
+  gears_limit: number;
+  inventory_counts: Record<string, number>;
+  cooldowns: Record<string, number>;
+  delivery: {
+    place: string | null;
+    deadline_at: string | null;
+  };
+}
+
+export interface QuizChallenge {
+  game: string;
+  token: string;
+  question: string;
+  options: { value: string; label: string }[];
+  duration_seconds: number;
+  expires_at: string;
+  reward_text: string;
+}
+
+export interface QuizAnswerResponse {
+  player: Player;
+  correct: boolean;
+  events: string[];
+}
+
+export interface CasinoSpinResponse {
+  player: Player;
+  spin: { roll: number; prize: number; jackpot: boolean };
+  events: string[];
+}
+
+export interface DailyQuest {
+  key: string;
+  title: string;
+  description: string;
+  progress: number;
+  target: number;
+  completed: boolean;
+  claimed: boolean;
+  reward_money: number;
+  reward_xp: number;
+  reward_item: string | null;
+}
+
+export interface HomeRecipeIngredient {
+  item_key: string;
+  ru_name: string;
+  emoji: string;
+  need: number;
+  have: number;
+}
+
+export interface HomeRecipe {
+  key: string;
+  title: string;
+  desc: string;
+  output_emoji: string;
+  output_name: string;
+  output_qty: number;
+  ingredients: HomeRecipeIngredient[];
+  can_cook: boolean;
+}
+
+export interface HomeInfo {
+  owned: boolean;
+  district: string | null;
+  address: number | null;
+  level: number;
+  level_name: string;
+  at_home: boolean;
+  rest_cooldown: number;
+  rest_hp: number;
+  next_tier: {
+    name: string;
+    rest_hp: number;
+    cash_cost: number;
+    materials: Record<string, number>;
+  } | null;
+  materials_owned: Record<string, number>;
+  recipes: HomeRecipe[];
+}
+
+export interface LifeEventEntry {
+  id: number;
+  is_global: boolean;
+  category: string;
+  text: string;
+  created_at: string;
+}
+
+export interface LifeFeedResponse {
+  greeting: string;
+  dispatch: string;
+  quests: DailyQuest[];
+  home: HomeInfo;
+  chronicle: LifeEventEntry[];
+}
+
+export interface ArenaChallenger {
+  key: string;
+  name: string;
+  emoji: string;
+  power: number;
+  reward: number;
+  xp: number;
+  medal: string;
+  desc: string;
+}
+
+export interface ArenaStatus {
+  at_arena: boolean;
+  cooldown: number;
+  is_ready: boolean;
+  bonuses: { gun: boolean; vest: boolean; ninja: boolean };
+  challengers: ArenaChallenger[];
+}
+
+export interface PublicPlayerCard {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  display_emoji: string;
+  profile_type: string;
+  bio: string;
+  level: number;
+  xp: number;
+  health: number;
+  is_dead: boolean;
+  is_imprisoned: boolean;
+  balance: number | null;
+  current_place: string | null;
+  same_place: boolean;
+  is_ready: boolean;
+  rank: number;
+  home_summary: string | null;
+  clan_name: string | null;
+  created_at: string;
+  last_seen_at: string;
+}
+
+export interface ReferralsInfo {
+  telegram_id: number;
+  start_param: string;
+  invited_count: number;
+  invited: {
+    telegram_id: number;
+    nickname: string;
+    race: string;
+    level: number;
+    created_at: string;
+  }[];
+}
+
+export interface ClanSummary {
+  clan_id: number;
+  name: string;
+  clan_type: string;
+  balance: number;
+  owner_id: number | null;
+  hq_place: string | null;
+  address: number | null;
+  description: string | null;
+  member_count: number;
+  addon_location: boolean;
+  addon_gameclub: boolean;
+}
+
+export interface ClanDetail {
+  clan_id: number;
+  name: string;
+  clan_type: string;
+  balance: number;
+  owner_id: number | null;
+  is_owner: boolean;
+  is_member: boolean;
+  hq_place: string | null;
+  address: number | null;
+  description: string | null;
+  cows: number;
+  addon_location: boolean;
+  addon_gameclub: boolean;
+  buildings: {
+    key: string;
+    name: string;
+    description: string;
+    cost: number;
+    built: boolean;
+    level: number;
+  }[];
+  members: {
+    telegram_id: number;
+    nickname: string;
+    race: string;
+    level: number;
+    balance: number | null;
+  }[];
+}
+
+export interface RadioBroadcast {
+  has_radio: boolean;
+  frequency: string;
+  station_name: string;
+  script: string;
+  tts_script?: string;
+  lines: string[];
+  voices?: { key: "dmitry" | "svetlana"; label: string }[];
+}
+
+export interface FishCastResponse {
+  cast_token: string;
+  bite_delay_ms: number;
+  window_ms: number;
+}
+
+export interface FishPullResponse {
+  player: Player;
+  caught: boolean;
+  events: string[];
+}
