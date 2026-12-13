@@ -1,7 +1,7 @@
 fastapi>=0.115.0
 uvicorn[standard]>=0.32.0
 aiogram>=3.13.0,<4.0.0
-sqlalchemy[asyncio]>=2.0.35
+sqlalchemy[asyncio]>=2.1.10
 aiosqlite>=0.20.0
 pydantic-settings>=2.6.0
 edge-tts>=7.0.0
