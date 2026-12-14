@@ -143,7 +143,7 @@ const APP_META: Record<PhoneApp, { title: string; sub: string }> = {
   radio: { title: "71.0 FM", sub: "Волна «Голос Котая»" },
   weather: { title: "ЗверьБанк", sub: "Казна, дефицит и прогноз погоды" },
   chats: { title: "КотоГрам", sub: "Чаты города, расы и бот-команды" },
-  admin: { title: "Мэрия Root", sub: "Админ-пульт (ADMIN_IDS)" },
+  admin: { title: "Админ-панель", sub: "Полное управление Живополисом" },
 };
 
 function formatPhoneTime(): string {
@@ -402,6 +402,17 @@ export function ZhivophoneModal({
       grad: "from-yellow-300 via-amber-500 to-orange-600",
       badge: null,
     },
+    ...(player.is_admin
+      ? [
+          {
+            id: "admin" as const,
+            title: "Админ-панель",
+            icon: Shield,
+            grad: "from-rose-500 via-red-600 to-zinc-900",
+            badge: "ROOT",
+          },
+        ]
+      : []),
   ];
 
   const dockApps = [
@@ -426,17 +437,6 @@ export function ZhivophoneModal({
       grad: "from-orange-400 via-rose-500 to-red-600",
       badge: null,
     },
-    ...(player.is_admin
-      ? [
-          {
-            id: "admin" as const,
-            title: "Мэрия Root",
-            icon: Shield,
-            grad: "from-rose-500 via-red-600 to-zinc-900",
-            badge: "ADM",
-          },
-        ]
-      : []),
   ];
 
   return (

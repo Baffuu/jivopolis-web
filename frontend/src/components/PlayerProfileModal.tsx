@@ -26,6 +26,7 @@ interface Props {
   onTransferMoney: (targetId: number, amount: number) => Promise<void>;
   onGiftItem: (targetId: number, itemKey: string, qty: number) => Promise<void>;
   onAttackPlayer: (targetId: number, weapon: "gun" | "poison") => Promise<void>;
+  onChallengeDuel?: (targetId: number, stake: number) => Promise<void>;
 }
 
 const RANK_LABELS: Record<number, string> = {
@@ -44,6 +45,7 @@ export function PlayerProfileModal({
   onTransferMoney,
   onGiftItem,
   onAttackPlayer,
+  onChallengeDuel,
 }: Props) {
   const [card, setCard] = useState<PublicPlayerCard | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,6 +53,7 @@ export function PlayerProfileModal({
   const [busy, setBusy] = useState(false);
 
   const [sendAmountText, setSendAmountText] = useState("25");
+  const [duelStake, setDuelStake] = useState<number>(50);
   const [giftKey, setGiftKey] = useState(inventory[0]?.item_key ?? "");
   const [giftQtyText, setGiftQtyText] = useState("1");
 
@@ -194,6 +197,16 @@ export function PlayerProfileModal({
                     <Shield className="w-3 h-3 text-sky-300" />
                     {card.is_ready ? "Боевая готовность: ВКЛ" : "Мирный режим"}
                   </span>
+                  {((card.duel_wins ?? 0) > 0 || (card.duel_losses ?? 0) > 0) && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[#ffd27d]">
+                      ⚔️ Дуэли: {card.duel_wins ?? 0}В / {card.duel_losses ?? 0}П
+                    </span>
+                  )}
+                  {(card.tower_best_floor ?? 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[#7ecba1]">
+                      🗼 Башня: {card.tower_best_floor} эт.
+                    </span>
+                  )}
                   {card.inviter_nickname && (
                     <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[#d6d0c4]">
                       🤝 Пригласил: {card.inviter_nickname}
@@ -223,6 +236,75 @@ export function PlayerProfileModal({
 
               {!isSelf && !viewer.is_dead && !viewer.is_imprisoned && (
                 <div className="space-y-3">
+                  {/* Tactical Same-Street PvP Duel Challenge */}
+                  {onChallengeDuel && card.profile_type === "public" && !card.is_dead && (
+                    <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-rose-500/10 to-black/30 border border-[#efb15c]/40 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="text-xs font-extrabold text-[#ffd27d] flex items-center gap-1.5">
+                          <Swords className="w-4 h-4 text-[#efb15c]" />
+                          <span>Уличная дуэль (пошаговый бой)</span>
+                        </div>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            card.same_place
+                              ? "bg-[#7ecba1]/20 text-[#9ce6bd]"
+                              : "bg-white/5 text-[#9aa0b4]"
+                          }`}
+                        >
+                          {card.same_place ? "Рядом с вами" : "Другая остановка"}
+                        </span>
+                      </div>
+
+                      {!card.same_place ? (
+                        <p className="text-[11px] text-[#9aa0b4]">
+                          Вызвать на дуэль можно только находясь на одной улице/остановке с игроком.
+                        </p>
+                      ) : card.is_imprisoned || card.is_in_transit ? (
+                        <p className="text-[11px] text-rose-200/80">
+                          {card.is_imprisoned ? "Игрок в тюрьме" : "Игрок уже в поездке"}
+                        </p>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] text-[#9aa0b4] mr-1">Ставка:</span>
+                            {[0, 50, 200, 500].map((s) => (
+                              <button
+                                key={s}
+                                type="button"
+                                onClick={() => setDuelStake(s)}
+                                className={`rounded-lg px-2 py-1 text-[10px] font-mono-num font-bold border ${
+                                  duelStake === s
+                                    ? "bg-[#efb15c] text-[#12100c] border-[#efb15c]"
+                                    : "bg-black/35 text-[#d6d0c4] border-white/10"
+                                }`}
+                              >
+                                {s === 0 ? "Без ставки" : `$${s}`}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            disabled={busy || viewer.balance < duelStake || viewer.health < 15}
+                            onClick={() =>
+                              void (async () => {
+                                setBusy(true);
+                                try {
+                                  await onChallengeDuel(card.telegram_id, duelStake);
+                                } finally {
+                                  setBusy(false);
+                                }
+                              })()
+                            }
+                            className="arcade-key-amber w-full rounded-xl py-2.5 text-xs font-extrabold disabled:opacity-35"
+                          >
+                            {viewer.balance < duelStake
+                              ? `Не хватает $${duelStake}`
+                              : `⚔️ Вызвать на дуэль (${duelStake === 0 ? "$0" : `$${duelStake}`})`}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+
                   {/* Medic Heal / Resurrect */}
                   {card.health < 100 && (
                     <div className="rounded-2xl bg-[#7ecba1]/10 border border-[#7ecba1]/30 p-3.5 flex items-center justify-between gap-3">

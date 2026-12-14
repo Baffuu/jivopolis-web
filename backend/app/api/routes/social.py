@@ -6,6 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db import get_db
 from ...db.models import User
+from ...services.combat_service import (
+    challenge_street_duel,
+    list_player_duels,
+    respond_street_duel,
+    submit_duel_move,
+)
 from ...services.social_service import (
     attack_other_player,
     get_player_card,
@@ -41,6 +47,20 @@ class TargetPlayerRequest(BaseModel):
 class AttackPlayerRequest(BaseModel):
     target_id: int = Field(ge=1, le=_MAX_ID)
     weapon_key: Literal["gun", "poison"] = "gun"
+
+
+class DuelChallengeRequest(BaseModel):
+    target_id: int = Field(ge=1, le=_MAX_ID)
+    stake: int = Field(default=0, ge=0, le=5000)
+
+
+class DuelRespondRequest(BaseModel):
+    accept: bool
+
+
+class DuelMoveRequest(BaseModel):
+    move: Literal["quick", "heavy", "guard", "trick"] = "quick"
+    force_timeout: bool = False
 
 
 @router.get("/player/{target_id}")
@@ -111,3 +131,47 @@ async def referrals_info(
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     return await get_referrals_info(db, player)
+
+
+@router.get("/duels")
+async def social_duels_list(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return await list_player_duels(db, player)
+
+
+@router.post("/duels/challenge")
+async def social_duel_challenge(
+    payload: DuelChallengeRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, duel, events = await challenge_street_duel(
+        db, player, payload.target_id, payload.stake
+    )
+    return {"player": to_player_response(updated), "duel": duel, "events": events}
+
+
+@router.post("/duels/{duel_id}/respond")
+async def social_duel_respond(
+    payload: DuelRespondRequest,
+    duel_id: int = Path(ge=1),
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, duel, events = await respond_street_duel(db, player, duel_id, payload.accept)
+    return {"player": to_player_response(updated), "duel": duel, "events": events}
+
+
+@router.post("/duels/{duel_id}/move")
+async def social_duel_move(
+    payload: DuelMoveRequest,
+    duel_id: int = Path(ge=1),
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, duel, events = await submit_duel_move(
+        db, player, duel_id, payload.move, force_timeout=payload.force_timeout
+    )
+    return {"player": to_player_response(updated), "duel": duel, "events": events}

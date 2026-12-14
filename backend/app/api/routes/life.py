@@ -6,6 +6,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db import get_db
 from ...db.models import User
+from ...services.combat_service import (
+    get_tower_leaderboard,
+    get_tower_overview,
+    play_tower_turn,
+    start_tower_floor_fight,
+)
 from ...services.life_service import (
     build_or_upgrade_home,
     claim_daily_quest,
@@ -35,6 +41,10 @@ class HomeCookRequest(BaseModel):
 class ArenaFightRequest(BaseModel):
     opponent_key: str = Field(min_length=1, max_length=64)
     stance: Literal["strike", "guard", "trick"] = "strike"
+
+
+class TowerTurnRequest(BaseModel):
+    move: Literal["quick", "heavy", "guard", "trick"]
 
 
 @router.get("/feed")
@@ -128,3 +138,46 @@ async def arena_fight(
         "arena": arena,
         "events": events,
     }
+
+
+@router.get("/arena/tower")
+async def arena_tower_overview(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return await get_tower_overview(db, player)
+
+
+@router.post("/arena/tower/start")
+async def arena_tower_start(
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, tower, events = await start_tower_floor_fight(db, player)
+    return {
+        "player": to_player_response(updated),
+        "tower": tower,
+        "events": events,
+    }
+
+
+@router.post("/arena/tower/turn")
+async def arena_tower_turn(
+    payload: TowerTurnRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, tower, events = await play_tower_turn(db, player, payload.move)
+    return {
+        "player": to_player_response(updated),
+        "tower": tower,
+        "events": events,
+    }
+
+
+@router.get("/arena/tower/leaderboard")
+async def arena_tower_leaderboard(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    return await get_tower_leaderboard(db)

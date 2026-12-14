@@ -13,6 +13,7 @@ import {
   MapPin,
   Radio,
   Sparkles,
+  Swords,
   Target,
 } from "lucide-react";
 import { getSceneArt, getWeatherRiskNote } from "../lib/art";
@@ -24,6 +25,7 @@ import {
   NearbyPlayer,
   Player,
   ShopInfo,
+  StreetDuel,
   WorldState,
 } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -37,6 +39,7 @@ interface Props {
   nearbyPlayers: NearbyPlayer[];
   activitiesStatus: ActivitiesStatus | null;
   lifeFeed: LifeFeedResponse | null;
+  activeDuel?: StreetDuel | null;
   onOpenLocation: (loc: LocationDef) => void;
   onOpenShop: (shopKey: string) => void;
   onOpenMailbox: () => void;
@@ -44,6 +47,7 @@ interface Props {
   onOpenHome: () => void;
   onOpenClan: (clanId?: number) => void;
   onOpenRadio: () => void;
+  onOpenDuel?: () => void;
   onInspectPlayer: (targetId: number) => void;
   onExploreStreet: () => Promise<void>;
   onClaimQuest: (questKey: string) => Promise<void>;
@@ -60,6 +64,7 @@ export function SceneHub({
   nearbyPlayers,
   activitiesStatus,
   lifeFeed,
+  activeDuel,
   onOpenLocation,
   onOpenShop,
   onOpenMailbox,
@@ -67,6 +72,7 @@ export function SceneHub({
   onOpenHome,
   onOpenClan,
   onOpenRadio,
+  onOpenDuel,
   onInspectPlayer,
   onExploreStreet,
   onClaimQuest,
@@ -115,6 +121,34 @@ export function SceneHub({
 
   return (
     <div className="space-y-4">
+      {/* Live PvP Street Duel Alert */}
+      {activeDuel && onOpenDuel && (
+        <button
+          onClick={onOpenDuel}
+          className="arcade-key w-full rounded-2xl bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-[#1b2234] border border-[#efb15c]/55 px-4 py-3 flex items-center justify-between gap-3 text-left shadow-lg"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-9 w-9 rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/45 flex items-center justify-center shrink-0">
+              <Swords className="w-4 h-4 text-[#ffd27d]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-extrabold text-[#ffd27d] truncate">
+                {activeDuel.status === "pending"
+                  ? `⚔️ Вызов на дуэль (${activeDuel.place})`
+                  : `🔥 Уличная дуэль · Раунд ${activeDuel.round_num}`}
+              </div>
+              <div className="text-[11px] text-[#f4efe6] truncate">
+                {activeDuel.challenger.nickname} vs {activeDuel.opponent.nickname}
+                {activeDuel.stake > 0 ? ` · $${activeDuel.stake}` : ""}
+              </div>
+            </div>
+          </div>
+          <span className="arcade-key-amber shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold">
+            В бой
+          </span>
+        </button>
+      )}
+
       {/* Main Illustrated City Stage */}
       <section className="lantern-panel rounded-3xl overflow-hidden">
         <div className="relative h-64 w-full overflow-hidden">
@@ -481,7 +515,7 @@ export function SceneHub({
         <div className="lantern-panel rounded-2xl px-4 py-3 space-y-2">
           <div className="flex items-center justify-between text-xs font-semibold text-[#9aa0b4]">
             <span>Жители рядом (нажмите для действий):</span>
-            <span className="text-[10px] text-[#7ecba1]">💊 / 💸 / 🎁 / ⚔️</span>
+            <span className="text-[10px] text-[#7ecba1]">⚔️ Дуэль / 💊 / 💸 / 🎁</span>
           </div>
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {nearbyPlayers.slice(0, 12).map((np) => (

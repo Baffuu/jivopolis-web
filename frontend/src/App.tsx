@@ -9,6 +9,7 @@ import {
   AuthMeResponse,
   ClanSummary,
   CryptoOverviewEntry,
+  DuelsFeed,
   InventoryEntry,
   LeaderboardEntry,
   LifeFeedResponse,
@@ -30,6 +31,7 @@ import { LocalActionModal, LocalTarget } from "./components/LocalActionModal";
 import { PhoneApp, ZhivophoneModal } from "./components/ZhivophoneModal";
 import { HomeModal } from "./components/HomeModal";
 import { PlayerProfileModal } from "./components/PlayerProfileModal";
+import { DuelModal } from "./components/DuelModal";
 
 export function App() {
   const [loading, setLoading] = useState(true);
@@ -50,6 +52,8 @@ export function App() {
   const [activitiesStatus, setActivitiesStatus] = useState<ActivitiesStatus | null>(null);
   const [lifeFeed, setLifeFeed] = useState<LifeFeedResponse | null>(null);
   const [localClans, setLocalClans] = useState<ClanSummary[]>([]);
+  const [duelsFeed, setDuelsFeed] = useState<DuelsFeed>({ active: null, recent: [] });
+  const [showDuelModal, setShowDuelModal] = useState(false);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
 
   const [showBackpack, setShowBackpack] = useState(false);
@@ -76,6 +80,16 @@ export function App() {
     }, 4500);
     return () => window.clearTimeout(id);
   }, [notices]);
+
+  // Poll duels lightly every 5s so incoming street challenges appear automatically
+  const currentPid = player?.telegram_id ?? null;
+  useEffect(() => {
+    if (!currentPid) return;
+    const id = window.setInterval(() => {
+      void api.getDuels().then(setDuelsFeed).catch(() => {});
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [currentPid]);
 
   // Live 1-second cooldown & prison timer tick so modal buttons never freeze
   useEffect(() => {
@@ -122,6 +136,7 @@ export function App() {
       actStatus,
       feedData,
       clansHere,
+      duelList,
     ] = await Promise.all([
       api.getInventory(),
       api.getAchievements(),
@@ -136,6 +151,7 @@ export function App() {
       api.getActivitiesStatus(),
       api.getLifeFeed(),
       api.listClans(placeHint, undefined, true),
+      api.getDuels(),
     ]);
     setInventory(inv);
     setAchievements(ach);
@@ -150,6 +166,7 @@ export function App() {
     setActivitiesStatus(actStatus);
     setLifeFeed(feedData);
     setLocalClans(clansHere.filter((c) => c.addon_location));
+    setDuelsFeed(duelList);
   }, []);
 
   useEffect(() => {
@@ -315,6 +332,7 @@ export function App() {
           nearbyPlayers={nearbyPlayers}
           activitiesStatus={activitiesStatus}
           lifeFeed={lifeFeed}
+          activeDuel={duelsFeed.active}
           onOpenLocation={(loc) => setLocalTarget({ kind: "location", loc })}
           onOpenShop={(shopKey) => setLocalTarget({ kind: "shop", shopKey })}
           onOpenMailbox={() => void withAction(() => api.openLootbox())}
@@ -322,6 +340,7 @@ export function App() {
           onOpenHome={() => setShowHome(true)}
           onOpenClan={(clanId) => setPhoneState({ app: "clans", clanId })}
           onOpenRadio={() => setPhoneState({ app: "radio" })}
+          onOpenDuel={() => setShowDuelModal(true)}
           onInspectPlayer={(id) => setInspectTargetId(id)}
           onExploreStreet={async () => {
             await withAction(() => api.exploreStreet());
@@ -526,6 +545,37 @@ export function App() {
           onAttackPlayer={async (tid, weapon) => {
             await withAction(() => api.attackPlayer(tid, weapon));
           }}
+          onChallengeDuel={async (tid, stake) => {
+            try {
+              const res = await api.challengeDuel(tid, stake);
+              setPlayer(res.player);
+              setDuelsFeed((prev) => ({ ...prev, active: res.duel }));
+              pushNotices(res.events);
+              setInspectTargetId(null);
+              setShowDuelModal(true);
+              await loadPlayerData(res.player.current_place);
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Не удалось вызвать на дуэль"]);
+            }
+          }}
+        />
+      )}
+
+      {showDuelModal && (
+        <DuelModal
+          player={player}
+          duels={duelsFeed}
+          onSync={async (res) => {
+            setPlayer(res.player);
+            pushNotices(res.events);
+            await loadPlayerData(res.player.current_place);
+          }}
+          onRefreshDuels={async () => {
+            const fresh = await api.getDuels();
+            setDuelsFeed(fresh);
+          }}
+          onClose={() => setShowDuelModal(false)}
         />
       )}
 
@@ -614,6 +664,11 @@ export function App() {
           }}
           onVisitLocation={async (locationKey) => {
             await withAction(() => api.visitLocation(locationKey));
+          }}
+          onSyncTowerResult={syncActionResult}
+          onInspectPlayer={(id) => {
+            setLocalTarget(null);
+            setInspectTargetId(id);
           }}
         />
       )}

@@ -35,6 +35,12 @@ export interface Player {
   created_at?: string | null;
   total_jackpots: number;
   gears_today: number;
+  tower_floor?: number;
+  tower_best_floor?: number;
+  tower_hp?: number;
+  tower_run_wins?: number;
+  duel_wins?: number;
+  duel_losses?: number;
   is_admin?: boolean;
 }
 
@@ -424,6 +430,9 @@ export interface PublicPlayerCard {
   inviter_nickname?: string | null;
   created_at: string;
   last_seen_at: string;
+  duel_wins?: number;
+  duel_losses?: number;
+  tower_best_floor?: number;
 }
 
 export interface ReferralsInfo {
@@ -520,6 +529,7 @@ export interface FishPullResponse {
 export interface AdminPlayerRow {
   telegram_id: number;
   nickname: string;
+  bio?: string;
   race: string;
   balance: number;
   health: number;
@@ -527,11 +537,53 @@ export interface AdminPlayerRow {
   xp: number;
   current_place: string;
   rank: number;
+  oscar_purchases?: number;
   is_banned: boolean;
   is_dead: boolean;
   is_imprisoned: boolean;
   prison_seconds_left: number;
   clan_id: number | null;
+  tower_floor?: number;
+  tower_best_floor?: number;
+  duel_wins?: number;
+  duel_losses?: number;
+}
+
+export interface AdminPlayerDetail {
+  player: AdminPlayerRow;
+  inventory: {
+    item_key: string;
+    quantity: number;
+    ru_name: string;
+    emoji: string;
+  }[];
+  home: string | null;
+  clan_name: string | null;
+}
+
+export interface AdminClanRow {
+  telegram_chat_id: number;
+  name: string;
+  clan_type: "public" | "private";
+  balance: number;
+  owner_id: number | null;
+  hq_place: string | null;
+  address: number | null;
+  lootboxes: number;
+  cows: number;
+  members_count: number;
+  buildings_count: number;
+}
+
+export interface AdminMarketRow {
+  id: number;
+  seller_id: number;
+  seller_name: string;
+  item_key: string;
+  emoji: string;
+  ru_name: string;
+  quantity: number;
+  price: number;
 }
 
 export interface AdminOverview {
@@ -542,6 +594,8 @@ export interface AdminOverview {
     banned_users: number;
     traveling_users: number;
     total_clans: number;
+    total_market_listings?: number;
+    total_duels?: number;
     treasury: number;
   };
   world: {
@@ -549,6 +603,12 @@ export interface AdminOverview {
     weather_today: { code: number; emoji: string; label: string };
     seasonal_mode: string;
     limited_stock: Record<string, number>;
+    crypto_rates?: {
+      crypto_key: string;
+      ru_name: string;
+      current_value: number;
+      prev_value: number | null;
+    }[];
   };
   beta: {
     env_ids: number[];
@@ -557,4 +617,92 @@ export interface AdminOverview {
   };
   items_catalog: { key: string; ru_name: string; emoji: string; cost: number }[];
   places: string[];
+  recent_events?: {
+    id: number;
+    user_id: number | null;
+    category: string;
+    text: string;
+    created_at: string;
+  }[];
+}
+
+export type CombatMove = "quick" | "heavy" | "guard" | "trick";
+
+export interface TowerActiveRun {
+  floor: number;
+  round_num: number;
+  enemy_name: string;
+  enemy_emoji: string;
+  enemy_race: string;
+  enemy_title: string;
+  enemy_style: string;
+  enemy_style_hint: string;
+  enemy_is_boss: boolean;
+  enemy_hp: number;
+  enemy_max_hp: number;
+  enemy_atk: number;
+  enemy_energy: number;
+  player_hp: number;
+  player_max_hp: number;
+  player_energy: number;
+  log: string[];
+  player_race: string;
+}
+
+export interface TowerLeaderEntry {
+  place: number;
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  display_emoji: string;
+  photo_file_id?: string | null;
+  level: number;
+  tower_best_floor: number;
+  tower_floor: number;
+}
+
+export interface TowerOverview {
+  at_arena: boolean;
+  tower_floor: number;
+  tower_best_floor: number;
+  tower_hp: number;
+  tower_max_hp: number;
+  tower_run_wins: number;
+  next_reward_money: number;
+  next_reward_xp: number;
+  next_is_boss: boolean;
+  badges: string[];
+  active_run: TowerActiveRun | null;
+  leaderboard: TowerLeaderEntry[];
+  last_outcome?: "ongoing" | "won" | "lost";
+  last_round_line?: string;
+}
+
+export interface StreetDuelFighter {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  hp: number;
+  max_hp: number;
+  energy: number;
+  moved: boolean;
+}
+
+export interface StreetDuel {
+  id: number;
+  place: string;
+  stake: number;
+  status: "pending" | "active" | "finished" | "declined" | "expired";
+  round_num: number;
+  winner_id: number | null;
+  seconds_since_turn: number;
+  can_force_timeout: boolean;
+  log: string[];
+  challenger: StreetDuelFighter;
+  opponent: StreetDuelFighter;
+}
+
+export interface DuelsFeed {
+  active: StreetDuel | null;
+  recent: StreetDuel[];
 }

@@ -107,6 +107,9 @@ async def get_player_card(
         "clan_name": clan.name if clan else None,
         "created_at": target.created_at.isoformat(),
         "last_seen_at": target.last_seen_at.isoformat(),
+        "duel_wins": target.duel_wins,
+        "duel_losses": target.duel_losses,
+        "tower_best_floor": target.tower_best_floor,
     }
 
 

@@ -80,6 +80,12 @@ class User(Base):
     # Counters
     gears_today: Mapped[int] = mapped_column(Integer, default=0)
     total_jackpots: Mapped[int] = mapped_column(Integer, default=0)
+    tower_floor: Mapped[int] = mapped_column(Integer, default=1)
+    tower_best_floor: Mapped[int] = mapped_column(Integer, default=0)
+    tower_hp: Mapped[int] = mapped_column(Integer, default=100)
+    tower_run_wins: Mapped[int] = mapped_column(Integer, default=0)
+    duel_wins: Mapped[int] = mapped_column(Integer, default=0)
+    duel_losses: Mapped[int] = mapped_column(Integer, default=0)
 
     # Timestamps
     last_seen_at: Mapped[datetime] = mapped_column(
@@ -381,6 +387,69 @@ class BotInlineSlot(Base):
     buyer_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     market_listing_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class ArenaTowerRun(Base):
+    """Active floor fight inside the infinite Arena Tower."""
+
+    __tablename__ = "arena_tower_runs"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), primary_key=True
+    )
+    floor: Mapped[int] = mapped_column(Integer, default=1)
+    enemy_name: Mapped[str] = mapped_column(String(128))
+    enemy_emoji: Mapped[str] = mapped_column(String(16))
+    enemy_race: Mapped[str] = mapped_column(String(16), default="🐱")
+    enemy_title: Mapped[str] = mapped_column(String(128), default="Боец этажа")
+    enemy_style: Mapped[str] = mapped_column(String(24), default="aggressive")
+    enemy_is_boss: Mapped[bool] = mapped_column(Boolean, default=False)
+    enemy_hp: Mapped[int] = mapped_column(Integer, default=80)
+    enemy_max_hp: Mapped[int] = mapped_column(Integer, default=80)
+    enemy_atk: Mapped[int] = mapped_column(Integer, default=14)
+    enemy_energy: Mapped[int] = mapped_column(Integer, default=1)
+    player_hp: Mapped[int] = mapped_column(Integer, default=100)
+    player_max_hp: Mapped[int] = mapped_column(Integer, default=100)
+    player_energy: Mapped[int] = mapped_column(Integer, default=1)
+    round_num: Mapped[int] = mapped_column(Integer, default=1)
+    log_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class StreetDuel(Base):
+    """Turn-based PvP duel between two players on the same street/stop."""
+
+    __tablename__ = "street_duels"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    challenger_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    opponent_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    place: Mapped[str] = mapped_column(String(64))
+    stake: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(24), default="pending", index=True)
+    round_num: Mapped[int] = mapped_column(Integer, default=1)
+    c_hp: Mapped[int] = mapped_column(Integer, default=100)
+    c_max_hp: Mapped[int] = mapped_column(Integer, default=100)
+    c_energy: Mapped[int] = mapped_column(Integer, default=2)
+    c_move: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    o_hp: Mapped[int] = mapped_column(Integer, default=100)
+    o_max_hp: Mapped[int] = mapped_column(Integer, default=100)
+    o_energy: Mapped[int] = mapped_column(Integer, default=2)
+    o_move: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    winner_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    log_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+    turn_updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )

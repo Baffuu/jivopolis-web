@@ -2,14 +2,19 @@ import {
   AchievementEntry,
   ActionResultResponse,
   ActivitiesStatus,
+  AdminClanRow,
+  AdminMarketRow,
   AdminOverview,
+  AdminPlayerDetail,
   AdminPlayerRow,
   ArenaStatus,
   AuthMeResponse,
   CasinoSpinResponse,
   ClanDetail,
   ClanSummary,
+  CombatMove,
   CryptoOverviewEntry,
+  DuelsFeed,
   FishCastResponse,
   FishPullResponse,
   HomeInfo,
@@ -27,6 +32,9 @@ import {
   RadioBroadcast,
   ReferralsInfo,
   ShopInfo,
+  StreetDuel,
+  TowerLeaderEntry,
+  TowerOverview,
   TravelActionResponse,
   TravelOptionsResponse,
   WorldMeta,
@@ -267,6 +275,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ opponent_key, stance }),
     }),
+  getArenaTower: () => request<TowerOverview>("/api/life/arena/tower"),
+  startArenaTower: () =>
+    request<{ player: Player; tower: TowerOverview; events: string[] }>(
+      "/api/life/arena/tower/start",
+      { method: "POST" }
+    ),
+  playArenaTowerTurn: (move: CombatMove) =>
+    request<{ player: Player; tower: TowerOverview; events: string[] }>(
+      "/api/life/arena/tower/turn",
+      { method: "POST", body: JSON.stringify({ move }) }
+    ),
+  getArenaTowerLeaderboard: () =>
+    request<TowerLeaderEntry[]>("/api/life/arena/tower/leaderboard"),
 
   // Social & P2P Interactions
   inspectPlayer: (targetId: number) =>
@@ -294,6 +315,22 @@ export const api = {
       body: JSON.stringify({ target_id, weapon_key }),
     }),
   getReferrals: () => request<ReferralsInfo>("/api/social/referrals"),
+  getDuels: () => request<DuelsFeed>("/api/social/duels"),
+  challengeDuel: (target_id: number, stake = 0) =>
+    request<{ player: Player; duel: StreetDuel; events: string[] }>(
+      "/api/social/duels/challenge",
+      { method: "POST", body: JSON.stringify({ target_id, stake }) }
+    ),
+  respondDuel: (duel_id: number, accept: boolean) =>
+    request<{ player: Player; duel: StreetDuel; events: string[] }>(
+      `/api/social/duels/${duel_id}/respond`,
+      { method: "POST", body: JSON.stringify({ accept }) }
+    ),
+  submitDuelMove: (duel_id: number, move: CombatMove, force_timeout = false) =>
+    request<{ player: Player; duel: StreetDuel; events: string[] }>(
+      `/api/social/duels/${duel_id}/move`,
+      { method: "POST", body: JSON.stringify({ move, force_timeout }) }
+    ),
 
   // Clans
   listClans: (place?: string, address?: number, districtOnly = false) => {
@@ -420,8 +457,17 @@ export const api = {
 
   // Admin Panel (ADMIN_IDS only)
   adminGetOverview: () => request<AdminOverview>("/api/admin/overview"),
-  adminListPlayers: (q = "") =>
-    request<AdminPlayerRow[]>(`/api/admin/players?q=${encodeURIComponent(q)}`),
+  adminListPlayers: (q = "", filter: "all" | "banned" | "imprisoned" | "dead" | "staff" = "all") =>
+    request<AdminPlayerRow[]>(
+      `/api/admin/players?q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`
+    ),
+  adminGetPlayerDetail: (target_id: number) =>
+    request<AdminPlayerDetail>(`/api/admin/players/${target_id}`),
+  adminPreban: (telegram_id: number, banned = true) =>
+    request<{ event: string; player: AdminPlayerRow }>("/api/admin/players/preban", {
+      method: "POST",
+      body: JSON.stringify({ telegram_id, banned }),
+    }),
   adminAddBeta: (telegram_id: number, note?: string) =>
     request<{ created: boolean; event: string; beta: AdminOverview["beta"] }>("/api/admin/beta", {
       method: "POST",
@@ -435,21 +481,68 @@ export const api = {
   adminPlayerAction: (
     target_id: number,
     payload: {
-      action: "add_money" | "add_xp" | "restore" | "give_item" | "move_place" | "set_ban";
+      action:
+        | "add_money"
+        | "add_xp"
+        | "restore"
+        | "give_item"
+        | "move_place"
+        | "set_ban"
+        | "set_fields"
+        | "set_prison"
+        | "reset_tower"
+        | "delete_player";
       amount?: number;
       item_key?: string;
       place?: string;
       banned?: boolean;
+      nickname?: string;
+      bio?: string;
+      balance?: number;
+      health?: number;
+      xp?: number;
+      rank?: number;
+      oscar_purchases?: number;
     }
   ) =>
-    request<{ event: string; player: AdminPlayerRow }>(`/api/admin/players/${target_id}/action`, {
+    request<{ event: string; player?: AdminPlayerRow; deleted?: boolean }>(
+      `/api/admin/players/${target_id}/action`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    ),
+  adminListClans: () => request<AdminClanRow[]>("/api/admin/clans"),
+  adminClanAction: (
+    clan_id: number,
+    payload: {
+      action: "adjust_balance" | "rename" | "set_type" | "give_lootbox" | "disband";
+      amount?: number;
+      name?: string;
+      clan_type?: "public" | "private";
+    }
+  ) =>
+    request<{ event: string; disbanded?: boolean }>(`/api/admin/clans/${clan_id}/action`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  adminListMarket: () => request<AdminMarketRow[]>("/api/admin/market"),
+  adminRemoveMarket: (listing_id: number) =>
+    request<{ event: string }>(`/api/admin/market/${listing_id}`, { method: "DELETE" }),
   adminWorldAction: (payload: {
-    action: "adjust_treasury" | "refill_shop24" | "tick_world" | "set_weather";
+    action:
+      | "adjust_treasury"
+      | "refill_shop24"
+      | "tick_world"
+      | "set_weather"
+      | "set_limited_stock"
+      | "set_crypto"
+      | "broadcast";
     amount?: number;
     weather_code?: number;
+    item_key?: string;
+    crypto_key?: string;
+    message?: string;
   }) =>
     request<{ event: string }>("/api/admin/world/action", {
       method: "POST",

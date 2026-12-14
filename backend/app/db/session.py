@@ -61,3 +61,13 @@ async def init_db() -> None:
                         "ALTER TABLE users ADD COLUMN travel_notified BOOLEAN NOT NULL DEFAULT 1"
                     )
                 )
+            for col_sql in (
+                ("tower_floor", "ALTER TABLE users ADD COLUMN tower_floor INTEGER NOT NULL DEFAULT 1"),
+                ("tower_best_floor", "ALTER TABLE users ADD COLUMN tower_best_floor INTEGER NOT NULL DEFAULT 0"),
+                ("tower_hp", "ALTER TABLE users ADD COLUMN tower_hp INTEGER NOT NULL DEFAULT 100"),
+                ("tower_run_wins", "ALTER TABLE users ADD COLUMN tower_run_wins INTEGER NOT NULL DEFAULT 0"),
+                ("duel_wins", "ALTER TABLE users ADD COLUMN duel_wins INTEGER NOT NULL DEFAULT 0"),
+                ("duel_losses", "ALTER TABLE users ADD COLUMN duel_losses INTEGER NOT NULL DEFAULT 0"),
+            ):
+                if col_sql[0] not in existing_cols:
+                    await conn.execute(text(col_sql[1]))

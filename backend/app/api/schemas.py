@@ -69,6 +69,12 @@ class PlayerResponse(BaseModel):
     last_seen_at: datetime | None = None
     total_jackpots: int = 0
     gears_today: int = 0
+    tower_floor: int = 1
+    tower_best_floor: int = 0
+    tower_hp: int = 100
+    tower_run_wins: int = 0
+    duel_wins: int = 0
+    duel_losses: int = 0
     is_admin: bool = False
 
 

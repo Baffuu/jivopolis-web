@@ -80,6 +80,12 @@ def to_player_response(player: User) -> PlayerResponse:
         last_seen_at=player.last_seen_at,
         total_jackpots=player.total_jackpots,
         gears_today=player.gears_today,
+        tower_floor=getattr(player, "tower_floor", 1),
+        tower_best_floor=getattr(player, "tower_best_floor", 0),
+        tower_hp=getattr(player, "tower_hp", 100),
+        tower_run_wins=getattr(player, "tower_run_wins", 0),
+        duel_wins=getattr(player, "duel_wins", 0),
+        duel_losses=getattr(player, "duel_losses", 0),
         is_admin=player.telegram_id in get_settings().admin_ids,
     )
 

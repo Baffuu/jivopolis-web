@@ -366,5 +366,226 @@ async def test_race_immutable_and_admin_panel_permissions(
             json={"action": "adjust_treasury", "amount": 2500},
         )
         assert t_res.status_code == 200
+
+        # Extended Full Admin Panel endpoints: player detail, set_fields, prison, clans, market, crypto, broadcast
+        det = await client.get("/api/admin/players/555002", headers=admin_headers)
+        assert det.status_code == 200
+        assert det.json()["player"]["nickname"] == "Жабка"
+
+        sf = await client.post(
+            "/api/admin/players/555002/action",
+            headers=admin_headers,
+            json={"action": "set_fields", "nickname": "ЖабкаПро", "balance": 1200, "rank": 1},
+        )
+        assert sf.status_code == 200
+        assert sf.json()["player"]["nickname"] == "ЖабкаПро"
+        assert sf.json()["player"]["balance"] == 1200
+        assert sf.json()["player"]["rank"] == 1
+
+        preban = await client.post(
+            "/api/admin/players/preban",
+            headers=admin_headers,
+            json={"telegram_id": 777999, "banned": True},
+        )
+        assert preban.status_code == 200
+        assert preban.json()["player"]["is_banned"] is True
+
+        first_crypto = ov.json()["world"]["crypto_rates"][0]["crypto_key"]
+        cr = await client.post(
+            "/api/admin/world/action",
+            headers=admin_headers,
+            json={"action": "set_crypto", "crypto_key": first_crypto, "amount": 777},
+        )
+        assert cr.status_code == 200
+
+        br = await client.post(
+            "/api/admin/world/action",
+            headers=admin_headers,
+            json={"action": "broadcast", "message": "Тест Мэрии"},
+        )
+        assert br.status_code == 200
+
+        clans_res = await client.get("/api/admin/clans", headers=admin_headers)
+        assert clans_res.status_code == 200
+
+        mkt_res = await client.get("/api/admin/market", headers=admin_headers)
+        assert mkt_res.status_code == 200
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_street_pvp_duels_same_place_and_tactical_combat(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, session_factory = api_client
+    h1 = {"X-Dev-User-Id": "610001"}
+    h2 = {"X-Dev-User-Id": "610002"}
+
+    await client.post("/api/auth/register", headers=h1, json={"nickname": "БоецОдин", "race": "🐶"})
+    await client.post("/api/auth/register", headers=h2, json={"nickname": "БоецДва", "race": "🐸"})
+
+    from backend.app.db.models import StreetDuel, User
+
+    # Put fighter 2 on another stop first -> duel must fail
+    async with session_factory() as db:
+        u1 = await db.get(User, 610001)
+        u2 = await db.get(User, 610002)
+        assert u1 is not None and u2 is not None
+        u1.balance = 500
+        u2.balance = 500
+        u2.current_place = "Стадион"
+        await db.commit()
+
+    far_try = await client.post(
+        "/api/social/duels/challenge", headers=h1, json={"target_id": 610002, "stake": 100}
+    )
+    assert far_try.status_code == 400
+    assert "одной улице" in far_try.json()["detail"].lower()
+
+    # Bring fighter 2 to same street -> challenge & decline refund test
+    async with session_factory() as db:
+        u2 = await db.get(User, 610002)
+        assert u2 is not None
+        u2.current_place = "Вокзальная"
+        await db.commit()
+
+    ch1 = await client.post(
+        "/api/social/duels/challenge", headers=h1, json={"target_id": 610002, "stake": 100}
+    )
+    assert ch1.status_code == 200
+    assert ch1.json()["player"]["balance"] == 400
+    duel_id = ch1.json()["duel"]["id"]
+
+    dec = await client.post(f"/api/social/duels/{duel_id}/respond", headers=h2, json={"accept": False})
+    assert dec.status_code == 200
+    assert dec.json()["duel"]["status"] == "declined"
+
+    p1_after_decline = await client.get("/api/player/profile", headers=h1)
+    assert p1_after_decline.json()["balance"] == 500
+
+    # Challenge again and accept -> play tactical turns until finished!
+    ch2 = await client.post(
+        "/api/social/duels/challenge", headers=h1, json={"target_id": 610002, "stake": 100}
+    )
+    assert ch2.status_code == 200
+    duel_id2 = ch2.json()["duel"]["id"]
+
+    acc = await client.post(f"/api/social/duels/{duel_id2}/respond", headers=h2, json={"accept": True})
+    assert acc.status_code == 200
+    assert acc.json()["duel"]["status"] == "active"
+
+    # Exchange moves across rounds until one fighter wins (max 12 rounds)
+    status_now = "active"
+    for r in range(12):
+        # Refresh current energies
+        d_state = (await client.get("/api/social/duels", headers=h1)).json()["active"]
+        if d_state is None:
+            break
+        c_move = "heavy" if d_state["challenger"]["energy"] >= 2 else "quick"
+        o_move = "trick" if d_state["opponent"]["energy"] >= 1 and r % 2 == 0 else "quick"
+        m1 = await client.post(
+            f"/api/social/duels/{duel_id2}/move",
+            headers=h1,
+            json={"move": c_move, "force_timeout": False},
+        )
+        assert m1.status_code == 200
+        m2 = await client.post(
+            f"/api/social/duels/{duel_id2}/move",
+            headers=h2,
+            json={"move": o_move, "force_timeout": False},
+        )
+        assert m2.status_code == 200
+        status_now = m2.json()["duel"]["status"]
+        if status_now == "finished":
+            break
+
+    assert status_now == "finished"
+    feed_after = (await client.get("/api/social/duels", headers=h1)).json()
+    assert feed_after["active"] is None
+    assert len(feed_after["recent"]) >= 1
+
+    # Also ensure Duel record persisted and balances sum cleanly ($1000 total)
+    async with session_factory() as db:
+        u1 = await db.get(User, 610001)
+        u2 = await db.get(User, 610002)
+        drow = await db.get(StreetDuel, duel_id2)
+        assert u1 is not None and u2 is not None and drow is not None
+        assert u1.balance + u2.balance == 1000
+        assert (u1.duel_wins + u2.duel_wins) in (0, 1)
+
+
+@pytest.mark.asyncio
+async def test_arena_infinite_tower_leaderboard_and_reset_on_defeat(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, session_factory = api_client
+    h = {"X-Dev-User-Id": "620001"}
+
+    await client.post("/api/auth/register", headers=h, json={"nickname": "БашенныйКот", "race": "🐱"})
+    from backend.app.db.models import ArenaTowerRun, User
+
+    # Move to Стадион
+    async with session_factory() as db:
+        u = await db.get(User, 620001)
+        assert u is not None
+        u.current_place = "Стадион"
+        await db.commit()
+
+    # Check endless generator works at arbitrary high floor including Boss 25 and 250
+    from backend.app.services.combat_service import generate_tower_enemy
+
+    boss25 = generate_tower_enemy(25, 12345)
+    assert boss25["is_boss"] is True
+    high250 = generate_tower_enemy(250, 999)
+    assert high250["is_boss"] is True
+    assert high250["max_hp"] > boss25["max_hp"]
+
+    # Start Floor 1
+    st = await client.post("/api/life/arena/tower/start", headers=h)
+    assert st.status_code == 200
+    assert st.json()["tower"]["active_run"]["floor"] == 1
+
+    # Lower enemy HP cleanly in DB so next turn conquers Floor 1 reliably
+    async with session_factory() as db:
+        run_row = await db.get(ArenaTowerRun, 620001)
+        assert run_row is not None
+        run_row.enemy_hp = 2
+        await db.commit()
+
+    win_turn = await client.post("/api/life/arena/tower/turn", headers=h, json={"move": "quick"})
+    assert win_turn.status_code == 200
+    t_after_win = win_turn.json()["tower"]
+    assert t_after_win["last_outcome"] == "won"
+    assert t_after_win["tower_floor"] == 2
+    assert t_after_win["tower_best_floor"] == 1
+    assert t_after_win["active_run"] is None
+
+    # Leaderboard must now show player at #1 with best_floor == 1
+    lb = await client.get("/api/life/arena/tower/leaderboard", headers=h)
+    assert lb.status_code == 200
+    assert lb.json()[0]["nickname"] == "БашенныйКот"
+    assert lb.json()[0]["tower_best_floor"] == 1
+
+    # Enter Floor 2, simulate lethal enemy counter -> must IMMEDIATELY reset back to Floor 1!
+    st2 = await client.post("/api/life/arena/tower/start", headers=h)
+    assert st2.status_code == 200
+    assert st2.json()["tower"]["active_run"]["floor"] == 2
+
+    async with session_factory() as db:
+        run_row = await db.get(ArenaTowerRun, 620001)
+        assert run_row is not None
+        run_row.player_hp = 1
+        run_row.enemy_atk = 40
+        run_row.enemy_energy = 5
+        run_row.enemy_style = "aggressive"
+        await db.commit()
+
+    lose_turn = await client.post("/api/life/arena/tower/turn", headers=h, json={"move": "quick"})
+    assert lose_turn.status_code == 200
+    t_after_loss = lose_turn.json()["tower"]
+    assert t_after_loss["last_outcome"] == "lost"
+    assert t_after_loss["tower_floor"] == 1
+    assert t_after_loss["tower_run_wins"] == 0
+    assert t_after_loss["tower_best_floor"] == 1
+    assert t_after_loss["active_run"] is None

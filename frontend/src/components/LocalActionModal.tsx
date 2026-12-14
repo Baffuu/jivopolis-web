@@ -1,17 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import { Building2, Cog, Shield, Swords, Waves, X } from "lucide-react";
+import {
+  Building2,
+  Cog,
+  Crown,
+  Flame,
+  Shield,
+  Swords,
+  Trophy,
+  Waves,
+  X,
+  Zap,
+} from "lucide-react";
 import { api } from "../lib/api";
 import { formatFoodEffect } from "../lib/art";
 import { getMaskAssetPath } from "../lib/masks";
 import {
   ActivitiesStatus,
   ArenaStatus,
+  CombatMove,
   InventoryEntry,
   LocationDef,
   OscarOverview,
   Player,
   QuizChallenge,
   ShopInfo,
+  TowerOverview,
   WorldState,
 } from "../types/game";
 import { haptic } from "../lib/telegram";
@@ -46,6 +59,8 @@ interface Props {
   onFightArena: (opponentKey: string, stance: "strike" | "guard" | "trick") => Promise<void>;
   onToggleReady: (ready: boolean) => Promise<void>;
   onVisitLocation: (locationKey: string) => Promise<void>;
+  onSyncTowerResult?: (res: { player: Player; events: string[] }) => Promise<void>;
+  onInspectPlayer?: (targetId: number) => void;
 }
 
 function GearsDiagram({ question }: { question: string }) {
@@ -102,6 +117,8 @@ export function LocalActionModal({
   onFightArena,
   onToggleReady,
   onVisitLocation,
+  onSyncTowerResult,
+  onInspectPlayer,
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [quiz, setQuiz] = useState<QuizChallenge | null>(null);
@@ -121,8 +138,10 @@ export function LocalActionModal({
   // Interactive Mall Elevator (Maximdom 3 floors)
   const [mallFloor, setMallFloor] = useState<1 | 2 | 3>(1);
 
-  // Arena state
+  // Arena & Infinite Tower state
   const [arena, setArena] = useState<ArenaStatus | null>(null);
+  const [tower, setTower] = useState<TowerOverview | null>(null);
+  const [arenaTab, setArenaTab] = useState<"tower" | "leaders" | "sparring">("tower");
   const [stance, setStance] = useState<"strike" | "guard" | "trick">("strike");
   const [donateText, setDonateText] = useState("100");
 
@@ -135,6 +154,7 @@ export function LocalActionModal({
   useEffect(() => {
     if (loc?.key === "arena") {
       void api.getArena().then(setArena).catch(() => {});
+      void api.getArenaTower().then(setTower).catch(() => {});
     }
   }, [loc?.key, player.is_ready, player.xp]);
 
@@ -544,93 +564,364 @@ export function LocalActionModal({
               </div>
             ))}
 
-          {/* Interactive Arena */}
+          {/* Interactive Arena + Infinite Tower */}
           {loc?.key === "arena" && (
             <div className="space-y-3">
-              <div className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3">
-                <div className="text-xs">
-                  <div className="font-bold text-[#f4efe6] flex items-center gap-1.5">
-                    <Shield className="w-3.5 h-3.5 text-sky-300" />
-                    <span>Боевая готовность в городе</span>
-                  </div>
-                  <div className="text-[11px] text-[#9aa0b4]">
-                    Позволяет другим вызывать вас на перестрелку издалека
-                  </div>
-                </div>
-                <button
-                  disabled={busy}
-                  onClick={() => void run(() => onToggleReady(!player.is_ready))}
-                  className={`tactile-btn shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border ${
-                    player.is_ready
-                      ? "bg-[#7ecba1]/20 border-[#7ecba1]/40 text-[#7ecba1]"
-                      : "bg-white/5 border-white/10 text-[#9aa0b4]"
-                  }`}
-                >
-                  {player.is_ready ? "ВКЛ" : "ВЫКЛ"}
-                </button>
+              {/* Arena Sub-Tabs */}
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { id: "tower" as const, label: "🗼 Башня" },
+                  { id: "leaders" as const, label: "🏆 Лидеры" },
+                  { id: "sparring" as const, label: "🥊 Спарринг" },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setArenaTab(t.id)}
+                    className={`rounded-xl py-2 text-[11px] font-extrabold ${
+                      arenaTab === t.id
+                        ? "arcade-key-amber"
+                        : "arcade-key bg-[#1b2131] border border-white/10 text-[#d6d0c4]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
 
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
-                <div className="text-xs font-bold text-[#efb15c]">Тактика боя</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: "strike" as const, label: "⚡ Выпад" },
-                    { id: "guard" as const, label: "🛡 Блок" },
-                    { id: "trick" as const, label: "🦊 Финт" },
-                  ].map((s) => (
+              {/* TAB 1: INFINITE TOWER */}
+              {arenaTab === "tower" && tower && (
+                <div className="space-y-3">
+                  {/* Tower Status Banner */}
+                  <div className="rounded-2xl lantern-inset p-3.5 space-y-2 border border-[#efb15c]/30">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="text-sm font-extrabold text-[#ffd27d] flex items-center gap-1.5">
+                          <Crown className="w-4 h-4" />
+                          <span>Этаж {tower.tower_floor}</span>
+                          {tower.next_is_boss && (
+                            <span className="rounded bg-rose-500/25 border border-rose-400/45 px-1.5 py-0.5 text-[9px] text-rose-200 font-black">
+                              БОСС
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#9aa0b4]">
+                          Ваш рекорд: <b className="text-[#7ecba1]">{tower.tower_best_floor} эт.</b> · Побед в забеге: {tower.tower_run_wins}
+                        </div>
+                      </div>
+                      <div className="text-right font-mono-num">
+                        <div className="text-xs font-bold text-[#7ecba1]">
+                          +${tower.next_reward_money} · +{tower.next_reward_xp} XP
+                        </div>
+                        <div className="text-[10px] text-[#9aa0b4]">
+                          Поход HP: {tower.tower_hp}/{tower.tower_max_hp}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-rose-500/12 border border-rose-400/30 px-2.5 py-1.5 text-[10px] font-bold text-rose-200">
+                      ⚠️ Бесконечная лестница ботов: при поражении ты сразу начинаешь с 1-го этажа!
+                    </div>
+                    {tower.badges.length > 0 && (
+                      <div className="text-[10px] text-[#7ecba1]">
+                        Экипировка в бою: {tower.badges.join(" · ")}
+                      </div>
+                    )}
+                  </div>
+
+                  {!tower.active_run ? (
                     <button
-                      key={s.id}
-                      onClick={() => setStance(s.id)}
-                      className={`tactile-btn rounded-xl py-2 text-xs font-bold border ${
-                        stance === s.id
-                          ? "bg-[#f4efe6] text-[#0e1017] border-[#f4efe6]"
-                          : "bg-white/5 text-[#d6d0c4] border-white/10"
+                      disabled={busy || player.health < 20}
+                      onClick={() =>
+                        void run(async () => {
+                          const res = await api.startArenaTower();
+                          setTower(res.tower);
+                          if (onSyncTowerResult) await onSyncTowerResult(res);
+                        })
+                      }
+                      className="arcade-key-amber w-full rounded-2xl py-3.5 text-sm font-extrabold disabled:opacity-35 flex items-center justify-center gap-2"
+                    >
+                      <Swords className="w-4 h-4" />
+                      <span>
+                        {player.health < 20
+                          ? "Нужно от 20 ❤️ для входа в Башню"
+                          : `Выйти на ${tower.tower_floor}-й этаж`}
+                      </span>
+                    </button>
+                  ) : (
+                    <div className="space-y-3">
+                      {/* Player vs Generated Floor Bot */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="rounded-2xl lantern-inset p-3 border border-[#7ecba1]/35 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] font-bold">
+                            <span className="text-[#7ecba1]">ВЫ</span>
+                            <span className="text-[#ffd27d] font-mono-num flex items-center gap-0.5">
+                              <Zap className="w-3 h-3" /> {tower.active_run.player_energy}/5
+                            </span>
+                          </div>
+                          <div className="text-xs font-extrabold text-[#f4efe6] truncate">
+                            {player.race} {player.nickname}
+                          </div>
+                          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full bg-[#7ecba1] transition-all"
+                              style={{
+                                width: `${Math.round(
+                                  (tower.active_run.player_hp /
+                                    Math.max(1, tower.active_run.player_max_hp)) *
+                                    100
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          <div className="text-[10px] font-mono-num text-[#d6d0c4]">
+                            ❤️ {tower.active_run.player_hp}/{tower.active_run.player_max_hp}
+                          </div>
+                        </div>
+
+                        <div className="rounded-2xl lantern-inset p-3 border border-rose-400/35 space-y-1.5">
+                          <div className="flex items-center justify-between text-[10px] font-bold">
+                            <span className="text-rose-300">
+                              {tower.active_run.enemy_is_boss ? "👑 БОСС" : "СОПЕРНИК"}
+                            </span>
+                            <span className="text-[#ffd27d] font-mono-num flex items-center gap-0.5">
+                              <Zap className="w-3 h-3" /> {tower.active_run.enemy_energy}/5
+                            </span>
+                          </div>
+                          <div className="text-xs font-extrabold text-[#f4efe6] truncate">
+                            {tower.active_run.enemy_emoji} {tower.active_run.enemy_name}
+                          </div>
+                          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full bg-rose-400 transition-all"
+                              style={{
+                                width: `${Math.round(
+                                  (tower.active_run.enemy_hp /
+                                    Math.max(1, tower.active_run.enemy_max_hp)) *
+                                    100
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                          <div className="text-[10px] font-mono-num text-[#d6d0c4]">
+                            ❤️ {tower.active_run.enemy_hp}/{tower.active_run.enemy_max_hp}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[10px] text-[#efb15c]">
+                        🔍 Тактика бота: {tower.active_run.enemy_style_hint} · Раунд{" "}
+                        {tower.active_run.round_num}/15
+                      </div>
+
+                      {/* 4 Tactical Combat Actions */}
+                      <div className="grid grid-cols-2 gap-2">
+                        {(
+                          [
+                            {
+                              id: "quick" as CombatMove,
+                              title: "👊 Быстрый удар",
+                              hint: "0⚡ (+1⚡) · Сбивает Финт",
+                              cost: 0,
+                              cls: "bg-sky-500/20 border-sky-400/40 text-sky-200",
+                            },
+                            {
+                              id: "heavy" as CombatMove,
+                              title: "🔥 Мощный выпад",
+                              hint: "-2⚡ · Пробивает Блок",
+                              cost: 2,
+                              cls: "bg-rose-500/20 border-rose-400/40 text-rose-200",
+                            },
+                            {
+                              id: "guard" as CombatMove,
+                              title: "🛡 Железный блок",
+                              hint: "+2⚡ +6❤️ · Контрит Быстрый",
+                              cost: 0,
+                              cls: "bg-emerald-500/20 border-emerald-400/40 text-emerald-200",
+                            },
+                            {
+                              id: "trick" as CombatMove,
+                              title: "🦊 Хитрый финт",
+                              hint: "-1⚡ · Уворот+крит по Выпаду",
+                              cost: 1,
+                              cls: "bg-amber-500/20 border-amber-400/40 text-amber-200",
+                            },
+                          ]
+                        ).map((mv) => (
+                          <button
+                            key={mv.id}
+                            disabled={busy || tower.active_run!.player_energy < mv.cost}
+                            onClick={() =>
+                              void run(async () => {
+                                const res = await api.playArenaTowerTurn(mv.id);
+                                setTower(res.tower);
+                                if (onSyncTowerResult && res.events.length > 0) {
+                                  await onSyncTowerResult(res);
+                                }
+                              })
+                            }
+                            className={`arcade-key rounded-2xl border p-2.5 text-left disabled:opacity-35 ${mv.cls}`}
+                          >
+                            <div className="text-xs font-extrabold flex items-center gap-1">
+                              <Flame className="w-3 h-3 shrink-0" />
+                              <span>{mv.title}</span>
+                            </div>
+                            <div className="text-[10px] opacity-85 mt-0.5">{mv.hint}</div>
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="rounded-xl lantern-inset p-2.5 max-h-32 overflow-y-auto space-y-1 text-[10px]">
+                        {[...tower.active_run.log].reverse().map((line, i) => (
+                          <div
+                            key={i}
+                            className={i === 0 ? "text-[#f4efe6] font-semibold" : "text-[#9aa0b4]"}
+                          >
+                            {line}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB 2: TOWER LEADERBOARD */}
+              {arenaTab === "leaders" && (
+                <div className="space-y-2">
+                  <div className="rounded-xl lantern-inset px-3 py-2 text-[11px] text-[#9aa0b4] flex items-center justify-between">
+                    <span>🏆 Рекордсмены Башни Арены</span>
+                    <span className="text-[#ffd27d] font-bold">
+                      Ваш рекорд: {tower?.tower_best_floor ?? player.tower_best_floor ?? 0} эт.
+                    </span>
+                  </div>
+                  {(tower?.leaderboard ?? []).length === 0 ? (
+                    <div className="rounded-2xl lantern-inset p-5 text-center text-xs text-[#9aa0b4]">
+                      Пока никто не покорил 1-й этаж — станьте первым!
+                    </div>
+                  ) : (
+                    (tower?.leaderboard ?? []).map((entry) => (
+                      <button
+                        key={entry.telegram_id}
+                        onClick={() => onInspectPlayer && onInspectPlayer(entry.telegram_id)}
+                        className="w-full rounded-xl lantern-inset hover:bg-white/[0.04] px-3 py-2 flex items-center justify-between text-left"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-6 text-center text-xs font-mono-num font-black text-[#ffd27d] shrink-0">
+                            {entry.place === 1
+                              ? "🥇"
+                              : entry.place === 2
+                              ? "🥈"
+                              : entry.place === 3
+                              ? "🥉"
+                              : `#${entry.place}`}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-[#f4efe6] truncate">
+                              {entry.display_emoji} {entry.nickname}
+                            </div>
+                            <div className="text-[10px] text-[#9aa0b4]">
+                              Ур.{entry.level} · сейчас на {entry.tower_floor} эт.
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-mono-num text-xs font-extrabold text-[#7ecba1] flex items-center gap-1 shrink-0">
+                          <Trophy className="w-3.5 h-3.5 text-[#efb15c]" />
+                          {entry.tower_best_floor} эт.
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {/* TAB 3: CLASSIC SPARRING */}
+              {arenaTab === "sparring" && (
+                <div className="space-y-3">
+                  <div className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3">
+                    <div className="text-xs">
+                      <div className="font-bold text-[#f4efe6] flex items-center gap-1.5">
+                        <Shield className="w-3.5 h-3.5 text-sky-300" />
+                        <span>Боевая готовность в городе</span>
+                      </div>
+                      <div className="text-[11px] text-[#9aa0b4]">
+                        Позволяет другим вызывать вас на перестрелку издалека
+                      </div>
+                    </div>
+                    <button
+                      disabled={busy}
+                      onClick={() => void run(() => onToggleReady(!player.is_ready))}
+                      className={`tactile-btn shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border ${
+                        player.is_ready
+                          ? "bg-[#7ecba1]/20 border-[#7ecba1]/40 text-[#7ecba1]"
+                          : "bg-white/5 border-white/10 text-[#9aa0b4]"
                       }`}
                     >
-                      {s.label}
+                      {player.is_ready ? "ВКЛ" : "ВЫКЛ"}
                     </button>
+                  </div>
+
+                  <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                    <div className="text-xs font-bold text-[#efb15c]">Тактика спарринга</div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: "strike" as const, label: "⚡ Выпад" },
+                        { id: "guard" as const, label: "🛡 Блок" },
+                        { id: "trick" as const, label: "🦊 Финт" },
+                      ].map((s) => (
+                        <button
+                          key={s.id}
+                          onClick={() => setStance(s.id)}
+                          className={`tactile-btn rounded-xl py-2 text-xs font-bold border ${
+                            stance === s.id
+                              ? "bg-[#f4efe6] text-[#0e1017] border-[#f4efe6]"
+                              : "bg-white/5 text-[#d6d0c4] border-white/10"
+                          }`}
+                        >
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                    {arena && (
+                      <div className="text-[11px] text-[#9aa0b4] pt-1">
+                        Бонусы снаряжения:{" "}
+                        {arena.bonuses.gun || arena.bonuses.vest || arena.bonuses.ninja
+                          ? [
+                              arena.bonuses.gun && "🔫 Пистолет",
+                              arena.bonuses.vest && "🦺 Бронежилет",
+                              arena.bonuses.ninja && "🥷 Ниндзя",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : "нет (продаётся в Тёмном переулке)"}
+                      </div>
+                    )}
+                  </div>
+
+                  {(arena?.challengers ?? []).map((ch) => (
+                    <div
+                      key={ch.key}
+                      className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#f4efe6] truncate">
+                          {ch.emoji} {ch.name}
+                        </div>
+                        <div className="text-[11px] text-[#9aa0b4]">{ch.desc}</div>
+                        <div className="text-[11px] text-[#7ecba1] font-mono-num mt-0.5">
+                          Приз: +${ch.reward} · +{ch.xp} XP · шанс медали
+                        </div>
+                      </div>
+                      <button
+                        disabled={busy || (cds.arena ?? 0) > 0 || player.health < 20}
+                        onClick={() => void run(() => onFightArena(ch.key, stance))}
+                        className="tactile-btn shrink-0 rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold px-3 py-2 text-xs flex items-center gap-1"
+                      >
+                        <Swords className="w-3.5 h-3.5" />
+                        <span>{(cds.arena ?? 0) > 0 ? `${cds.arena}с` : "В бой"}</span>
+                      </button>
+                    </div>
                   ))}
                 </div>
-                {arena && (
-                  <div className="text-[11px] text-[#9aa0b4] pt-1">
-                    Бонусы снаряжения:{" "}
-                    {arena.bonuses.gun || arena.bonuses.vest || arena.bonuses.ninja
-                      ? [
-                          arena.bonuses.gun && "🔫 Пистолет",
-                          arena.bonuses.vest && "🦺 Бронежилет",
-                          arena.bonuses.ninja && "🥷 Ниндзя",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")
-                      : "нет (продаётся в Тёмном переулке)"}
-                  </div>
-                )}
-              </div>
-
-              {(arena?.challengers ?? []).map((ch) => (
-                <div
-                  key={ch.key}
-                  className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="text-sm font-bold text-[#f4efe6] truncate">
-                      {ch.emoji} {ch.name}
-                    </div>
-                    <div className="text-[11px] text-[#9aa0b4]">{ch.desc}</div>
-                    <div className="text-[11px] text-[#7ecba1] font-mono-num mt-0.5">
-                      Приз: +${ch.reward} · +{ch.xp} XP · шанс медали
-                    </div>
-                  </div>
-                  <button
-                    disabled={busy || (cds.arena ?? 0) > 0 || player.health < 20}
-                    onClick={() => void run(() => onFightArena(ch.key, stance))}
-                    className="tactile-btn shrink-0 rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold px-3 py-2 text-xs flex items-center gap-1"
-                  >
-                    <Swords className="w-3.5 h-3.5" />
-                    <span>{(cds.arena ?? 0) > 0 ? `${cds.arena}с` : "В бой"}</span>
-                  </button>
-                </div>
-              ))}
+              )}
             </div>
           )}
 
