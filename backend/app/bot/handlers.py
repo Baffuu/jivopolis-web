@@ -5,9 +5,12 @@ import secrets
 from urllib.parse import urlencode
 
 from aiogram import F, Router
+from aiogram.enums import ChatMemberStatus
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
     CallbackQuery,
+    ChosenInlineResult,
+    ErrorEvent,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     InlineQuery,
@@ -18,6 +21,7 @@ from aiogram.types import (
     PreCheckoutQuery,
     WebAppInfo,
 )
+from loguru import logger
 from sqlalchemy import desc, func, select
 
 from ..core.config import get_settings
@@ -33,11 +37,15 @@ from ..services.beta_service import (
 from ..services.bot_ops_service import (
     buy_bot_inline_slot,
     cancel_bot_inline_slot,
+    check_player_can_interact,
     claim_bot_cheque,
+    handle_chosen_inline_cheque,
+    handle_chosen_inline_slot,
     parse_cheque_query,
     parse_inline_slot_query,
 )
 from ..services.life_service import record_life_event
+from ..services.minigames_service import open_lootbox
 from ..services.notify_service import notify_user_dm, tglog
 from ..services.user_service import add_inventory_item, compute_level, get_inventory_map, get_user
 
@@ -91,6 +99,12 @@ async def _edit_callback_message(callback: CallbackQuery, new_text: str) -> None
         pass
 
 
+@router.error()
+async def on_bot_error(event: ErrorEvent) -> None:
+    logger.exception(f"Bot update error: {event.exception}")
+    await tglog(f"⚠️ Ошибка бота: <code>{escape(str(event.exception)[:300])}</code>", tag="#exception")
+
+
 @router.message(Command("id"))
 async def cmd_id(message: Message) -> None:
     if message.from_user is None:
@@ -108,23 +122,46 @@ async def cmd_start(message: Message, command: CommandObject) -> None:
 
     settings = get_settings()
     uid = message.from_user.id
+    arg = (command.args or "").strip()
+
     async with async_session_factory() as db:
         allowed = await is_user_allowed_db(db, settings, uid)
+        if not allowed:
+            await message.answer(
+                "🔒 <b>Закрытый бета-тест Живополиса</b>\n\n"
+                "Доступ сейчас открыт только для участников теста.\n"
+                f"Ваш Telegram ID: <code>{uid}</code>\n"
+                "Отправьте этот ID владельцу бота для включения в белый список."
+            )
+            return
 
-    if not allowed:
-        await message.answer(
-            "🔒 <b>Закрытый бета-тест Живополиса</b>\n\n"
-            "Доступ сейчас открыт только для участников теста.\n"
-            f"Ваш Telegram ID: <code>{uid}</code>\n"
-            "Отправьте этот ID владельцу бота для включения в белый список."
-        )
-        return
+        if arg.isdigit():
+            target = await get_user(db, int(arg))
+            if target is not None and not target.is_banned:
+                bal_part = (
+                    f" | 💵 ${target.balance:,}"
+                    if (target.profile_type == "public" or target.telegram_id == uid)
+                    else ""
+                )
+                place_part = (
+                    f"\n📍 Местность: <b>{escape(target.current_place)}</b>"
+                    if (target.profile_type == "public" or target.telegram_id == uid)
+                    else ""
+                )
+                markup = _webapp_markup(arg)
+                await message.answer(
+                    f"{target.race} <b>{escape(target.nickname)}</b> · Ур.{target.level}\n"
+                    f"❤️ Здоровье: <b>{target.health}/100</b>{bal_part}{place_part}\n"
+                    f"💬 «{escape(target.bio)}»",
+                    reply_markup=markup,
+                )
+                return
 
     text = (
         f"🦎 Привет, <b>{escape(message.from_user.full_name)}</b>!\n"
         "Добро пожаловать в <b>Живополис</b> — симулятор жизни в формате Telegram Mini App."
     )
-    markup = _webapp_markup((command.args or "").strip() or None)
+    markup = _webapp_markup(arg or None)
     if markup is not None:
         await message.answer(text, reply_markup=markup)
     else:
@@ -138,7 +175,7 @@ async def cmd_start(message: Message, command: CommandObject) -> None:
 async def cmd_help(message: Message) -> None:
     lines = [
         "ℹ️ <b>Команды Живополиса</b>",
-        "• /start — открыть мини-приложение (в группе: привязать чат-клан)",
+        "• /start — открыть мини-приложение (в группе: привязать/показать клан)",
         "• /id — узнать свой Telegram ID и ID чата",
         "• /photo — установить фото для визитки (прикрепите фото или отправьте боту)",
         "• /delphoto — удалить фото с визитки",
@@ -147,7 +184,7 @@ async def cmd_help(message: Message) -> None:
         "",
         "💬 <b>Инлайн-режим в любом чате:</b>",
         "• <code>@бот $100</code> — выписать инлайн-чек на сумму",
-        "• <code>@бот %50</code> — продать предмет из рюкзака (или <code>%0</code> — раздача)",
+        "• <code>@бот %50</code> — продать предмет из рюкзака (или <code>%50 -b</code> без Барахолки, <code>%0</code> — раздача)",
     ]
     rank = await _staff_rank(message.from_user.id) if message.from_user else 0
     if rank >= 2:
@@ -169,7 +206,7 @@ async def cmd_help(message: Message) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Player & Clan Photo Management
+# Player & Clan Photo Management + DM Lootbox Sticker
 # ---------------------------------------------------------------------------
 
 
@@ -178,7 +215,11 @@ async def cmd_photo(message: Message) -> None:
     if message.from_user is None:
         return
     uid = message.from_user.id
-    photo = message.photo[-1] if message.photo else (message.reply_to_message.photo[-1] if message.reply_to_message and message.reply_to_message.photo else None)
+    photo = message.photo[-1] if message.photo else (
+        message.reply_to_message.photo[-1]
+        if message.reply_to_message and message.reply_to_message.photo
+        else None
+    )
     if photo is None:
         await message.answer(
             "📷 Просто отправьте боту фотографию (или ответьте <code>/photo</code> на фото), и она появится на вашей визитке в Паспорте!"
@@ -220,14 +261,27 @@ async def cmd_clan_photo(message: Message, command: CommandObject) -> None:
         else None
     )
 
+    is_chat_admin = False
+    if message.chat.type in ("group", "supergroup") and message.bot:
+        try:
+            mem = await message.bot.get_chat_member(message.chat.id, uid)
+            is_chat_admin = mem.status in (ChatMemberStatus.CREATOR, ChatMemberStatus.ADMINISTRATOR)
+        except Exception:
+            is_chat_admin = False
+
     async with async_session_factory() as db:
         player = await get_user(db, uid)
-        if player is None or player.clan_id is None:
-            await message.answer("❌ Вы не состоите в клане.")
+        target_clan_id = (
+            message.chat.id
+            if message.chat.type in ("group", "supergroup")
+            else (player.clan_id if player else None)
+        )
+        clan = await db.get(Clan, target_clan_id) if target_clan_id else None
+        if clan is None:
+            await message.answer("❌ Клан не найден (привяжите группу или вступите в клан).")
             return
-        clan = await db.get(Clan, player.clan_id)
-        if clan is None or clan.owner_id != uid:
-            await message.answer("❌ Менять фото клана может только его глава.")
+        if clan.owner_id != uid and not is_chat_admin and not _is_admin(uid):
+            await message.answer("❌ Менять фото клана может глава или администратор привязанного чата.")
             return
         if arg in ("del", "clear", "удалить"):
             clan.photo_file_id = None
@@ -272,6 +326,29 @@ async def handle_private_photo(message: Message) -> None:
         player.photo_file_id = file_id
         await db.commit()
     await message.answer("📷 Фото сохранено как обложка вашей визитки в Живополисе!")
+
+
+@router.message(F.chat.type == "private", F.sticker)
+async def handle_private_lootbox_sticker(message: Message) -> None:
+    if message.from_user is None or message.sticker is None or message.sticker.emoji != "📦":
+        return
+    uid = message.from_user.id
+    settings = get_settings()
+    async with async_session_factory() as db:
+        if not await is_user_allowed_db(db, settings, uid):
+            return
+        player = await get_user(db, uid)
+        if player is None:
+            return
+        if block := check_player_can_interact(player):
+            await message.reply(block)
+            return
+        try:
+            _, ev = await open_lootbox(db, player)
+            await message.reply("\n".join(ev))
+        except Exception as exc:
+            detail = getattr(exc, "detail", str(exc))
+            await message.reply(f"❌ {escape(str(detail))}")
 
 
 # ---------------------------------------------------------------------------
@@ -342,7 +419,7 @@ async def handle_successful_payment(message: Message) -> None:
 
 @router.message(Command("beta_add"))
 async def cmd_beta_add(message: Message, command: CommandObject) -> None:
-    if message.from_user is None or not _is_admin(message.from_user.id):
+    if message.from_user is None or await _staff_rank(message.from_user.id) < 3:
         return
     parts = (command.args or "").strip().split(maxsplit=1)
     if not parts or not parts[0].lstrip("-").isdigit():
@@ -359,7 +436,7 @@ async def cmd_beta_add(message: Message, command: CommandObject) -> None:
 
 @router.message(Command("beta_del"))
 async def cmd_beta_del(message: Message, command: CommandObject) -> None:
-    if message.from_user is None or not _is_admin(message.from_user.id):
+    if message.from_user is None or await _staff_rank(message.from_user.id) < 3:
         return
     arg = (command.args or "").strip()
     if not arg.lstrip("-").isdigit():
@@ -379,7 +456,7 @@ async def cmd_beta_del(message: Message, command: CommandObject) -> None:
 
 @router.message(Command("beta_list"))
 async def cmd_beta_list(message: Message) -> None:
-    if message.from_user is None or not _is_admin(message.from_user.id):
+    if message.from_user is None or await _staff_rank(message.from_user.id) < 3:
         return
     settings = get_settings()
     async with async_session_factory() as db:
@@ -454,10 +531,13 @@ async def cmd_select(message: Message, command: CommandObject) -> None:
     if message.from_user is None or await _staff_rank(message.from_user.id) < 2:
         return
     arg = (command.args or "").strip()
-    if not arg.lstrip("-").isdigit():
-        await message.answer("Формат: <code>/select &lt;telegram_id&gt;</code>")
+    if arg in ("", "self"):
+        tid = message.from_user.id
+    elif arg.lstrip("-").isdigit():
+        tid = int(arg)
+    else:
+        await message.answer("Формат: <code>/select &lt;telegram_id|self&gt;</code>")
         return
-    tid = int(arg)
     async with async_session_factory() as db:
         u = await get_user(db, tid)
         if u is None:
@@ -469,7 +549,7 @@ async def cmd_select(message: Message, command: CommandObject) -> None:
         f"💵 Баланс: <b>${u.balance:,}</b> | Ур.<b>{u.level}</b> ({u.xp} XP)\n"
         f"❤️ Здоровье: <b>{u.health}</b> | 📍 {escape(u.current_place)}\n"
         f"🛡 Rank: <b>{u.rank}</b> | Бан: <b>{u.is_banned}</b> | Профиль: <b>{u.profile_type}</b>\n"
-        f"🏰 Клан ID: <code>{u.clan_id}</code> | Inviter: <code>{u.inviter_id}</code>\n"
+        f"🏰 Клан ID: <code>{u.clan_id}</code> | Оскар: <b>{u.oscar_purchases}</b> | Inviter: <code>{u.inviter_id}</code>\n"
         f"🎒 Предметов в рюкзаке: <b>{sum(inv.values())}</b> ({len(inv)} типов)"
     )
 
@@ -481,11 +561,25 @@ async def cmd_update(message: Message, command: CommandObject) -> None:
     parts = (command.args or "").strip().split(maxsplit=2)
     if len(parts) < 3 or not parts[0].lstrip("-").isdigit():
         await message.answer(
-            "Формат: <code>/update &lt;id&gt; &lt;balance|health|xp|level|current_place|nickname|nonick_cmds&gt; &lt;val&gt;</code>"
+            "Формат: <code>/update &lt;id&gt; &lt;balance|health|xp|level|rank|current_place|nickname|bio|race|profile_type|clan_id|oscar_purchases|nonick_cmds&gt; &lt;val&gt;</code>"
         )
         return
     tid, field, val = int(parts[0]), parts[1], parts[2].strip()
-    allowed_fields = {"balance", "health", "xp", "level", "current_place", "nickname", "nonick_cmds"}
+    allowed_fields = {
+        "balance",
+        "health",
+        "xp",
+        "level",
+        "rank",
+        "current_place",
+        "nickname",
+        "bio",
+        "race",
+        "profile_type",
+        "clan_id",
+        "oscar_purchases",
+        "nonick_cmds",
+    }
     if field not in allowed_fields:
         await message.answer(f"❌ Поле <code>{escape(field)}</code> нельзя менять через /update.")
         return
@@ -495,20 +589,29 @@ async def cmd_update(message: Message, command: CommandObject) -> None:
         if u is None:
             await message.answer("❌ Игрок не найден.")
             return
-        if field in {"balance", "health", "xp", "level"}:
+        if field in {"balance", "health", "xp", "level", "rank", "oscar_purchases"}:
             if not val.lstrip("-").isdigit():
                 await message.answer("❌ Нужно целое число.")
                 return
             num = int(val)
             if field == "health":
                 num = max(0, min(100, num))
+            elif field == "rank":
+                num = max(0, min(3, num))
             setattr(u, field, max(0, num))
             if field == "xp":
                 u.level = compute_level(u.xp)
+        elif field == "clan_id":
+            u.clan_id = None if val.lower() in {"none", "null", "0"} else int(val)
         elif field == "nonick_cmds":
             u.nonick_cmds = val.lower() in {"1", "true", "yes", "on", "да"}
+        elif field == "profile_type":
+            if val not in ("public", "private"):
+                await message.answer("❌ profile_type должен быть public или private.")
+                return
+            u.profile_type = val
         else:
-            setattr(u, field, val[:64])
+            setattr(u, field, val[:500 if field == "bio" else 64])
         await db.commit()
 
     await tglog(f"🛠 Staff {message.from_user.id}: {tid}.{field} = {val}", tag="#staff_update")
@@ -556,18 +659,18 @@ async def cmd_give(message: Message, command: CommandObject) -> None:
         return
     parts = (command.args or "").strip().split()
     if len(parts) < 2 or not parts[0].lstrip("-").isdigit():
-        await message.answer("Формат: <code>/give &lt;telegram_id&gt; &lt;сумма|item_key&gt; [кол-во]</code>")
+        await message.answer("Формат: <code>/give &lt;telegram_id&gt; &lt;сумма|item_key&gt; [+-кол-во]</code>")
         return
     target_id = int(parts[0])
     what = parts[1]
-    qty = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 1
+    qty = int(parts[2]) if len(parts) > 2 and parts[2].lstrip("+-").isdigit() else 1
 
     async with async_session_factory() as db:
         player = await get_user(db, target_id)
         if player is None:
             await message.answer(f"❌ Игрок <code>{target_id}</code> ещё не зарегистрирован в Mini App.")
             return
-        if what.lstrip("-").isdigit():
+        if what.lstrip("+-").isdigit():
             cash = int(what)
             player.balance = max(0, player.balance + cash)
             await db.commit()
@@ -577,11 +680,18 @@ async def cmd_give(message: Message, command: CommandObject) -> None:
         if what not in ITEMS:
             await message.answer(f"❌ Неизвестный предмет <code>{escape(what)}</code> (список: /items).")
             return
-        await add_inventory_item(db, target_id, what, qty)
+        if qty < 0:
+            inv = await get_inventory_map(db, target_id)
+            cur = inv.get(what, 0)
+            delta = -min(cur, abs(qty))
+            await add_inventory_item(db, target_id, what, delta)
+        else:
+            delta = qty
+            await add_inventory_item(db, target_id, what, delta)
         await db.commit()
         idef = ITEMS[what]
-        await tglog(f"🎁 Give {what} x{qty} -> {target_id} by {message.from_user.id}", tag="#give")
-        await message.answer(f"🎁 Игроку {escape(player.nickname)} выдано: {idef.emoji} {idef.ru_name} x{qty}.")
+        await tglog(f"🎁 Give {what} {delta:+d} -> {target_id} by {message.from_user.id}", tag="#give")
+        await message.answer(f"🎁 Игроку {escape(player.nickname)}: {idef.emoji} {idef.ru_name} ({delta:+d} шт.).")
 
 
 @router.message(Command("ban", "globan", "unban"))
@@ -589,6 +699,7 @@ async def cmd_ban_toggle(message: Message, command: CommandObject) -> None:
     if message.from_user is None or await _staff_rank(message.from_user.id) < 2:
         return
     cmd_text = (message.text or "").lower()
+    is_globan = cmd_text.startswith("/globan")
     is_ban = cmd_text.startswith(("/ban", "/globan"))
     arg = (command.args or "").strip()
     if not arg.lstrip("-").isdigit():
@@ -598,21 +709,30 @@ async def cmd_ban_toggle(message: Message, command: CommandObject) -> None:
     async with async_session_factory() as db:
         player = await get_user(db, target_id)
         if player is None:
-            await message.answer("❌ Игрок не найден.")
-            return
-        player.is_banned = is_ban
+            if not is_globan:
+                await message.answer("❌ Игрок не найден (используйте /globan для превентивного бана).")
+                return
+            player = User(
+                telegram_id=target_id,
+                nickname=f"Бан_{target_id}",
+                race="🐱",
+                is_banned=True,
+            )
+            db.add(player)
+        else:
+            player.is_banned = is_ban
         await db.commit()
-    tag = "#globan" if cmd_text.startswith("/globan") else ("#ban" if is_ban else "#unban")
+    tag = "#globan" if is_globan else ("#ban" if is_ban else "#unban")
     await tglog(f"{tag}: {player.nickname} ({target_id}) by {message.from_user.id}", tag=tag)
     if is_ban:
         await notify_user_dm(target_id, "🚫 Ваш профиль в Живополисе был заблокирован модерацией.", include_webapp_button=False)
     await message.answer(
-        f"{'🔨 Глобально забанен' if cmd_text.startswith('/globan') else ('🔨 Забанен' if is_ban else '🕊 Разбанен')} игрок {escape(player.nickname)} (<code>{target_id}</code>)."
+        f"{'🔨 Глобально забанен' if is_globan else ('🔨 Забанен' if is_ban else '🕊 Разбанен')} игрок {escape(player.nickname)} (<code>{target_id}</code>)."
     )
 
 
 # ---------------------------------------------------------------------------
-# Inline Mode (@bot query / $cheque / %slot in any chat)
+# Inline Mode (@bot query / $cheque / %slot [-b] + chosen_inline_result)
 # ---------------------------------------------------------------------------
 
 
@@ -672,59 +792,20 @@ async def handle_inline_query(query: InlineQuery) -> None:
         )
         return
 
-    if player.is_banned:
+    if block := check_player_can_interact(player):
         await query.answer(
             [
                 InlineQueryResultArticle(
-                    id="banned",
-                    title="🚫 Профиль заблокирован",
-                    description="Доступ к инлайн-карточкам закрыт",
-                    input_message_content=InputTextMessageContent(
-                        message_text="🚫 Игрок заблокирован в Живополисе."
-                    ),
-                )
-            ],
-            cache_time=30,
-            is_personal=True,
-        )
-        return
-
-    if player.health < 1:
-        await query.answer(
-            [
-                InlineQueryResultArticle(
-                    id="dead",
-                    title="🚑 Вы без сознания (0 HP)",
-                    description="Подлечитесь в игре, чтобы пользоваться инлайном",
-                    input_message_content=InputTextMessageContent(
-                        message_text="🚑 Персонаж сейчас без сознания в Живополисе."
-                    ),
+                    id="blocked",
+                    title=block,
+                    description="Инлайн-функции временно недоступны",
+                    input_message_content=InputTextMessageContent(message_text=block),
                 )
             ],
             cache_time=5,
             is_personal=True,
         )
         return
-
-    now = datetime.now(timezone.utc)
-    if player.prison_until:
-        p_dt = player.prison_until if player.prison_until.tzinfo else player.prison_until.replace(tzinfo=timezone.utc)
-        if p_dt > now:
-            await query.answer(
-                [
-                    InlineQueryResultArticle(
-                        id="prison",
-                        title="🚓 Вы находитесь в тюрьме",
-                        description="Инлайн-переводы и карточки временно ограничены",
-                        input_message_content=InputTextMessageContent(
-                            message_text="🚓 Игрок сейчас отбывает срок в тюрьме Живополиса."
-                        ),
-                    )
-                ],
-                cache_time=5,
-                is_personal=True,
-            )
-            return
 
     nick = escape(player.nickname)
 
@@ -761,7 +842,7 @@ async def handle_inline_query(query: InlineQuery) -> None:
         await query.answer(
             [
                 InlineQueryResultArticle(
-                    id=f"chk_{cheque_amt}_{nonce}",
+                    id=f"chk:{uid}:{cheque_amt}:{nonce}",
                     title=f"🧾 Выписать чек на ${cheque_amt:,}",
                     description=f"Нажмите, чтобы отправить чек (ваш баланс: ${player.balance:,})",
                     input_message_content=InputTextMessageContent(
@@ -783,7 +864,8 @@ async def handle_inline_query(query: InlineQuery) -> None:
     # 2) %<price> [-b] Inline P2P Item Slots
     slot_spec = parse_inline_slot_query(raw_q)
     if slot_spec is not None:
-        price, _flag_b = slot_spec
+        price, flag_b = slot_spec
+        auto_bazaar = 1 if (price > 0 and not flag_b) else 0
         slot_results: list[InlineQueryResultArticle] = []
         nonce = secrets.token_hex(3)
         for item_key, qty in inv.items():
@@ -792,15 +874,17 @@ async def handle_inline_query(query: InlineQuery) -> None:
             idef = ITEMS[item_key]
             buy_cb = f"slot:buy:{uid}:{item_key}:{price}:{nonce}"
             del_cb = f"slot:del:{uid}:{item_key}:{price}:{nonce}"
-            if len(buy_cb.encode("utf-8")) > 64:
+            result_id = f"slt:{uid}:{item_key}:{price}:{auto_bazaar}:{nonce}"
+            if len(buy_cb.encode("utf-8")) > 64 or len(result_id.encode("utf-8")) > 64:
                 continue
             price_text = "🎁 Бесплатная раздача" if price == 0 else f"💵 ${price:,}"
             btn_text = "🎁 Забрать бесплатно" if price == 0 else f"💵 Купить за ${price:,}"
+            bazaar_note = " (дублируется на Барахолке)" if auto_bazaar else ""
             slot_results.append(
                 InlineQueryResultArticle(
-                    id=f"slot_{item_key}_{price}_{nonce}",
+                    id=result_id,
                     title=f"{idef.emoji} {idef.ru_name} (x{qty}) · {price_text}",
-                    description=idef.description[:90],
+                    description=f"{idef.description[:75]}{bazaar_note}",
                     input_message_content=InputTextMessageContent(
                         message_text=(
                             f"🤝 <b>Инлайн-слот Живополиса</b>\n"
@@ -871,7 +955,7 @@ async def handle_inline_query(query: InlineQuery) -> None:
         InlineQueryResultArticle(
             id="invite",
             title="🎁 Пригласить в Живополис (+$100 бонус)",
-            description="Подсказка: введите $100 для чека или %50 для продажи предмета",
+            description="Подсказка: введите $100 для чека или %50 [-b] для продажи предмета",
             input_message_content=InputTextMessageContent(
                 message_text=(
                     f"🎁 <b>{nick}</b> зовёт тебя в <b>Живополис</b>!\n"
@@ -893,6 +977,46 @@ async def handle_inline_query(query: InlineQuery) -> None:
         ),
     ]
     await query.answer(results, cache_time=5, is_personal=True)
+
+
+@router.chosen_inline_result()
+async def on_chosen_inline(result: ChosenInlineResult) -> None:
+    rid = result.result_id or ""
+    uid = result.from_user.id
+    parts = rid.split(":")
+
+    if rid.startswith("chk:") and len(parts) == 4 and parts[1].lstrip("-").isdigit() and parts[2].isdigit():
+        creator_id = int(parts[1])
+        amount = int(parts[2])
+        nonce = parts[3]
+        if creator_id != uid:
+            return
+        cheque_id = hashlib.sha1(f"{creator_id}:{amount}:{nonce}".encode()).hexdigest()[:24]
+        async with async_session_factory() as db:
+            creator = await get_user(db, uid)
+            if creator:
+                await handle_chosen_inline_cheque(db, creator, cheque_id, amount)
+        return
+
+    if (
+        rid.startswith("slt:")
+        and len(parts) == 6
+        and parts[1].lstrip("-").isdigit()
+        and parts[3].isdigit()
+        and parts[4] in ("0", "1")
+    ):
+        seller_id = int(parts[1])
+        item_key = parts[2]
+        price = int(parts[3])
+        auto_bazaar = parts[4] == "1"
+        nonce = parts[5]
+        if seller_id != uid:
+            return
+        slot_id = hashlib.sha1(f"{seller_id}:{item_key}:{price}:{nonce}".encode()).hexdigest()[:24]
+        async with async_session_factory() as db:
+            seller = await get_user(db, uid)
+            if seller:
+                await handle_chosen_inline_slot(db, seller, slot_id, item_key, price, auto_bazaar)
 
 
 @router.callback_query(F.data.startswith("check:"))

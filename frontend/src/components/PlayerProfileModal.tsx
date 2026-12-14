@@ -52,6 +52,7 @@ export function PlayerProfileModal({
 
   const [sendAmountText, setSendAmountText] = useState("25");
   const [giftKey, setGiftKey] = useState(inventory[0]?.item_key ?? "");
+  const [giftQtyText, setGiftQtyText] = useState("1");
 
   const loadCard = async () => {
     setLoading(true);
@@ -75,9 +76,18 @@ export function PlayerProfileModal({
   const gunCount = inventory.find((i) => i.item_key === "gun")?.quantity ?? 0;
   const poisonCount = inventory.find((i) => i.item_key === "poison")?.quantity ?? 0;
   const giftable = inventory.filter((i) => i.quantity > 0);
-  const activeGiftKey = giftable.some((g) => g.item_key === giftKey)
-    ? giftKey
-    : giftable[0]?.item_key ?? "";
+  const activeGiftItem =
+    giftable.find((g) => g.item_key === giftKey) ?? giftable[0] ?? null;
+  const activeGiftKey = activeGiftItem?.item_key ?? "";
+  const maxGiftQty = Math.min(100, activeGiftItem?.quantity ?? 1);
+  const parsedGiftQty = Math.max(1, Math.min(maxGiftQty, Math.floor(Number(giftQtyText) || 1)));
+  const pvpBlockedReason = card?.is_imprisoned
+    ? "Цель сейчас под охраной в тюрьме"
+    : card?.is_in_transit
+    ? "Цель сейчас находится в поездке"
+    : card && !card.is_ready && !card.same_place
+    ? "Игрок отключил боевую готовность (нужно находиться в одной локации)"
+    : null;
 
   const isSelf = viewer.telegram_id === targetId;
   const parsedAmount = Math.max(1, Math.min(1_000_000, Math.floor(Number(sendAmountText) || 0)));
@@ -278,7 +288,10 @@ export function PlayerProfileModal({
                       <div className="flex gap-2">
                         <select
                           value={activeGiftKey}
-                          onChange={(e) => setGiftKey(e.target.value)}
+                          onChange={(e) => {
+                            setGiftKey(e.target.value);
+                            setGiftQtyText("1");
+                          }}
                           className="flex-1 min-w-0 rounded-xl bg-[#10131b] border border-white/10 px-2.5 py-2 text-xs text-[#f4efe6]"
                         >
                           {giftable.map((g) => (
@@ -287,14 +300,22 @@ export function PlayerProfileModal({
                             </option>
                           ))}
                         </select>
+                        <input
+                          type="number"
+                          min={1}
+                          max={maxGiftQty}
+                          value={giftQtyText}
+                          onChange={(e) => setGiftQtyText(e.target.value)}
+                          className="w-16 rounded-xl bg-black/40 border border-white/10 px-2 py-2 text-xs font-mono-num text-[#f4efe6] text-center"
+                        />
                         <button
                           disabled={busy || !activeGiftKey}
                           onClick={() =>
-                            void run(() => onGiftItem(card.telegram_id, activeGiftKey, 1))
+                            void run(() => onGiftItem(card.telegram_id, activeGiftKey, parsedGiftQty))
                           }
                           className="tactile-btn shrink-0 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-35 px-3 py-2 text-xs font-bold text-[#f4efe6]"
                         >
-                          Подарить 1
+                          Подарить ×{parsedGiftQty}
                         </button>
                       </div>
                     </div>
@@ -308,23 +329,25 @@ export function PlayerProfileModal({
                         <span>Разборки в Живополисе</span>
                       </div>
                       <p className="text-[11px] text-rose-200/75">
-                        Бронежилет 🦺 снижает урон. За выстрел можно уехать в тюрьму (или открыть ачивку «Криминальный район»!).
+                        {pvpBlockedReason
+                          ? pvpBlockedReason
+                          : "Бронежилет 🦺 снижает урон. За выстрел можно уехать в тюрьму (или открыть ачивку «Криминальный район»!)."}
                       </p>
                       <div className="flex gap-2">
                         {gunCount > 0 && (
                           <button
-                            disabled={busy}
+                            disabled={busy || Boolean(pvpBlockedReason)}
                             onClick={() => void run(() => onAttackPlayer(card.telegram_id, "gun"))}
-                            className="tactile-btn flex-1 rounded-xl bg-rose-400/20 border border-rose-400/40 py-2 text-xs font-bold text-rose-200"
+                            className="tactile-btn flex-1 rounded-xl bg-rose-400/20 disabled:opacity-35 border border-rose-400/40 py-2 text-xs font-bold text-rose-200"
                           >
                             🔫 Выстрелить ({gunCount})
                           </button>
                         )}
                         {poisonCount > 0 && (
                           <button
-                            disabled={busy}
+                            disabled={busy || Boolean(pvpBlockedReason)}
                             onClick={() => void run(() => onAttackPlayer(card.telegram_id, "poison"))}
-                            className="tactile-btn flex-1 rounded-xl bg-amber-500/20 border border-amber-400/40 py-2 text-xs font-bold text-amber-200"
+                            className="tactile-btn flex-1 rounded-xl bg-amber-500/20 disabled:opacity-35 border border-amber-400/40 py-2 text-xs font-bold text-amber-200"
                           >
                             🧪 Подсыпать яд ({poisonCount})
                           </button>

@@ -75,9 +75,20 @@ export interface LeaderboardEntry {
   telegram_id: number;
   nickname: string;
   race: string;
+  photo_file_id?: string | null;
   display_emoji: string;
   balance: number;
   level: number;
+}
+
+export interface PlayerSearchHit {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  display_emoji: string;
+  photo_file_id?: string | null;
+  level: number;
+  same_place: boolean;
 }
 
 export interface RaceDef {
@@ -399,6 +410,7 @@ export interface PublicPlayerCard {
   health: number;
   is_dead: boolean;
   is_imprisoned: boolean;
+  is_in_transit?: boolean;
   balance: number | null;
   current_place: string | null;
   same_place: boolean;

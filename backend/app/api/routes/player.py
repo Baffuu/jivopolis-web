@@ -11,7 +11,7 @@ from ...core.security import TelegramUser
 from ...db import get_db
 from ...db.models import User, UserAchievement
 from ...game_data import ACHIEVEMENTS, ITEMS, LIMITED_ITEMS, RACES, RESOURCES
-from ...services.notify_service import get_active_bot, tglog
+from ...services.notify_service import get_active_bot, telegram_photo_response, tglog
 from ...services.user_service import (
     eat_food,
     ensure_world_initialized,
@@ -126,29 +126,9 @@ async def get_player_photo(
 ) -> Response:
     """Serve user's Telegram photo_file_id or external URL safely."""
     target = await db.get(User, telegram_id)
-    if target is None or not target.photo_file_id:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фото не установлено")
-    pid = target.photo_file_id
-    if pid.startswith(("https://", "http://")):
-        return RedirectResponse(url=pid)
-    bot = get_active_bot()
-    if bot is None:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Бот не активен")
-    try:
-        file_info = await bot.get_file(pid)
-        if not file_info.file_path:
-            raise RuntimeError("Empty Telegram file path")
-        buf = await bot.download_file(file_info.file_path)
-        data = buf.read() if buf is not None else b""
-        if not data:
-            raise RuntimeError("Empty downloaded photo")
-        return Response(
-            content=data,
-            media_type="image/jpeg",
-            headers={"Cache-Control": "private, max-age=300"},
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фото недоступно") from exc
+    if target is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Игрок не найден")
+    return await telegram_photo_response(target.photo_file_id)
 
 
 @router.get("/inventory", response_model=list[InventoryEntryResponse])
@@ -276,6 +256,7 @@ async def leaderboard(
                 telegram_id=user.telegram_id,
                 nickname=user.nickname,
                 race=user.race,
+                photo_file_id=user.photo_file_id,
                 display_emoji=mask_emoji or user.race,
                 balance=user.balance,
                 level=user.level,

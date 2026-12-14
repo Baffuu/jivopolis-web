@@ -18,6 +18,7 @@ import {
   NearbyPlayer,
   OscarOverview,
   Player,
+  PlayerSearchHit,
   PublicPlayerCard,
   QuizAnswerResponse,
   QuizChallenge,
@@ -269,6 +270,8 @@ export const api = {
   // Social & P2P Interactions
   inspectPlayer: (targetId: number) =>
     request<PublicPlayerCard>(`/api/social/player/${targetId}`),
+  searchPlayers: (q: string) =>
+    request<PlayerSearchHit[]>(`/api/social/search?q=${encodeURIComponent(q)}`),
   transferMoney: (target_id: number, amount: number) =>
     request<ActionResultResponse>("/api/social/transfer", {
       method: "POST",
@@ -406,9 +409,10 @@ export const api = {
         dice_value: number;
         symbols: string[];
         total_win: number;
-        player_share: number;
-        clan_share: number;
-        cooldown_minutes: number;
+        jackpot: boolean;
+        clan_tax: number;
+        treasury_tax: number;
+        cooldown_seconds: number;
       };
       events: string[];
     }>("/api/clans/casino/spin", { method: "POST" }),

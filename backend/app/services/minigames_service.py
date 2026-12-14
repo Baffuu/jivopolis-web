@@ -13,13 +13,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import get_settings
-from ..db.models import ConsumedQuizNonce, User, UserCooldown
+from ..db.models import ConsumedQuizNonce, CryptoRate, User, UserCooldown
 from ..game_data import ITEMS, RESOURCES, TRAM_ROUTE
 from ..game_data.quizzes import COUNTRIES_AND_CAPITALS
 from .life_service import advance_daily_quest, record_life_event
 from .user_service import (
     add_inventory_item,
-    compute_level,
+    award_xp,
     ensure_world_initialized,
     format_achievement_events,
     get_inventory_map,
@@ -274,8 +274,7 @@ async def go_mining(db: AsyncSession, player: User) -> tuple[User, list[str]]:
             loot.append(f"{res.ru_name} x{amount}")
 
     points = random.randint(2, 4)
-    player.xp += points
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, points)
 
     events = (
         [f"⛏ Добыча в шахте: {', '.join(loot)} (+{points} XP)"]
@@ -320,8 +319,7 @@ async def process_resources(db: AsyncSession, player: User) -> tuple[User, list[
         )
 
     points = random.randint(1, 2)
-    player.xp += points
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, points)
     events.insert(0, f"🏭 Переработано 100 булыжника: {', '.join(parts)} (+{points} XP)")
 
     await db.commit()
@@ -365,8 +363,7 @@ async def go_fishing(db: AsyncSession, player: User) -> tuple[User, list[str]]:
                 )
 
     points = random.randint(1, 2)
-    player.xp += points
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, points)
 
     header = (
         f"🎣 Улов: {', '.join(caught)} (+{points} XP)"
@@ -477,8 +474,7 @@ async def pull_fishing_qte(
                 )
 
     points = random.randint(1, 3)
-    player.xp += points
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, points)
     header = (
         f"🎣 Удачная подсечка! Улов: {', '.join(caught)} (+{points} XP)"
         if caught
@@ -640,15 +636,13 @@ async def answer_quiz(
             player.balance += 15
             bonus_xp = 1 if player.race == "🦉" else 0
             if bonus_xp:
-                player.xp += bonus_xp
-                player.level = compute_level(player.xp)
+                await award_xp(db, player, bonus_xp)
                 events = ["✅ Верно! Получено +$15 (+1 XP совы)"]
             else:
                 events = ["✅ Верно! Получено +$15"]
         else:
             xp_gain = 5 if player.race == "🦉" else 4
-            player.xp += xp_gain
-            player.level = compute_level(player.xp)
+            await award_xp(db, player, xp_gain)
             events = [f"✅ Верно! Получено +{xp_gain} XP"]
         await advance_daily_quest(db, player.telegram_id, "work_shift", 1)
     else:
@@ -835,33 +829,35 @@ async def visit_special_location(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Нужно ${fee} за медосмотр")
         player.balance -= fee
         player.health = min(100, player.health + 20)
-        player.xp += 1
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 1)
         fee_note = "бесплатно по льготе" if fee == 0 else f"за ${fee}"
         msg = f"🩺 Вы прошли медосмотр {fee_note}: +20 ❤️, +1 XP!"
     elif location_key == "history_museum":
-        if player.current_place != "Историческая":
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Музей находится на остановке Историческая")
+        if player.current_place not in ("Историческая", "Живополисский музей"):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Музей находится на остановках Историческая и Живополисский музей")
         await _check_and_set_cooldown(db, player.telegram_id, "visit_history_museum", 45 * 60)
-        player.xp += 2
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 2)
         fact = random.choice(MUSEUM_LORE_FACTS)
         msg = f"🏛 {fact} (+2 XP)"
     elif location_key == "exchange_center":
         if player.current_place != "Площадь Админов":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Биржа находится на Площади Админов")
         await _check_and_set_cooldown(db, player.telegram_id, "visit_exchange_center", 30 * 60)
-        world = await ensure_world_initialized(db)
-        player.xp += 1
-        player.level = compute_level(player.xp)
-        trend = "📈 курс держится уверенно" if world.crypto_price >= 50 else "📉 аналитики ждут отскока"
-        msg = f"📊 Бюллетень биржи: 1 ЖВК = ${world.crypto_price} ({trend}). +1 XP"
+        rates = (await db.execute(select(CryptoRate).order_by(CryptoRate.crypto_key))).scalars().all()
+        await award_xp(db, player, 1)
+        if rates:
+            primary = rates[0]
+            prev = primary.prev_value or primary.current_value
+            trend = "📈 рост" if primary.current_value >= prev else "📉 коррекция"
+            summary = ", ".join(f"{r.crypto_key.upper()}: ${r.current_value}" for r in rates[:3])
+            msg = f"📊 Бюллетень биржи ({trend}): {summary}. +1 XP"
+        else:
+            msg = "📊 Бюллетень биржи: торги открыты, +1 XP"
     elif location_key == "admin_street":
         if player.current_place != "Админская улица":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Прогулка доступна на Админской улице")
         await _check_and_set_cooldown(db, player.telegram_id, "visit_admin_street", 30 * 60)
-        player.xp += 1
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 1)
         msg = f"{random.choice(DEV_QUOTES)} (+1 XP)"
     else:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Локация не найдена")

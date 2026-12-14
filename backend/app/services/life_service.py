@@ -10,7 +10,7 @@ from ..db.models import DailyQuestState, LifeEvent, User, UserCooldown, UserHome
 from ..game_data import HELLOS, ITEMS, RANDOM_TEXTS, RESOURCES
 from .user_service import (
     add_inventory_item,
-    compute_level,
+    award_xp,
     get_inventory_map,
 )
 
@@ -149,8 +149,7 @@ async def claim_daily_quest(
     qdef = _QUEST_MAP[quest_key]
     row.claimed = True
     player.balance += qdef["reward_money"]
-    player.xp += qdef["reward_xp"]
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, qdef["reward_xp"])
 
     parts = [f"+${qdef['reward_money']}", f"+{qdef['reward_xp']} XP"]
     if qdef["reward_item"]:
@@ -240,8 +239,7 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
     if roll <= 32:
         cash = int(random.randint(12, 34) * cat_bonus)
         player.balance += cash
-        player.xp += 1
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 1)
         lines = [
             f"🪙 На остановке «{player.current_place}» вы помогли донести сумки и получили +${cash} (+1 XP)!",
             f"🗞 У киоска вы нашли забытую сдачу под лавочкой: +${cash} (+1 XP)!",
@@ -266,8 +264,7 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
             found_key = "apple"
             item_label = f"{ITEMS['apple'].emoji} {ITEMS['apple'].ru_name}"
         await add_inventory_item(db, player.telegram_id, found_key, 1)
-        player.xp += 1
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 1)
         events.append(
             f"🔎 Осматривая район «{player.current_place}», вы нашли: {item_label} (+1 XP)!"
         )
@@ -276,37 +273,33 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
         prev = player.health
         player.health = min(100, player.health + hp_gain)
         actual = player.health - prev
-        player.xp += 2
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 2)
         events.append(
             f"🐱 Вы погладили дворового кота на «{player.current_place}». На душе теплее (+{actual} ❤️, +2 XP)!"
         )
     elif roll <= 90:
-        if has_gun or has_gun or has_vest:
+        if has_gun or has_vest:
             prize = random.randint(20, 48)
             player.balance += prize
-            player.xp += 2
-            player.level = compute_level(player.xp)
+            await award_xp(db, player, 2)
             gear_txt = "пистолет" if has_gun else "бронежилет"
             events.append(
                 f"🕶 К вам пристал уличный енот-рэкетир, но увидел {gear_txt} и поспешно откупился: +${prize} (+2 XP)!"
             )
         elif player.race == "🐱" and random.random() < 0.5:
-            player.xp += 2
+            await award_xp(db, player, 2)
             events.append("😼 Гопники попытались стрельнуть мелочь, но кошачья грация увела вас дворами (+2 XP)!")
         else:
             steal = min(player.balance, random.randint(5, 18))
             player.balance -= steal
-            player.xp += 1
-            player.level = compute_level(player.xp)
+            await award_xp(db, player, 1)
             events.append(
                 f"🦝 Из кустов выскочил Большой Шлёпа, потребовал на макароны и унёс ${steal} (+1 XP за опыт жизни)."
             )
     else:
         jack = int(random.randint(55, 115) * cat_bonus)
         player.balance += jack
-        player.xp += 3
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 3)
         events.append(f"🎟 Старый лотерейный билет под фонарём оказался выигрышным: +${jack}, +3 XP!")
 
     await advance_daily_quest(db, player.telegram_id, "street_life", 1)
@@ -510,8 +503,7 @@ async def build_or_upgrade_home(
         home.district = player.current_place
         msg = f"🛠 Дом улучшен до уровня {target_level}: «{tier['name']}»!"
 
-    player.xp += 5
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, 5)
     record_life_event(db, player.telegram_id, "life", msg)
     await db.commit()
     await db.refresh(player)
@@ -581,8 +573,7 @@ async def cook_home_recipe(
     out_qty = recipe["output_qty"] + (1 if home.level >= 3 else 0)
     await add_inventory_item(db, player.telegram_id, recipe["output"], out_qty)
     out_def = ITEMS[recipe["output"]]
-    player.xp += 2
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, 2)
     await advance_daily_quest(db, player.telegram_id, "citizen_pulse", 1)
     msg = f"🍳 Приготовлено на домашней кухне: {out_def.emoji} {out_def.ru_name} x{out_qty} (+2 XP)"
     record_life_event(db, player.telegram_id, "life", msg)
@@ -722,8 +713,7 @@ async def fight_arena(
     if won:
         reward = challenger["reward"]
         player.balance += reward
-        player.xp += challenger["xp"]
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, challenger["xp"])
         player.last_fight_at = now
         events.append(
             f"🥊 Победа над «{challenger['name']}»! Приз: +${reward}, +{challenger['xp']} XP"
@@ -742,8 +732,7 @@ async def fight_arena(
         if inv.get("vest", 0) > 0:
             dmg = max(4, dmg // 2)
         player.health = max(5, player.health - dmg)
-        player.xp += 1
-        player.level = compute_level(player.xp)
+        await award_xp(db, player, 1)
         player.last_fight_at = now
         events.append(
             f"😵 Соперник «{challenger['name']}» оказался хитрее (-{dmg} ❤️, +1 XP за стойкость)"

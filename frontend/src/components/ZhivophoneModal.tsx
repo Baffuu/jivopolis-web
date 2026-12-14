@@ -33,6 +33,7 @@ import {
   LeaderboardEntry,
   MarketListingEntry,
   Player,
+  PlayerSearchHit,
   RaceDef,
   ReferralsInfo,
   ShopInfo,
@@ -202,6 +203,9 @@ export function ZhivophoneModal({
   const [achCategory, setAchCategory] = useState("all");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [bazaarSearch, setBazaarSearch] = useState("");
+  const [playerQuery, setPlayerQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<PlayerSearchHit[] | null>(null);
+  const [searchingPlayers, setSearchingPlayers] = useState(false);
   const [sfxOn, setSfxOn] = useState<boolean>(() => isSfxEnabled());
   const [busy, setBusy] = useState(false);
   const [spinning, setSpinning] = useState(false);
@@ -935,40 +939,135 @@ export function ZhivophoneModal({
             </div>
           )}
 
-          {/* LEADERS */}
+          {/* LEADERS + PLAYER SEARCH */}
           {app === "leaders" && (
-            <div className="space-y-2">
-              {leaderboard.map((entry, idx) => (
+            <div className="space-y-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const q = playerQuery.trim();
+                  if (!q) {
+                    setSearchResults(null);
+                    return;
+                  }
+                  setSearchingPlayers(true);
+                  void api
+                    .searchPlayers(q)
+                    .then(setSearchResults)
+                    .catch(() => setSearchResults([]))
+                    .finally(() => setSearchingPlayers(false));
+                }}
+                className="flex gap-2"
+              >
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-[#9aa0b4] absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={playerQuery}
+                    onChange={(e) => {
+                      setPlayerQuery(e.target.value);
+                      if (!e.target.value.trim()) setSearchResults(null);
+                    }}
+                    placeholder="Найти жителя по нику или ID…"
+                    className="w-full lantern-inset rounded-xl pl-9 pr-3 py-2 text-xs text-[#f4efe6]"
+                  />
+                </div>
                 <button
-                  key={entry.telegram_id}
-                  onClick={() => onInspectPlayer(entry.telegram_id)}
-                  className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between text-left"
+                  type="submit"
+                  disabled={searchingPlayers}
+                  className="tactile-btn rounded-xl bg-[#efb15c] text-[#0e1017] font-bold px-3 py-2 text-xs"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-5 text-center text-xs font-mono-num font-bold text-[#9aa0b4] shrink-0">
-                      {idx + 1}
-                    </span>
-                    <PlayerAvatar
-                      race={entry.race}
-                      displayEmoji={entry.display_emoji}
-                      alt={entry.nickname}
-                      sizeClass="h-9 w-9"
-                      borderClass="border border-white/10"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#f4efe6] truncate">
-                        {entry.nickname}
-                      </div>
-                      <div className="text-[11px] text-[#9aa0b4]">
-                        Уровень {entry.level} · нажми для паспорта
+                  {searchingPlayers ? "…" : "Найти"}
+                </button>
+              </form>
+
+              {searchResults !== null ? (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-[11px] text-[#9aa0b4]">
+                    <span>Результаты поиска ({searchResults.length})</span>
+                    <button
+                      onClick={() => {
+                        setPlayerQuery("");
+                        setSearchResults(null);
+                      }}
+                      className="text-[#efb15c] font-semibold"
+                    >
+                      К топу
+                    </button>
+                  </div>
+                  {searchResults.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-[#9aa0b4]">
+                      Жители не найдены
+                    </div>
+                  ) : (
+                    searchResults.map((hit) => (
+                      <button
+                        key={hit.telegram_id}
+                        onClick={() => onInspectPlayer(hit.telegram_id)}
+                        className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between text-left"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <PlayerAvatar
+                            race={hit.race}
+                            displayEmoji={hit.display_emoji}
+                            photoFileId={hit.photo_file_id}
+                            telegramId={hit.telegram_id}
+                            alt={hit.nickname}
+                            sizeClass="h-9 w-9"
+                            borderClass="border border-white/10"
+                          />
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-[#f4efe6] truncate">
+                              {hit.nickname}
+                            </div>
+                            <div className="text-[11px] text-[#9aa0b4]">
+                              Ур.{hit.level} · ID {hit.telegram_id}
+                              {hit.same_place ? " · рядом" : ""}
+                            </div>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-bold text-[#7ecba1] shrink-0">
+                          Паспорт →
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : (
+                leaderboard.map((entry, idx) => (
+                  <button
+                    key={entry.telegram_id}
+                    onClick={() => onInspectPlayer(entry.telegram_id)}
+                    className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between text-left"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-5 text-center text-xs font-mono-num font-bold text-[#9aa0b4] shrink-0">
+                        {idx + 1}
+                      </span>
+                      <PlayerAvatar
+                        race={entry.race}
+                        displayEmoji={entry.display_emoji}
+                        photoFileId={entry.photo_file_id}
+                        telegramId={entry.telegram_id}
+                        alt={entry.nickname}
+                        sizeClass="h-9 w-9"
+                        borderClass="border border-white/10"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-[#f4efe6] truncate">
+                          {entry.nickname}
+                        </div>
+                        <div className="text-[11px] text-[#9aa0b4]">
+                          Уровень {entry.level} · нажми для паспорта
+                        </div>
                       </div>
                     </div>
-                  </div>
-                  <span className="font-mono-num font-bold text-sm text-[#efb15c] shrink-0">
-                    ${entry.balance.toLocaleString("ru-RU")}
-                  </span>
-                </button>
-              ))}
+                    <span className="font-mono-num font-bold text-sm text-[#efb15c] shrink-0">
+                      ${entry.balance.toLocaleString("ru-RU")}
+                    </span>
+                  </button>
+                ))
+              )}
             </div>
           )}
 
@@ -1255,7 +1354,7 @@ export function ZhivophoneModal({
                 </div>
                 <div className="flex items-center justify-between text-[11px] pt-1 border-t border-white/5">
                   <span className="text-[#7ecba1]">
-                    Скупка на Рынке: ×{worldState.market_sell_coef ?? 1.5}
+                    Скупка на Рынке: ÷{worldState.market_sell_coef ?? 1.5} (~67% цены)
                   </span>
                   <span className="text-sky-200">
                     {worldState.seasonal_mode === "winter" ? "❄️ Зимний сезон" : "☀️ Тёплый сезон"}
@@ -1331,14 +1430,51 @@ export function ZhivophoneModal({
                 )}
               </div>
 
+              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                <div className="text-xs font-bold text-[#f4efe6]">🌐 Официальные чаты Живополиса</div>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {(() => {
+                    const raceChats: Record<string, { label: string; url: string }> = {
+                      "🐱": { label: "🐱 Расовый чат Котов", url: "https://t.me/joinchat/mWs48dy5cAo1ZmEy" },
+                      "🐶": { label: "🐶 Расовый чат Собак", url: "https://t.me/joinchat/yQ8X_uD1MydmNWIy" },
+                      "🦝": { label: "🦝 Расовый чат Енотов", url: "https://t.me/joinchat/vuVCKuUIB2gxZTYy" },
+                      "🐸": { label: "🐸 Расовый чат Жаб", url: "https://t.me/joinchat/ACneINZ0hl43YTUy" },
+                      "🦉": { label: "🦉 Расовый чат Сов", url: "https://t.me/joinchat/nCt9oB_cX8I3NzMy" },
+                    };
+                    const myRaceChat = raceChats[player.race];
+                    const links = [
+                      ...(myRaceChat ? [myRaceChat] : []),
+                      { label: "💬 Основной чат Живополиса", url: "https://t.me/chatzhivopolisa" },
+                      { label: "💰 Рынок и обмены", url: "https://t.me/jivopolis_bazar" },
+                      { label: "🎰 Игровой клуб", url: "https://t.me/+2UuPwVyac6lkYjRi" },
+                      { label: "📝 Приёмная идей (@zhivolab)", url: "https://t.me/zhivolab" },
+                      { label: "💣 Чат для флуда", url: "https://t.me/jivopolis_flood" },
+                      { label: "😼 Посольство в Котостане", url: "https://t.me/posolstvo_jivopolis_in_kotostan" },
+                    ];
+                    return links.map((ch) => (
+                      <a
+                        key={ch.url}
+                        href={ch.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="tactile-btn rounded-xl bg-black/30 hover:bg-white/[0.06] border border-white/10 px-3 py-2 flex items-center justify-between text-xs text-[#f4efe6]"
+                      >
+                        <span className="font-semibold">{ch.label}</span>
+                        <span className="text-[11px] text-[#7ecba1]">Открыть →</span>
+                      </a>
+                    ));
+                  })()}
+                </div>
+              </div>
+
               <div className="rounded-2xl lantern-inset p-3.5 space-y-2 text-xs">
                 <div className="font-bold text-[#f4efe6]">⚡ Команды и инлайн-фишки:</div>
                 <ul className="space-y-1 text-[11px] text-[#9aa0b4]">
                   <li>• <code>@{botUsername || "бот"} $100</code> — отправить денежный чек в любой чат</li>
-                  <li>• <code>@{botUsername || "бот"} %50</code> — продать (или <code>%0</code> — подарить) предмет</li>
+                  <li>• <code>@{botUsername || "бот"} %50 [-b]</code> — продать (или <code>%0</code> — подарить) предмет</li>
                   <li>• <code>/photo</code> в ЛС боту — фото на визитку, <code>/clan_photo</code> — герб клана</li>
                   <li>• Стикеры в клане: <code>📦</code> <code>🖥</code> <code>💊</code> <code>🔫</code> <code>🧪</code> и <code>🎰</code></li>
-                  <li>• Чат-триггеры (если включены в Паспорте): <code>пинг</code>, <code>баланс</code>, <code>передать 50</code>, <code>пожертвовать 100</code></li>
+                  <li>• Чат-триггеры: <code>живополис А или Б</code>, <code>пинг</code>, <code>баланс</code>, <code>передать 50</code></li>
                 </ul>
               </div>
 

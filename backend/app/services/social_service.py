@@ -12,7 +12,7 @@ from .life_service import advance_daily_quest, record_life_event
 from .notify_service import notify_player_if_enabled
 from .user_service import (
     add_inventory_item,
-    compute_level,
+    award_xp,
     format_achievement_events,
     get_inventory_map,
     increment_achievement_progress,
@@ -54,6 +54,7 @@ async def get_player_card(
             "health": target.health,
             "is_dead": target.health < 1,
             "is_imprisoned": False,
+            "is_in_transit": False,
             "balance": None,
             "current_place": None,
             "same_place": target.current_place == viewer.current_place,
@@ -70,6 +71,11 @@ async def get_player_card(
     inviter = await db.get(User, target.inviter_id) if target.inviter_id else None
     prison_until = _ensure_aware(target.prison_until)
     in_prison = prison_until is not None and prison_until > _utc_now()
+    in_transit = bool(
+        target.travel_destination
+        and target.travel_finishes_at
+        and _ensure_aware(target.travel_finishes_at) > _utc_now()
+    )
     display_emoji = (
         ITEMS[target.mask_item_key].emoji
         if target.mask_item_key and target.mask_item_key in ITEMS
@@ -89,6 +95,7 @@ async def get_player_card(
         "health": target.health,
         "is_dead": target.health < 1,
         "is_imprisoned": in_prison,
+        "is_in_transit": in_transit,
         "balance": target.balance,
         "current_place": target.current_place,
         "same_place": target.current_place == viewer.current_place,
@@ -192,8 +199,7 @@ async def heal_or_resurrect_player(
     if was_dead:
         revive_hp = random.randint(55, 100)
         target.health = revive_hp
-        medic.xp += 5
-        medic.level = compute_level(medic.xp)
+        await award_xp(db, medic, 5)
         unlocked.extend(await unlock_achievement(db, medic, "rescue_achieve"))
         unlocked.extend(await increment_achievement_progress(db, medic, "heal_achieve", 1))
         events = [f"💊 Вы воскресили {target.nickname} (теперь {revive_hp} ❤️, +5 XP)!"]
@@ -202,8 +208,7 @@ async def heal_or_resurrect_player(
     else:
         heal_amt = min(100 - target.health, random.randint(25, 65))
         target.health += heal_amt
-        medic.xp += 3
-        medic.level = compute_level(medic.xp)
+        await award_xp(db, medic, 3)
         unlocked.extend(await increment_achievement_progress(db, medic, "heal_achieve", 1))
         events = [f"🩺 Вы вылечили {target.nickname} (+{heal_amt} ❤️, +3 XP)!"]
         record_life_event(db, medic.telegram_id, "social", events[0])
@@ -245,6 +250,11 @@ async def attack_other_player(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нельзя добивать игрока без сознания")
 
     now = _utc_now()
+    if target.travel_destination and target.travel_finishes_at and _ensure_aware(target.travel_finishes_at) > now:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Цель сейчас находится в пути")
+    if target.prison_until and _ensure_aware(target.prison_until) > now:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Игрок находится под охраной в тюрьме")
+
     cd = (
         await db.execute(
             select(UserCooldown).where(
@@ -361,3 +371,36 @@ async def get_referrals_info(db: AsyncSession, player: User) -> dict[str, Any]:
             for r in rows
         ],
     }
+
+
+async def search_players(
+    db: AsyncSession, viewer: User, query_text: str, limit: int = 15
+) -> list[dict[str, Any]]:
+    clean = query_text.strip()
+    if not clean:
+        return []
+    stmt = select(User).where(User.is_banned.is_(False))
+    if clean.isdigit():
+        stmt = stmt.where(User.telegram_id == int(clean))
+    else:
+        stmt = stmt.where(User.nickname.ilike(f"%{clean}%"))
+    rows = (await db.execute(stmt.order_by(desc(User.level), desc(User.balance)).limit(limit))).scalars().all()
+    out: list[dict[str, Any]] = []
+    for u in rows:
+        mask_emoji = (
+            ITEMS[u.mask_item_key].emoji
+            if u.mask_item_key and u.mask_item_key in ITEMS
+            else None
+        )
+        out.append(
+            {
+                "telegram_id": u.telegram_id,
+                "nickname": u.nickname,
+                "race": u.race,
+                "display_emoji": mask_emoji or u.race,
+                "photo_file_id": u.photo_file_id,
+                "level": u.level,
+                "same_place": u.current_place == viewer.current_place if u.profile_type == "public" else False,
+            }
+        )
+    return out

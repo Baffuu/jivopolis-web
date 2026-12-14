@@ -406,15 +406,34 @@ async def test_legacy_clan_full_lifecycle(
     assert sold_b.status_code == 200
     assert sold_b.json()["clan"]["balance"] == bal_before_sell + 750
 
-    # Clan GameClub spin 50/50 split on roll=64 ($150 total -> +75 player, +75 clan)
-    monkeypatch.setattr("random.randint", lambda a, b: 64)
+    # Clan GameClub spin ($10 bet: +$5 clan, +$5 city treasury; jackpot pays 225..275 from treasury + achievements)
+    monkeypatch.setattr("random.randint", lambda a, b: 250 if b == 275 else 64)
     before_p = sold_b.json()["player"]["balance"]
     before_c = sold_b.json()["clan"]["balance"]
     sp = await client.post("/api/clans/casino/spin", headers=h_lead)
     assert sp.status_code == 200
-    assert sp.json()["spin"]["total_win"] == 150
-    assert sp.json()["player"]["balance"] == before_p + 75
-    assert sp.json()["clan"]["balance"] == before_c + 75
+    assert sp.json()["spin"]["total_win"] == 250
+    assert sp.json()["spin"]["jackpot"] is True
+    assert sp.json()["player"]["balance"] == before_p - 10 + 250 + 50  # +50 from luck_achieve
+    assert sp.json()["player"]["total_jackpots"] == 1
+    assert sp.json()["clan"]["balance"] == before_c + 5
+
+    # Clan photo URL redirect endpoint & settings game_timeout up to 300s
+    c_photo = await client.patch(
+        "/api/clans/profile",
+        headers=h_lead,
+        json={"game_timeout": 180, "photo_file_id": "https://example.com/clan.jpg"},
+    )
+    assert c_photo.status_code == 200
+    assert c_photo.json()["clan"]["game_timeout"] == 180
+    ph_res = await client.get(f"/api/clans/photo/{clan_id}")
+    assert ph_res.status_code in (302, 307)
+    assert ph_res.headers["location"] == "https://example.com/clan.jpg"
+
+    # Filter toggle for newly added legacy filter 'dice'
+    flt2 = await client.patch("/api/clans/filters", headers=h_lead, json={"filter_key": "dice", "enabled": True})
+    assert flt2.status_code == 200
+    assert flt2.json()["clan"]["filters"]["dice"] is True
 
     # Withdraw up to 50% + cooldown enforcement
     half = sp.json()["clan"]["balance"] // 2
@@ -522,6 +541,32 @@ async def test_world_economy_tickets_bazaar_locations_and_account(
     assert med.status_code == 200
     assert med.json()["player"]["health"] == 70
 
+    # Visit exchange_center (no longer crashes with missing WorldState.crypto_price!)
+    async with session_factory() as db:
+        u1 = await db.get(User, 600201)
+        assert u1 is not None
+        u1.current_place = "Площадь Админов"
+        await db.commit()
+    exc_visit = await client.post("/api/activities/visit/exchange_center", headers=h1)
+    assert exc_visit.status_code == 200
+    assert "биржи" in exc_visit.json()["events"][0].lower()
+
+    # Initial chronicle LifeEvent + Search endpoint + attack guard when target is in transit
+    feed_h1 = (await client.get("/api/life/feed", headers=h1)).json()
+    assert any("Вокзальной" in ev["text"] for ev in feed_h1["chronicle"])
+    search_res = (await client.get("/api/social/search?q=Скуп", headers=h1)).json()
+    assert any(hit["telegram_id"] == 600202 for hit in search_res)
+    async with session_factory() as db:
+        u2 = await db.get(User, 600202)
+        assert u2 is not None
+        await add_inventory_item(db, 600201, "gun", 1)
+        u2.travel_destination = "Ботаническая"
+        u2.travel_finishes_at = datetime.now(timezone.utc) + timedelta(minutes=2)
+        await db.commit()
+    atk_transit = await client.post("/api/social/attack", headers=h1, json={"target_id": 600202, "weapon_key": "gun"})
+    assert atk_transit.status_code == 400
+    assert "пути" in atk_transit.json()["detail"].lower()
+
     # Profile reset nick, clear bio, custom photo, nonick toggle, account deletion
     p1 = await client.patch(
         "/api/player/profile",
@@ -549,17 +594,21 @@ async def test_world_economy_tickets_bazaar_locations_and_account(
 @pytest.mark.asyncio
 async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
     life_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from backend.app.services.bot_ops_service import (
         bind_or_get_group_clan,
         buy_bot_inline_slot,
+        cancel_bot_inline_slot,
         check_clan_message_filter,
         claim_bot_cheque,
+        handle_chosen_inline_slot,
         handle_group_nonick_command,
         parse_cheque_query,
         parse_inline_slot_query,
         roll_group_gameclub_dice,
     )
+    from backend.app.services.user_service import award_xp
 
     assert parse_cheque_query("$250") == 250
     assert parse_cheque_query("hello") is None
@@ -567,6 +616,8 @@ async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
     assert parse_inline_slot_query("%75") == (75, False)
 
     assert check_clan_message_filter({"links": True}, {"links": True}) == "links"
+    assert check_clan_message_filter({"dice": True}, {"dice": True}) == "dice"
+    assert check_clan_message_filter({"join": True}, {"join": True}) == "join"
     assert check_clan_message_filter({"sticker": True}, {"links": True}) is None
 
     client, session_factory = life_client
@@ -581,23 +632,26 @@ async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
         assert u1 is not None and u2 is not None
         u1.balance = 500
         u1.level = 5
-        u1.nonick_cmds = True
-        u2.balance = 100
-        await add_inventory_item(db, 700101, "apple", 1)
+        u1.xp = 30
+        u1.nonick_cmds = False
+        u2.balance = 150
+        await add_inventory_item(db, 700101, "apple", 2)
         await db.commit()
 
-        # Bind Telegram group clan + roll GameClub 777 dice
+        # Bind Telegram group clan + roll GameClub 777 dice ($10 bet -> +5 clan, treasury payout + jackpot ach)
         clan, created, _ = await bind_or_get_group_clan(db, -100999888, "Чат Тест", u1)
         assert created is True
         clan.addon_gameclub = True
         await db.commit()
 
+        monkeypatch.setattr("random.randint", lambda a, b: 250 if b == 275 else a)
         handled, spin_txt = await roll_group_gameclub_dice(db, u1, -100999888, 64)
-        assert handled is True and "150" in spin_txt
+        assert handled is True and "250" in spin_txt
         await db.refresh(u1)
         await db.refresh(clan)
-        assert clan.balance == 75
-        assert u1.balance == 575
+        assert clan.balance == 5
+        assert u1.balance == 500 - 10 + 250 + 50  # +50 from luck_achieve
+        assert u1.total_jackpots == 1
 
         # Claim cheque once, double-claim rejected
         ok1, _ = await claim_bot_cheque(db, u2, "chk_hash_1", 700101, 50)
@@ -605,19 +659,42 @@ async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
         ok2, _ = await claim_bot_cheque(db, u2, "chk_hash_1", 700101, 50)
         assert ok2 is False
         await db.refresh(u2)
-        assert u2.balance == 150
+        assert u2.balance == 200
 
-        # Buy inline slot (%0 giveaway / %30 sale)
-        ok_slot, _ = await buy_bot_inline_slot(db, u2, "slot_hash_1", 700101, "apple", 30)
-        assert ok_slot is True
-        inv2 = await get_inventory_map(db, 700102)
-        assert inv2.get("apple", 0) >= 1
+        # Escrowed inline slot WITHOUT -b auto-publishes MarketListing & cancels/cleans up cleanly
+        esc_ok = await handle_chosen_inline_slot(db, u1, "slot_esc_1", "apple", 40, auto_list_bazaar=True)
+        assert esc_ok is True
+        mkt_items = (await client.get("/api/economy/market")).json()
+        assert any(m["seller_id"] == 700101 and m["price"] == 40 for m in mkt_items)
+        buy_esc, _ = await buy_bot_inline_slot(db, u2, "slot_esc_1", 700101, "apple", 40)
+        assert buy_esc is True
+        mkt_after = (await client.get("/api/economy/market")).json()
+        assert not any(m["seller_id"] == 700101 and m["price"] == 40 for m in mkt_after)
 
-        # nonick chatbot triggers
-        h_ping, msg_ping = await handle_group_nonick_command(db, u1, "пинг")
-        assert h_ping and "Понг" in msg_ping
-        h_or, msg_or = await handle_group_nonick_command(db, u1, "живополис или кофе или чай")
+        # Cancel escrowed slot restores item
+        assert await handle_chosen_inline_slot(db, u1, "slot_esc_2", "apple", 0, auto_list_bazaar=False) is True
+        assert (await cancel_bot_inline_slot(db, 700101, "slot_esc_2", 700101, "apple", 0))[0] is True
+
+        # Prefixed 'живополис ...' works EVEN when nonick_cmds=False + fixed _OR_RE ('живополис А или Б')
+        h_or, msg_or = await handle_group_nonick_command(db, u1, "живополис кофе или чай")
         assert h_or and ("кофе" in msg_or or "чай" in msg_or)
-        h_tr, _ = await handle_group_nonick_command(db, u1, "передать 25", reply_target_id=700102)
-        assert h_tr is True
+        h_pref_bal, msg_pref_bal = await handle_group_nonick_command(db, u1, "живополис мой баланс")
+        assert h_pref_bal and "Баланс" in msg_pref_bal
+
+        # Unprefixed triggers need nonick_cmds=True and block imprisoned players from trading
+        u1.nonick_cmds = True
+        await db.commit()
+        h_ping, msg_ping = await handle_group_nonick_command(db, u1, "пинг")
+        assert h_ping and "Аптайм" in msg_ping
+        u1.prison_until = datetime.now(timezone.utc) + timedelta(minutes=5)
+        await db.commit()
+        h_tr_blocked, msg_tr_blocked = await handle_group_nonick_command(db, u1, "передать 25", reply_target_id=700102)
+        assert h_tr_blocked and "тюрьме" in msg_tr_blocked.lower()
+
+        # Level-up notification helper
+        u2.xp = 0
+        u2.level = 0
+        await db.commit()
+        leveled = await award_xp(db, u2, 20)
+        assert leveled is True and u2.level >= 3
 

@@ -108,6 +108,8 @@ export function LocalActionModal({
   const [quizLeft, setQuizLeft] = useState(0);
   const [quizStreak, setQuizStreak] = useState(0);
   const autoTimeoutFiredRef = useRef(false);
+  const onAnswerQuizRef = useRef(onAnswerQuiz);
+  onAnswerQuizRef.current = onAnswerQuiz;
 
   // Interactive Fishing QTE state
   const [fishState, setFishState] = useState<
@@ -155,7 +157,7 @@ export function LocalActionModal({
         void (async () => {
           setBusy(true);
           try {
-            await onAnswerQuiz(quiz.token, "__timeout__");
+            await onAnswerQuizRef.current(quiz.token, "__timeout__");
             setQuizStreak(0);
           } finally {
             setQuiz(null);
@@ -167,7 +169,7 @@ export function LocalActionModal({
     tick();
     const id = window.setInterval(tick, 250);
     return () => window.clearInterval(id);
-  }, [quiz, onAnswerQuiz]);
+  }, [quiz]);
 
   // Fishing QTE window countdown
   useEffect(() => {

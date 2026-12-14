@@ -1,11 +1,12 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...db import get_db
-from ...db.models import User
+from ...db.models import Clan, User
+from ...services.notify_service import telegram_photo_response
 from ...services.clan_service import (
     build_clan_building,
     buy_clan_addon,
@@ -89,6 +90,17 @@ async def my_clan(
     db: AsyncSession = Depends(get_db),
 ) -> dict | None:
     return await get_clan_detail(db, player)
+
+
+@router.get("/photo/{clan_id}")
+async def clan_photo(
+    clan_id: int = Path(ge=-_MAX_ID, le=_MAX_ID),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    clan = await db.get(Clan, clan_id)
+    if clan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Клан не найден")
+    return await telegram_photo_response(clan.photo_file_id)
 
 
 @router.get("/{clan_id}")

@@ -1,5 +1,7 @@
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
+from fastapi import HTTPException, Response, status
+from fastapi.responses import RedirectResponse
 from loguru import logger
 
 from ..core.config import get_settings
@@ -66,3 +68,31 @@ async def tglog(text: str, tag: str = "") -> None:
         await bot.send_message(settings.log_chat_id, msg, disable_notification=True)
     except Exception as exc:
         logger.debug(f"tglog skipped: {exc}")
+
+
+async def telegram_photo_response(photo_file_id: str | None) -> Response:
+    """Serve a stored external URL redirect or Telegram file_id bytes cleanly."""
+    if not photo_file_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фото не установлено")
+    if photo_file_id.startswith(("https://", "http://")):
+        return RedirectResponse(url=photo_file_id)
+    bot = get_active_bot()
+    if bot is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Бот не активен")
+    try:
+        file_info = await bot.get_file(photo_file_id)
+        if not file_info.file_path:
+            raise RuntimeError("Empty Telegram file path")
+        buf = await bot.download_file(file_info.file_path)
+        data = buf.read() if buf is not None else b""
+        if not data:
+            raise RuntimeError("Empty downloaded photo")
+        return Response(
+            content=data,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, max-age=300"},
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Фото недоступно") from exc

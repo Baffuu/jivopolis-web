@@ -109,6 +109,7 @@ class LeaderboardEntryResponse(BaseModel):
     telegram_id: int
     nickname: str
     race: str
+    photo_file_id: str | None = None
     display_emoji: str
     balance: int
     level: int

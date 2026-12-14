@@ -315,7 +315,7 @@ export function BackpackModal({
                   </button>
                 )}
 
-                {selected.item_key === "car" && onOpenTransit && (
+                {selected.type === "car" && onOpenTransit && (
                   <button
                     onClick={() => {
                       onClose();

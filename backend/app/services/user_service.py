@@ -16,8 +16,8 @@ from ..db.models import (
     UserCooldown,
     WorldState,
 )
-from ..game_data import ACHIEVEMENTS, ITEMS, LEVEL_THRESHOLDS, RACES
-from .notify_service import notify_user_dm, tglog
+from ..game_data import ACHIEVEMENTS, ITEMS, LEVEL_DESCRIPTIONS, LEVEL_THRESHOLDS, RACES
+from .notify_service import notify_player_if_enabled, notify_user_dm, tglog
 
 
 def format_achievement_events(keys: list[str]) -> list[str]:
@@ -40,6 +40,24 @@ def compute_level(xp: int) -> int:
         else:
             break
     return level
+
+
+async def award_xp(db: AsyncSession, player: User, delta: int) -> bool:
+    """Add XP, update level, and record/DM a celebration on level-up."""
+    if delta <= 0:
+        return False
+    old_level = player.level
+    player.xp += delta
+    new_level = compute_level(player.xp)
+    player.level = new_level
+    if new_level > old_level:
+        perk = LEVEL_DESCRIPTIONS.get(new_level)
+        perk_note = f" Открыто: {perk}!" if perk else ""
+        msg = f"⭐ Поздравляем! Вы достигли {new_level} уровня в Живополисе!{perk_note}"
+        db.add(LifeEvent(user_id=player.telegram_id, category="life", text=msg))
+        await notify_player_if_enabled(player, msg)
+        return True
+    return False
 
 
 async def ensure_world_initialized(db: AsyncSession) -> WorldState:
@@ -120,16 +138,6 @@ async def register_user(
         inviter_id=valid_inviter_id,
     )
     db.add(user)
-    await db.commit()
-    await db.refresh(user)
-    await tglog(f"🦎 Новый житель: <b>{clean_nick}</b> (<code>{tg_user.id}</code>, {race})", "#user_signup")
-    if valid_inviter_id is not None:
-        await notify_user_dm(
-            valid_inviter_id,
-            f"👼 Житель <b>{clean_nick}</b> зарегистрировался по вашей ссылке! Вам начислен 📦 Лутбокс.",
-        )
-    return user
-    db.add(user)
     db.add(
         LifeEvent(
             user_id=tg_user.id,
@@ -139,6 +147,12 @@ async def register_user(
     )
     await db.commit()
     await db.refresh(user)
+    await tglog(f"🦎 Новый житель: <b>{clean_nick}</b> (<code>{tg_user.id}</code>, {race})", "#user_signup")
+    if valid_inviter_id is not None:
+        await notify_user_dm(
+            valid_inviter_id,
+            f"👼 Житель <b>{clean_nick}</b> зарегистрировался по вашей ссылке! Вам начислен 📦 Лутбокс.",
+        )
     return user
 
 
@@ -257,8 +271,7 @@ async def unlock_achievement(
         row.unlocked_at = datetime.now(timezone.utc)
 
     user.balance += ach_def.money_reward
-    user.xp += ach_def.xp_reward
-    user.level = compute_level(user.xp)
+    await award_xp(db, user, ach_def.xp_reward)
     if ach_def.special_reward:
         await add_inventory_item(db, user.telegram_id, ach_def.special_reward, 1)
 

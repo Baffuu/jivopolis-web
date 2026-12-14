@@ -10,25 +10,39 @@ from ..db.models import Clan, ClanBuildingState, User, UserCooldown
 from ..game_data import CLAN_BUILDINGS, ITEMS
 from .life_service import record_life_event
 from .notify_service import notify_user_dm, tglog
-from .user_service import add_inventory_item, compute_level, get_inventory_map, unequip_mask_if_empty
+from .user_service import (
+    add_inventory_item,
+    award_xp,
+    ensure_world_initialized,
+    format_achievement_events,
+    get_inventory_map,
+    increment_achievement_progress,
+    unequip_mask_if_empty,
+    unlock_achievement,
+)
 
 MINIMUM_PUBLIC_CLAN_LEVEL = 5
 CLAN_ADDON_COSTS = {"addon_location": 1200, "addon_gameclub": 700}
 CLAN_WITHDRAW_COOLDOWN = timedelta(hours=2)
 CLAN_CALL_COOLDOWN = timedelta(minutes=15)
-GAMECLUB_TIMEOUT_CHOICES = (5, 10, 15, 25, 45, 60)
+GAMECLUB_TIMEOUT_CHOICES = (5, 10, 15, 20, 30, 45, 60, 90, 300)
 
 CLAN_FILTER_LABELS: dict[str, str] = {
-    "links": "🔗 Ссылки и приглашения",
-    "bot_links": "🤖 Боты и Telegram-ссылки",
-    "forwards": "↪️ Пересланные сообщения",
-    "audio": "🎵 Аудиозаписи",
+    "sticker": "🧩 Стикеры",
+    "dice": "🎲 Кубики и автоматы",
+    "photo": "🖼 Фотографии и медиа",
     "voice": "🎙 Голосовые сообщения",
     "video": "🎬 Видео",
     "video_note": "⭕ Видеокружки",
-    "sticker": "🧩 Стикеры",
-    "photo": "🖼 Фотографии",
+    "audio": "🎵 Аудиозаписи",
     "document": "📎 Документы и GIF",
+    "location": "📍 Геопозиции",
+    "contact": "👤 Контакты",
+    "join": "🆕 Вход участников",
+    "leave": "🚪 Выход участников",
+    "links": "🔗 Ссылки и приглашения",
+    "bot_links": "🤖 Боты и Telegram-ссылки",
+    "forwards": "↪️ Пересланные сообщения",
     "commands": "⌨️ Слэш-команды",
 }
 
@@ -629,8 +643,7 @@ async def run_clan_patrol(
     player_gain = 30 + b_count * 5
     clan.balance += clan_gain
     player.balance += player_gain
-    player.xp += 2
-    player.level = compute_level(player.xp)
+    await award_xp(db, player, 2)
 
     bonus_note = ""
     if (clan.addon_location or b_count >= 2) and random.random() < 0.30:
@@ -741,9 +754,18 @@ async def sell_clan_addon(
 
 
 async def withdraw_clan_money(
-    db: AsyncSession, player: User, amount: int
+    db: AsyncSession,
+    player: User,
+    amount: int,
+    *,
+    allow_chat_admin: bool = False,
 ) -> tuple[User, dict[str, Any], list[str]]:
-    clan = await _require_clan_owner(db, player)
+    if allow_chat_admin and player.clan_id is not None:
+        clan = await db.get(Clan, player.clan_id)
+        if clan is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Клан не найден")
+    else:
+        clan = await _require_clan_owner(db, player)
     now = _utc_now()
     if clan.last_withdrawal_at is not None:
         ready = _ensure_aware(clan.last_withdrawal_at) + CLAN_WITHDRAW_COOLDOWN
@@ -821,8 +843,8 @@ async def edit_clan_profile(
             )
         clan.clan_type = clan_type
     if game_timeout is not None:
-        if game_timeout < 5 or game_timeout > 120:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Таймаут клуба: от 5 до 120 минут")
+        if game_timeout < 5 or game_timeout > 300:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Таймаут клуба: от 5 до 300 секунд")
         clan.game_timeout = game_timeout
     if clear_photo:
         clan.photo_file_id = None
@@ -942,8 +964,10 @@ async def spin_clan_gameclub(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Клан не найден")
     if not clan.addon_gameclub:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="В клане не подключён аддон «Игровой клуб»")
+    if player.balance < 10:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно $10 на ставку в клубе")
 
-    cooldown_minutes = max(5, clan.game_timeout or 10)
+    cooldown_seconds = max(5, min(300, clan.game_timeout or 10))
     now = _utc_now()
     cd = (
         await db.execute(
@@ -957,50 +981,69 @@ async def spin_clan_gameclub(
         rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Игровой автомат перезагружается: {rem // 60} мин. {rem % 60} сек.",
+            detail=f"Игровой автомат перезагружается: {rem} сек.",
         )
 
-    next_ready = now + timedelta(minutes=cooldown_minutes)
+    next_ready = now + timedelta(seconds=cooldown_seconds)
     if cd is None:
         db.add(UserCooldown(user_id=player.telegram_id, action_key="clan_gameclub", ready_at=next_ready))
     else:
         cd.ready_at = next_ready
 
-    # Classic 1..64 Telegram 🎰 slot math (value 64 = 777 jackpot, 1/22/43 = triples)
+    world = await ensure_world_initialized(db)
+    player.balance -= 10
+    clan.balance += 5
+    world.treasury += 5
+
     roll = random.randint(1, 64)
+    prize = 0
+    jackpot = False
     if roll == 64:
         symbols = ["7️⃣", "7️⃣", "7️⃣"]
-        total_win = 150
-    elif roll in (1, 22, 43):
-        sym = {1: "BAR", 22: "🍇", 43: "🍋"}[roll]
+        prize = random.randint(225, 275)
+        jackpot = True
+    elif roll in (22, 43):
+        sym = "🍇" if roll == 22 else "🍋"
         symbols = [sym, sym, sym]
-        total_win = 60
-    elif roll % 5 == 0:
-        symbols = ["🍒", "🍒", "🍋"]
-        total_win = 24
+        prize = random.randint(100, 125)
+    elif roll == 1:
+        symbols = ["BAR", "BAR", "BAR"]
+        prize = random.randint(50, 75)
     else:
         pool = ["BAR", "🍇", "🍋", "7️⃣"]
         a, b = random.sample(pool, 2)
         c = random.choice([x for x in pool if x != b])
         symbols = [a, b, c]
-        total_win = 0
 
-    player_share = 0
-    clan_share = 0
-    if total_win > 0:
-        player_share = total_win // 2
-        clan_share = total_win - player_share
-        player.balance += player_share
-        clan.balance += clan_share
-        player.xp += 1
-        player.level = compute_level(player.xp)
-        msg = (
-            f"🎰 [{' '.join(symbols)}] Джекпот клубом! +${total_win} "
-            f"(вам +${player_share}, в казну клана +${clan_share}, +1 XP)!"
-        )
-        record_life_event(db, player.telegram_id, "social", msg)
+    events: list[str] = []
+    if prize > 0:
+        if world.treasury < prize:
+            prize = 0
+            jackpot = False
+            events.append("😞 В казне игрового клуба не хватило средств на выплату выигрыша!")
+        else:
+            world.treasury -= prize
+            player.balance += prize
+            await award_xp(db, player, 1)
+            if jackpot:
+                player.total_jackpots += 1
+                events.append(f"🎊 [{' '.join(symbols)}] ДЖЕКПОТ КЛУБА! Выигрыш +${prize} (+1 XP)!")
+                record_life_event(
+                    db,
+                    None,
+                    "city",
+                    f"🎰 {player.nickname} сорвал джекпот +${prize} в клубе клана «{clan.name}»!",
+                )
+                events.extend(format_achievement_events(await unlock_achievement(db, player, "luck_achieve")))
+                events.extend(
+                    format_achievement_events(await increment_achievement_progress(db, player, "jackpot_achieve", 1))
+                )
+            else:
+                msg = f"🎰 [{' '.join(symbols)}] Выигрыш в клубе «{clan.name}»: +${prize} (+1 XP)!"
+                events.append(msg)
+                record_life_event(db, player.telegram_id, "social", msg)
     else:
-        msg = f"🎰 [{' '.join(symbols)}] Мимо! Следующая попытка через {cooldown_minutes} мин."
+        events.append(f"🎰 [{' '.join(symbols)}] Мимо! Ставка $10 (+5$ в казну клана). КД {cooldown_seconds}с.")
 
     await db.commit()
     await db.refresh(player)
@@ -1009,9 +1052,10 @@ async def spin_clan_gameclub(
     spin_payload = {
         "dice_value": roll,
         "symbols": symbols,
-        "total_win": total_win,
-        "player_share": player_share,
-        "clan_share": clan_share,
-        "cooldown_minutes": cooldown_minutes,
+        "total_win": prize,
+        "jackpot": jackpot,
+        "clan_tax": 5,
+        "treasury_tax": 5,
+        "cooldown_seconds": cooldown_seconds,
     }
-    return player, detail, spin_payload, [msg]
+    return player, detail, spin_payload, events

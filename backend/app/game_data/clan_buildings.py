@@ -18,7 +18,7 @@ CLAN_BUILDINGS: dict[str, ClanBuildingDef] = {
     "mail": ClanBuildingDef(
         key="mail",
         ru_name="📦 Почтовое отделение",
-        description="хороший способ обеспечивать всех участников клана лутбоксами еженедельно",
+        description="хороший способ обеспечивать всех участников клана лутбоксами ежедневно",
         price=700,
         upgrade_markup=100,
         max_level=50,

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Path
+from fastapi import APIRouter, Depends, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +12,7 @@ from ...services.social_service import (
     get_referrals_info,
     gift_item,
     heal_or_resurrect_player,
+    search_players,
     transfer_money,
 )
 from ..deps import get_active_player, get_current_player
@@ -93,6 +94,15 @@ async def social_attack(
         db, player, payload.target_id, payload.weapon_key
     )
     return ActionResultResponse(player=to_player_response(updated), events=events)
+
+
+@router.get("/search")
+async def social_search(
+    q: str = Query(min_length=1, max_length=64),
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    return await search_players(db, player, q)
 
 
 @router.get("/referrals")

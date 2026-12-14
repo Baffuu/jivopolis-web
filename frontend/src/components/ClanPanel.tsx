@@ -53,6 +53,7 @@ export function ClanPanel({
   const [editTimeout, setEditTimeout] = useState(10);
   const [editPhoto, setEditPhoto] = useState("");
   const [lastSpinInfo, setLastSpinInfo] = useState<string | null>(null);
+  const [clanPhotoFailed, setClanPhotoFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const loadData = async (clanIdToOpen?: number) => {
@@ -78,6 +79,7 @@ export function ClanPanel({
   }, [initialClanId, player.clan_id]);
 
   useEffect(() => {
+    setClanPhotoFailed(false);
     if (!selectedClan) return;
     setEditName(selectedClan.name);
     setEditDesc(selectedClan.description ?? "");
@@ -134,11 +136,25 @@ export function ClanPanel({
         <div className="space-y-3">
           <div className="rounded-2xl lantern-inset p-4 space-y-2">
             <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="text-base font-extrabold text-[#f4efe6] flex items-center gap-1.5">
-                  <Crown className="w-4 h-4 text-[#efb15c]" />
-                  <span>{selectedClan.name}</span>
-                </div>
+              <div className="flex items-start gap-3 min-w-0">
+                {selectedClan.photo_file_id && !clanPhotoFailed && (
+                  <img
+                    src={
+                      selectedClan.photo_file_id.startsWith("http://") ||
+                      selectedClan.photo_file_id.startsWith("https://")
+                        ? selectedClan.photo_file_id
+                        : `/api/clans/photo/${selectedClan.clan_id}`
+                    }
+                    alt={selectedClan.name}
+                    onError={() => setClanPhotoFailed(true)}
+                    className="h-12 w-12 rounded-xl object-cover border border-[#efb15c]/40 shrink-0"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="text-base font-extrabold text-[#f4efe6] flex items-center gap-1.5">
+                    <Crown className="w-4 h-4 text-[#efb15c] shrink-0" />
+                    <span className="truncate">{selectedClan.name}</span>
+                  </div>
                 <div className="text-[11px] text-[#7ecba1]">
                   Штаб: {selectedClan.hq_place ?? "Не выбран"}
                   {selectedClan.hq_place ? `, д. ${selectedClan.address ?? 1}` : ""}
@@ -158,6 +174,7 @@ export function ClanPanel({
                 {selectedClan.description && (
                   <p className="text-xs text-[#9aa0b4] mt-1">{selectedClan.description}</p>
                 )}
+                </div>
               </div>
               <div className="text-right font-mono-num shrink-0">
                 <div className="text-xs text-[#9aa0b4]">Казна</div>
@@ -233,10 +250,10 @@ export function ClanPanel({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[#efb15c] flex items-center gap-1.5">
                       <Dices className="w-4 h-4" />
-                      <span>Игровой клуб клана (50/50 с казной)</span>
+                      <span>Игровой клуб ($10: +$5 клану и +$5 городу)</span>
                     </span>
                     <span className="text-[10px] text-[#9aa0b4]">
-                      КД {selectedClan.game_timeout ?? 10}м
+                      КД {selectedClan.game_timeout ?? 10}с
                     </span>
                   </div>
                   {lastSpinInfo && (
@@ -245,7 +262,7 @@ export function ClanPanel({
                     </div>
                   )}
                   <button
-                    disabled={busy || player.is_dead || player.is_imprisoned}
+                    disabled={busy || player.is_dead || player.is_imprisoned || player.balance < 10}
                     onClick={() =>
                       void run(async () => {
                         const res = await api.spinClanCasino();
@@ -255,7 +272,7 @@ export function ClanPanel({
                     }
                     className="tactile-btn w-full rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-2 text-xs"
                   >
-                    🎰 Крутить автомат клуба
+                    🎰 Крутить автомат клуба ($10)
                   </button>
                 </div>
               )}
@@ -422,9 +439,9 @@ export function ClanPanel({
                           onChange={(e) => setEditTimeout(Number(e.target.value))}
                           className="rounded-lg bg-black/60 border border-white/10 px-2 py-1 text-[#f4efe6]"
                         >
-                          {[5, 10, 15, 25, 45, 60].map((m) => (
-                            <option key={m} value={m}>
-                              КД клуба: {m} мин
+                          {[5, 10, 15, 20, 30, 45, 60, 90, 300].map((s) => (
+                            <option key={s} value={s}>
+                              КД клуба: {s} сек.
                             </option>
                           ))}
                         </select>
