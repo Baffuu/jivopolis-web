@@ -146,7 +146,7 @@ export function TransitModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
           <div>

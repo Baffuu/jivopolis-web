@@ -29,7 +29,7 @@ if ([string]::IsNullOrWhiteSpace($botToken)) {
     exit 1
 }
 
-# Search PATH and standard winget / Program Files install paths for cloudflared
+# Search PATH and standard winget / Program Files install paths for optional cloudflared fallback
 $cfExe = (Get-Command cloudflared -ErrorAction SilentlyContinue).Source
 if (-not $cfExe) {
     foreach ($candidate in @(
@@ -42,12 +42,6 @@ if (-not $cfExe) {
             break
         }
     }
-}
-
-if (-not $cfExe) {
-    Write-Host "Не найден cloudflared. Установите одной командой:" -ForegroundColor Yellow
-    Write-Host "  winget install Cloudflare.cloudflared" -ForegroundColor Cyan
-    exit 1
 }
 
 if ($ResetTestDb) {
@@ -72,35 +66,93 @@ if (-not $SkipBuild) {
 }
 
 $logFile = Join-Path $env:TEMP "jivopolis_cloudflared.log"
-if (Test-Path $logFile) { Remove-Item $logFile -Force }
-
-Write-Host "Используем: $cfExe" -ForegroundColor DarkGray
-Write-Host "Поднимаем бесплатный HTTPS-туннель Cloudflare на http://127.0.0.1:$Port ..." -ForegroundColor Cyan
-$cfProc = Start-Process -FilePath $cfExe `
-    -ArgumentList "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:$Port" `
-    -RedirectStandardError $logFile `
-    -NoNewWindow -PassThru
-
+$sshLogFile = Join-Path $env:TEMP "jivopolis_localhostrun.log"
+$cfProc = $null
 $tunnelUrl = $null
+
 try {
-    for ($i = 0; $i -lt 40; $i++) {
-        Start-Sleep -Milliseconds 500
-        if (Test-Path $logFile) {
-            $txt = Get-Content $logFile -Raw -ErrorAction SilentlyContinue
-            if ($txt -match 'https://[a-zA-Z0-9-]+\.trycloudflare\.com') {
-                $tunnelUrl = $Matches[0]
-                break
+    $sshExe = Get-Command ssh -ErrorAction SilentlyContinue
+    if ($sshExe) {
+        $sshErrFile = Join-Path $env:TEMP "jivopolis_tunnel_err.log"
+        if (Test-Path $sshLogFile) { Remove-Item $sshLogFile -Force }
+        if (Test-Path $sshErrFile) { Remove-Item $sshErrFile -Force }
+        Write-Host "Поднимаем быстрый HTTPS-туннель Pinggy на http://127.0.0.1:$Port ..." -ForegroundColor Cyan
+        $cfProc = Start-Process -FilePath $sshExe.Source `
+            -ArgumentList "-p", "443", "-T", "-o", "ExitOnForwardFailure=yes", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "0:127.0.0.1:$Port", "a.pinggy.io" `
+            -RedirectStandardOutput $sshLogFile `
+            -RedirectStandardError $sshErrFile `
+            -NoNewWindow -PassThru
+
+        for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Milliseconds 500
+            foreach ($lf in @($sshLogFile, $sshErrFile)) {
+                if (Test-Path $lf) {
+                    $txt = Get-Content $lf -Raw -ErrorAction SilentlyContinue
+                    if ($txt -match 'https://[a-zA-Z0-9.-]+\.(?:pinggy-free\.link|pinggy\.link|pinggy\.net)') {
+                        $tunnelUrl = $Matches[0]
+                        break
+                    }
+                }
             }
+            if ($tunnelUrl -or $cfProc.HasExited) { break }
         }
-        if ($cfProc.HasExited) {
-            $errLog = if (Test-Path $logFile) { Get-Content $logFile -Raw -ErrorAction SilentlyContinue } else { "" }
-            throw "cloudflared завершился с кодом $($cfProc.ExitCode). $errLog"
+        if (-not $tunnelUrl -and $cfProc -and -not $cfProc.HasExited) {
+            Stop-Process -Id $cfProc.Id -Force -ErrorAction SilentlyContinue
+        }
+
+        if (-not $tunnelUrl -and $cfExe) {
+            if (Test-Path $sshLogFile) { Remove-Item $sshLogFile -Force }
+            if (Test-Path $sshErrFile) { Remove-Item $sshErrFile -Force }
+            Write-Host "Пробуем запасной туннель localhost.run на http://127.0.0.1:$Port ..." -ForegroundColor Yellow
+            $cfProc = Start-Process -FilePath $sshExe.Source `
+                -ArgumentList "-T", "-o", "ExitOnForwardFailure=yes", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "80:127.0.0.1:$Port", "nokey@localhost.run" `
+                -RedirectStandardOutput $sshLogFile `
+                -RedirectStandardError $sshErrFile `
+                -NoNewWindow -PassThru
+
+            for ($i = 0; $i -lt 30; $i++) {
+                Start-Sleep -Milliseconds 500
+                foreach ($lf in @($sshLogFile, $sshErrFile)) {
+                    if (Test-Path $lf) {
+                        $txt = Get-Content $lf -Raw -ErrorAction SilentlyContinue
+                        if ($txt -match 'https://[a-zA-Z0-9.-]+\.lhr\.life') {
+                            $tunnelUrl = $Matches[0]
+                            break
+                        }
+                    }
+                }
+                if ($tunnelUrl -or $cfProc.HasExited) { break }
+            }
+            if (-not $tunnelUrl -and $cfProc -and -not $cfProc.HasExited) {
+                Stop-Process -Id $cfProc.Id -Force -ErrorAction SilentlyContinue
+            }
         }
     }
 
-    if (-not $tunnelUrl) {
-        $errLog = if (Test-Path $logFile) { Get-Content $logFile -Raw -ErrorAction SilentlyContinue } else { "" }
-        throw "Не удалось получить URL от cloudflared за 20 секунд. $errLog"
+    if (-not $tunnelUrl -and $cfExe) {
+        if (Test-Path $logFile) { Remove-Item $logFile -Force }
+        Write-Host "Пробуем запасной HTTPS-туннель Cloudflare на http://127.0.0.1:$Port ..." -ForegroundColor Yellow
+        $cfProc = Start-Process -FilePath $cfExe `
+            -ArgumentList "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:$Port" `
+            -RedirectStandardError $logFile `
+            -NoNewWindow -PassThru
+
+        for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $logFile) {
+                $txt = Get-Content $logFile -Raw -ErrorAction SilentlyContinue
+                if ($txt -match 'https://[a-zA-Z0-9-]+\.trycloudflare\.com') {
+                    $tunnelUrl = $Matches[0]
+                    break
+                }
+            }
+            if ($cfProc.HasExited) { break }
+        }
+    }
+
+    if (-not $tunnelUrl -and $cfExe) {
+        $errLog = if (Test-Path $sshLogFile) { Get-Content $sshLogFile -Raw -ErrorAction SilentlyContinue } else { "" }
+        throw "Не удалось поднять HTTPS-туннель. $errLog"
     }
 
     $env:ENV = "prod"

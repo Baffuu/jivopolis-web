@@ -76,72 +76,98 @@ export function TopHud({
       ? Math.max(5, Math.min(98, Math.round(((travelSpan - travelLeft) / travelSpan) * 100)))
       : 0;
 
+  const hpPct = Math.max(0, Math.min(100, player.health));
+
   return (
-    <header className="sticky top-0 z-30 bg-[#0e1017]/92 backdrop-blur-md border-b border-white/[0.06]">
-      <div className="max-w-lg mx-auto px-4 py-2.5 space-y-2">
+    <header className="sticky top-0 z-30 bg-[#0d1019]/95 backdrop-blur-md border-b border-white/10 shadow-[0_6px_24px_rgba(0,0,0,0.5)]">
+      <div className="max-w-lg mx-auto px-3.5 py-2.5 space-y-2">
         <div className="flex items-center justify-between gap-2">
+          {/* Player Identity Badge */}
           <button
             onClick={onOpenPassport}
-            className="tactile-btn flex items-center gap-2.5 min-w-0 text-left"
+            className="tactile-btn flex items-center gap-2.5 min-w-0 text-left group"
           >
-            <PlayerAvatar
-              race={player.race}
-              maskItemKey={player.mask_item_key}
-              displayEmoji={player.display_emoji}
-              photoFileId={player.photo_file_id}
-              telegramId={player.telegram_id}
-              alt={player.nickname}
-              sizeClass="h-10 w-10"
-              showEffectRing
-            />
+            <div className="relative shrink-0">
+              <PlayerAvatar
+                race={player.race}
+                maskItemKey={player.mask_item_key}
+                displayEmoji={player.display_emoji}
+                photoFileId={player.photo_file_id}
+                telegramId={player.telegram_id}
+                alt={player.nickname}
+                sizeClass="h-11 w-11"
+                roundedClass="rounded-xl"
+                borderClass="border-2 border-[#efb15c]/60"
+                showEffectRing
+              />
+              <span className="absolute -bottom-1 -right-1 rounded-md bg-[#efb15c] border border-[#12100c] px-1 py-0.2 text-[9px] font-black font-mono-num text-[#12100c] shadow">
+                {player.level}
+              </span>
+            </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm text-[#f4efe6] truncate">
+                <span className="font-bold text-sm text-[#f4efe6] group-hover:text-[#efb15c] transition truncate">
                   {player.nickname}
                 </span>
-                <span className="text-[10px] font-bold text-amber-300/90 bg-amber-300/10 border border-amber-300/20 rounded px-1.5 py-0.5 shrink-0">
-                  Ур.{player.level}
-                </span>
               </div>
-              <div className="w-24 h-1 rounded-full bg-white/10 mt-1 overflow-hidden">
-                <div
-                  className="h-full bg-[#efb15c] rounded-full transition-all"
-                  style={{ width: `${xpPercent}%` }}
-                />
+              <div className="flex items-center gap-1.5 mt-1">
+                <div className="w-20 h-1.5 rounded-full bg-black/60 border border-white/10 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#d88928] to-[#ffd27d] rounded-full transition-all duration-300"
+                    style={{ width: `${xpPercent}%` }}
+                  />
+                </div>
+                <span className="text-[9px] font-mono-num text-[#9aa0b4]">
+                  {player.xp} XP
+                </span>
               </div>
             </div>
           </button>
 
+          {/* Arcade Stat Capsules */}
           <div className="flex items-center gap-1.5 shrink-0">
             {worldState && (
               <button
                 onClick={onOpenWeather}
-                className={`tactile-btn inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold ${
+                className={`arcade-key inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold ${
                   weatherRisk.mode === "storm" || weatherRisk.mode === "hurricane"
-                    ? "bg-amber-500/15 border-amber-400/35 text-amber-200"
-                    : "bg-white/5 border-white/10 text-[#d6d0c4]"
+                    ? "bg-amber-500/20 border-amber-400/45 text-amber-200"
+                    : "bg-[#1a1f2e] border-white/12 text-[#d6d0c4]"
                 }`}
                 title={weatherRisk.hint ?? worldState.weather_today?.label}
               >
-                <span>{worldState.weather_today?.emoji ?? "☀️"}</span>
-                <span className="hidden sm:inline">{worldState.weather_today?.label}</span>
+                <span className="text-sm leading-none">{worldState.weather_today?.emoji ?? "☀️"}</span>
               </button>
             )}
+
             <div
-              className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold font-mono-num ${
+              className={`rounded-xl border px-2.5 py-1 min-w-[54px] ${
                 player.is_dead
-                  ? "bg-rose-500/25 border-rose-400/50 text-rose-200"
-                  : "bg-rose-500/10 border-rose-400/20 text-rose-200"
+                  ? "bg-rose-500/25 border-rose-400/55 text-rose-200 animate-pulse"
+                  : hpPct <= 35
+                  ? "bg-rose-500/15 border-rose-400/35 text-rose-200"
+                  : "bg-[#1a1f2e] border-white/12 text-rose-200"
               }`}
             >
-              {player.is_dead ? (
-                <Skull className="w-3 h-3 text-rose-300" />
-              ) : (
-                <Heart className="w-3 h-3 text-rose-400 fill-rose-400/40" />
-              )}
-              <span>{player.health}</span>
+              <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold font-mono-num leading-none">
+                {player.is_dead ? (
+                  <Skull className="w-3 h-3 text-rose-300" />
+                ) : (
+                  <Heart className="w-3 h-3 text-rose-400 fill-rose-400/50" />
+                )}
+                <span>{player.health}</span>
+              </div>
+              <div className="mt-1 h-1 w-full rounded-full bg-black/60 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    hpPct <= 35 ? "bg-rose-400" : "bg-gradient-to-r from-rose-500 to-rose-300"
+                  }`}
+                  style={{ width: `${hpPct}%` }}
+                />
+              </div>
             </div>
-            <div className="rounded-lg bg-amber-400/10 border border-amber-300/25 px-2.5 py-1 text-xs font-bold text-[#efb15c] font-mono-num">
+
+            <div className="rounded-xl bg-gradient-to-b from-[#2b2416] to-[#1d1911] border border-[#efb15c]/45 px-2.5 py-1.5 text-xs font-extrabold text-[#ffd27d] font-mono-num shadow-[inset_0_1px_0_rgba(255,210,125,0.2)]">
               ${player.balance.toLocaleString("ru-RU")}
             </div>
           </div>
@@ -153,37 +179,37 @@ export function TopHud({
           (player.delivery_place && deliveryLeft > 0)) && (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             {player.is_dead && (
-              <div className="rounded-lg bg-rose-500/20 border border-rose-400/35 px-2.5 py-1 text-rose-200 font-bold flex items-center gap-1">
-                <Skull className="w-3 h-3" />
-                <span>Персонаж погиб — требуется помощь или клиника</span>
+              <div className="rounded-xl bg-rose-500/20 border border-rose-400/45 px-2.5 py-1 text-rose-200 font-bold flex items-center gap-1">
+                <Skull className="w-3.5 h-3.5" />
+                <span>Персонаж без сознания — реанимируйтесь</span>
               </div>
             )}
             {player.prison_seconds_left > 0 && (
-              <div className="rounded-lg bg-amber-500/15 border border-amber-400/35 px-2.5 py-1 text-amber-200 font-bold flex items-center gap-1">
-                <ShieldAlert className="w-3 h-3" />
+              <div className="rounded-xl bg-amber-500/20 border border-amber-400/45 px-2.5 py-1 text-amber-200 font-bold flex items-center gap-1">
+                <ShieldAlert className="w-3.5 h-3.5" />
                 <span>
-                  Тюрьма: {Math.floor(player.prison_seconds_left / 60)}м{" "}
+                  Камера: {Math.floor(player.prison_seconds_left / 60)}м{" "}
                   {player.prison_seconds_left % 60}с
                 </span>
               </div>
             )}
             {player.travel_destination && travelLeft > 0 && (
-              <div className="flex-1 min-w-[200px] rounded-lg bg-[#7ecba1]/10 border border-[#7ecba1]/25 px-2.5 py-1.5 text-[#7ecba1] font-semibold space-y-1">
+              <div className="flex-1 min-w-[200px] rounded-xl bg-[#11241c] border border-[#7ecba1]/40 px-3 py-1.5 text-[#9ce6bd] font-bold space-y-1">
                 <div className="flex items-center justify-between">
-                  <span>В пути → {player.travel_destination}</span>
-                  <span className="font-mono-num font-bold">{travelLeft}с</span>
+                  <span className="truncate">🧭 В пути → {player.travel_destination}</span>
+                  <span className="font-mono-num font-extrabold text-[#efb15c]">{travelLeft}с</span>
                 </div>
-                <div className="h-1 rounded-full bg-black/40 overflow-hidden">
+                <div className="relative h-1.5 rounded-full bg-black/60 overflow-hidden">
                   <div
-                    className="h-full bg-[#7ecba1] transition-all duration-700"
+                    className="h-full bg-gradient-to-r from-[#50b67f] to-[#efb15c] transition-all duration-700"
                     style={{ width: `${travelPct}%` }}
                   />
                 </div>
               </div>
             )}
             {player.delivery_place && deliveryLeft > 0 && (
-              <div className="rounded-lg bg-amber-400/10 border border-amber-300/25 px-2.5 py-1 text-amber-200 font-semibold flex items-center gap-1">
-                <Pizza className="w-3 h-3" />
+              <div className="rounded-xl bg-[#272011] border border-amber-300/35 px-2.5 py-1 text-amber-200 font-bold flex items-center gap-1">
+                <Pizza className="w-3.5 h-3.5 text-[#efb15c]" />
                 <span>
                   {player.delivery_place} · {Math.floor(deliveryLeft / 60)}м{" "}
                   {deliveryLeft % 60}с

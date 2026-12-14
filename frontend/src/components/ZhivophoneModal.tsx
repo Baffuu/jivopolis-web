@@ -329,24 +329,31 @@ export function ZhivophoneModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        {/* Mini OS Status Bar */}
+        <div className="px-5 pt-2.5 pb-1 flex items-center justify-between text-[10px] font-mono-num text-[#9aa0b4] bg-black/25">
+          <span className="font-bold text-[#7ecba1]">● Ж-СЕТИ 4G</span>
+          <span>ЖИВОФОН OS 2.0</span>
+          <span className="text-[#efb15c]">📻 71.0 FM</span>
+        </div>
+
         {/* Phone Top Bar */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.08]">
           <div className="flex items-center gap-2.5 min-w-0">
             {app !== "home" && (
               <button
                 onClick={() => setApp("home")}
-                className="tactile-btn h-8 w-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#f4efe6] shrink-0"
+                className="arcade-key h-8 w-8 rounded-xl bg-[#202638] border border-white/15 flex items-center justify-center text-[#f4efe6] shrink-0"
               >
                 <ArrowLeft className="w-4 h-4" />
               </button>
             )}
             <div className="min-w-0">
-              <h2 className="font-display text-lg font-bold text-[#f4efe6] truncate">
+              <h2 className="font-display text-lg font-extrabold text-[#f4efe6] truncate">
                 {APP_TITLES[app]}
               </h2>
               {app !== "home" && (
-                <div className="text-[11px] font-mono-num text-[#efb15c] font-bold">
+                <div className="text-[11px] font-mono-num text-[#ffd27d] font-bold">
                   Баланс: ${player.balance.toLocaleString("ru-RU")}
                 </div>
               )}
@@ -354,41 +361,41 @@ export function ZhivophoneModal({
           </div>
           <button
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4] shrink-0"
+            className="arcade-key h-9 w-9 rounded-xl bg-[#202638] border border-white/15 flex items-center justify-center text-[#9aa0b4] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4">
-          {/* HOME APP GRID — clean non-truncating tiles */}
+          {/* HOME APP GRID — arcade PDA app icons */}
           {app === "home" && (
             <div className="grid grid-cols-2 gap-2.5">
               {[
-                { id: "passport", title: "Паспорт", sub: `Ур.${player.level} · Зов друзей`, icon: UserCheck, tone: "text-[#efb15c]" },
-                { id: "clans", title: "Кланы", sub: player.clan_id ? "Мой штаб" : "Сообщества", icon: Users, tone: "text-[#7ecba1]" },
-                { id: "achievements", title: "Ачивки", sub: `${unlockedCount} из ${achievements.length}`, icon: Award, tone: "text-[#7ecba1]" },
-                { id: "crypto", title: "Крипта", sub: "Курсы и торги", icon: TrendingUp, tone: "text-sky-300" },
-                { id: "bazaar", title: "Барахолка", sub: `Лотов: ${market.length}`, icon: ShoppingBag, tone: "text-amber-300" },
-                { id: "global_shops", title: "Магазины", sub: "24/7 и Доставка", icon: Store, tone: "text-emerald-300" },
-                { id: "casino", title: "Казино", sub: "Автоматы $10", icon: Dices, tone: "text-rose-300" },
-                { id: "radio", title: "Радио 71.0", sub: "Голос Котая", icon: Radio, tone: "text-[#efb15c]" },
-                { id: "leaders", title: "Лидеры", sub: "Топ-10 жителей", icon: Trophy, tone: "text-amber-200" },
-                { id: "weather", title: "Экономика", sub: worldState?.weather_today?.label ?? "Ясно", icon: CloudSun, tone: "text-sky-200" },
-              ].map(({ id, title, sub, icon: Icon, tone }) => (
+                { id: "passport", title: "Паспорт", sub: `Ур.${player.level} · Зов друзей`, icon: UserCheck, tone: "text-[#ffd27d]", bg: "bg-[#efb15c]/20 border-[#efb15c]/45" },
+                { id: "clans", title: "Кланы", sub: player.clan_id ? "Мой штаб" : "Сообщества", icon: Users, tone: "text-[#9ce6bd]", bg: "bg-[#7ecba1]/20 border-[#7ecba1]/45" },
+                { id: "achievements", title: "Ачивки", sub: `${unlockedCount} из ${achievements.length}`, icon: Award, tone: "text-emerald-300", bg: "bg-emerald-500/20 border-emerald-400/40" },
+                { id: "crypto", title: "Крипта", sub: "Курсы и торги", icon: TrendingUp, tone: "text-sky-300", bg: "bg-sky-500/20 border-sky-400/40" },
+                { id: "bazaar", title: "Барахолка", sub: `Лотов: ${market.length}`, icon: ShoppingBag, tone: "text-amber-300", bg: "bg-amber-500/20 border-amber-400/40" },
+                { id: "global_shops", title: "Магазины", sub: "24/7 и Доставка", icon: Store, tone: "text-teal-300", bg: "bg-teal-500/20 border-teal-400/40" },
+                { id: "casino", title: "Казино", sub: "Автоматы $10", icon: Dices, tone: "text-rose-300", bg: "bg-rose-500/20 border-rose-400/40" },
+                { id: "radio", title: "Радио 71.0", sub: "Голос Котая", icon: Radio, tone: "text-[#ffd27d]", bg: "bg-orange-500/20 border-orange-400/40" },
+                { id: "leaders", title: "Лидеры", sub: "Топ-10 и поиск", icon: Trophy, tone: "text-yellow-200", bg: "bg-yellow-500/20 border-yellow-400/40" },
+                { id: "weather", title: "Экономика", sub: worldState?.weather_today?.label ?? "Ясно", icon: CloudSun, tone: "text-indigo-200", bg: "bg-indigo-500/20 border-indigo-400/40" },
+              ].map(({ id, title, sub, icon: Icon, tone, bg }) => (
                 <button
                   key={id}
                   onClick={() => {
                     haptic("light");
                     setApp(id as PhoneApp);
                   }}
-                  className="tactile-btn rounded-2xl lantern-inset hover:bg-white/[0.04] p-3.5 text-left flex items-center gap-2.5 min-w-0"
+                  className="arcade-key rounded-2xl lantern-inset hover:bg-white/[0.05] p-3 text-left flex items-center gap-2.5 min-w-0"
                 >
-                  <div className="h-9 w-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                  <div className={`h-10 w-10 rounded-xl border ${bg} flex items-center justify-center shrink-0`}>
                     <Icon className={`w-4 h-4 ${tone}`} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[13px] font-bold text-[#f4efe6] leading-tight">
+                    <div className="text-[13px] font-extrabold text-[#f4efe6] leading-tight">
                       {title}
                     </div>
                     <div className="text-[10px] text-[#9aa0b4] truncate">{sub}</div>
@@ -400,13 +407,13 @@ export function ZhivophoneModal({
                   haptic("light");
                   setApp("chats");
                 }}
-                className="col-span-2 tactile-btn rounded-2xl lantern-inset hover:bg-white/[0.04] p-3.5 text-left flex items-center gap-3 min-w-0"
+                className="col-span-2 arcade-key rounded-2xl lantern-inset hover:bg-white/[0.05] p-3 text-left flex items-center gap-3 min-w-0"
               >
-                <div className="h-9 w-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                <div className="h-10 w-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
                   <MessageCircle className="w-4 h-4 text-cyan-300" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[13px] font-bold text-[#f4efe6] leading-tight">
+                  <div className="text-[13px] font-extrabold text-[#f4efe6] leading-tight">
                     Чаты города, расы и бот-команды
                   </div>
                   <div className="text-[10px] text-[#9aa0b4] truncate">

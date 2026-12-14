@@ -88,8 +88,8 @@ export function BackpackModal({
     : null;
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
           <div>
             <h2 className="font-display text-lg font-bold text-[#f4efe6]">
@@ -116,10 +116,10 @@ export function BackpackModal({
             <button
               key={f.id}
               onClick={() => setFilter(f.id)}
-              className={`tactile-btn shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
+              className={`arcade-key shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-extrabold ${
                 filter === f.id
-                  ? "bg-[#efb15c] text-[#0e1017]"
-                  : "bg-white/5 text-[#9aa0b4]"
+                  ? "bg-[#efb15c] text-[#12100c]"
+                  : "bg-[#1a1f2e] border border-white/10 text-[#9aa0b4]"
               }`}
             >
               {f.label}
@@ -151,11 +151,11 @@ export function BackpackModal({
                       setSelectedKey(item.item_key);
                       setShowListForm(false);
                     }}
-                    className={`tactile-btn relative aspect-square rounded-2xl lantern-inset flex flex-col items-center justify-center p-2 border transition ${
+                    className={`arcade-key relative aspect-square rounded-2xl lantern-inset flex flex-col items-center justify-center p-2 border-2 transition ${
                       isSelected
-                        ? "border-[#efb15c] bg-[#efb15c]/10"
+                        ? "border-[#efb15c] bg-[#efb15c]/15 scale-[1.03] shadow-[0_0_16px_rgba(239,177,92,0.28)]"
                         : isEquipped
-                        ? "border-[#7ecba1]/60"
+                        ? "border-[#7ecba1]/70 bg-[#7ecba1]/10"
                         : "border-white/10 hover:border-white/25"
                     }`}
                   >

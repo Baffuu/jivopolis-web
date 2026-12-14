@@ -14,7 +14,6 @@ import {
   Radio,
   Sparkles,
   Target,
-  Users,
 } from "lucide-react";
 import { getSceneArt, getWeatherRiskNote } from "../lib/art";
 import {
@@ -118,11 +117,11 @@ export function SceneHub({
     <div className="space-y-4">
       {/* Main Illustrated City Stage */}
       <section className="lantern-panel rounded-3xl overflow-hidden">
-        <div className="relative h-60 w-full overflow-hidden">
+        <div className="relative h-64 w-full overflow-hidden">
           <img
             src={sceneUrl}
             alt={player.current_place}
-            className="h-full w-full object-cover transition-all duration-500"
+            className="h-full w-full object-cover transition-all duration-500 scale-[1.01]"
           />
 
           {/* Subtle dynamic weather overlay */}
@@ -152,25 +151,26 @@ export function SceneHub({
           )}
 
           <div
-            className={`absolute inset-0 bg-gradient-to-t from-[#171a24] via-[#171a24]/35 ${
+            className={`absolute inset-0 bg-gradient-to-t from-[#141824] via-[#141824]/45 ${
               weatherRisk.mode === "storm"
-                ? "to-indigo-950/45"
+                ? "to-indigo-950/55"
                 : weatherRisk.mode === "hurricane"
-                ? "to-rose-950/40"
-                : "to-black/25"
+                ? "to-rose-950/50"
+                : "to-black/30"
             }`}
           />
 
+          {/* Top Arcade Stage Badges */}
           <div className="absolute top-3 left-3.5 right-3.5 flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/10 px-3 py-1 text-[11px] font-semibold text-[#f4efe6]">
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e111a]/80 backdrop-blur-md border border-[#efb15c]/35 px-3 py-1 text-[11px] font-extrabold text-[#ffd27d] shadow">
                 <MapPin className="w-3 h-3 text-[#efb15c]" />
-                На месте
+                <span>ЛОКАЦИЯ</span>
               </span>
               {home?.owned && home.at_home && (
                 <button
                   onClick={onOpenHome}
-                  className="tactile-btn inline-flex items-center gap-1 rounded-full bg-[#7ecba1]/25 backdrop-blur-md border border-[#7ecba1]/45 px-2.5 py-1 text-[11px] font-bold text-[#7ecba1]"
+                  className="arcade-key inline-flex items-center gap-1 rounded-xl bg-[#11241c]/90 backdrop-blur-md border border-[#7ecba1]/45 px-2.5 py-1 text-[11px] font-extrabold text-[#9ce6bd]"
                 >
                   <Home className="w-3 h-3" />
                   <span>Д.{home.address}</span>
@@ -181,26 +181,47 @@ export function SceneHub({
             {nearbyPlayers.length > 0 && (
               <button
                 onClick={() => onInspectPlayer(nearbyPlayers[0].telegram_id)}
-                className="tactile-btn inline-flex items-center gap-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/10 px-3 py-1 text-[11px] font-semibold text-[#7ecba1]"
+                className="arcade-key inline-flex items-center gap-2 rounded-xl bg-[#0e111a]/85 backdrop-blur-md border border-[#7ecba1]/35 pl-1.5 pr-2.5 py-1 text-[11px] font-bold text-[#9ce6bd]"
               >
-                <Users className="w-3 h-3" />
-                Рядом: {nearbyPlayers.length}
+                <span className="flex -space-x-1.5">
+                  {nearbyPlayers.slice(0, 3).map((np) => (
+                    <PlayerAvatar
+                      key={np.telegram_id}
+                      race={np.race}
+                      displayEmoji={np.display_emoji}
+                      alt={np.nickname}
+                      sizeClass="h-5 w-5"
+                      borderClass="border border-[#0e111a]"
+                    />
+                  ))}
+                </span>
+                <span>{nearbyPlayers.length}</span>
               </button>
             )}
           </div>
 
-          <div className="absolute bottom-3.5 left-5 right-5">
-            <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#f4efe6] leading-tight drop-shadow">
-              {player.current_place}
-            </h1>
-            <p className="text-xs text-[#d6d0c4] mt-1 line-clamp-2 italic">
-              {lifeFeed?.dispatch ? `«${lifeFeed.dispatch}»` : `«${lifeFeed?.greeting ?? "Фонари зажигаются в Живополисе."}»`}
-            </p>
+          {/* Neon District Signpost */}
+          <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#f4efe6] leading-tight drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]">
+                {player.current_place}
+              </h1>
+              <p className="text-[11px] text-[#e2dcd0] mt-1 line-clamp-2 drop-shadow">
+                {lifeFeed?.dispatch ? `«${lifeFeed.dispatch}»` : `«${lifeFeed?.greeting ?? "Фонари зажигаются в Живополисе."}»`}
+              </p>
+            </div>
+            <button
+              onClick={onOpenTransit}
+              className="arcade-key-mint shrink-0 rounded-xl px-3 py-2 text-[11px] font-extrabold flex items-center gap-1"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Путь</span>
+            </button>
           </div>
         </div>
 
-        {/* Living Neighborhood Actions */}
-        <div className="p-4 space-y-2.5">
+        {/* Living Neighborhood Action Deck */}
+        <div className="p-4 space-y-3">
           {player.delivery_place && player.delivery_deadline_at && (() => {
             const leftSec = Math.max(
               0,
@@ -254,46 +275,50 @@ export function SceneHub({
             </div>
           )}
 
-          {/* Always-alive Street Encounter + Home Card */}
+          {/* Quick Action Grid 2x2 */}
           {!player.is_dead && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 disabled={busyKey === "explore" || exploreCd > 0 || player.is_imprisoned || Boolean(player.travel_destination)}
                 onClick={() => void handleAction("explore", onExploreStreet)}
-                className="tactile-btn rounded-2xl bg-[#efb15c]/12 hover:bg-[#efb15c]/18 disabled:opacity-45 border border-[#efb15c]/30 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left"
+                className="arcade-key rounded-2xl bg-gradient-to-b from-[#2b2416] to-[#1d1911] hover:brightness-110 disabled:opacity-45 border border-[#efb15c]/45 p-3 flex flex-col justify-between gap-2 text-left"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Footprints className="w-4 h-4 text-[#efb15c] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#f4efe6] truncate">
-                      Пройтись по улице
-                    </div>
-                    <div className="text-[10px] text-[#d6d0c4]/80 truncate">
-                      {exploreCd > 0 ? `Отдых ${exploreCd}с` : "События, находки, движ"}
-                    </div>
+                <div className="flex items-center justify-between w-full">
+                  <div className="h-8 w-8 rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/40 flex items-center justify-center">
+                    <Footprints className="w-4 h-4 text-[#ffd27d]" />
+                  </div>
+                  <Sparkles className="w-3.5 h-3.5 text-[#efb15c]" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-[#f4efe6] truncate">
+                    Пройтись
+                  </div>
+                  <div className="text-[10px] text-[#e0b878] truncate">
+                    {exploreCd > 0 ? `Отдых ${exploreCd}с` : "События и находки"}
                   </div>
                 </div>
-                <Sparkles className="w-3.5 h-3.5 text-[#efb15c] shrink-0" />
               </button>
 
               <button
                 onClick={onOpenHome}
-                className="tactile-btn rounded-2xl bg-[#7ecba1]/10 hover:bg-[#7ecba1]/18 border border-[#7ecba1]/25 px-3.5 py-2.5 flex items-center justify-between gap-2 text-left"
+                className="arcade-key rounded-2xl bg-gradient-to-b from-[#13251e] to-[#0f1c17] hover:brightness-110 border border-[#7ecba1]/40 p-3 flex flex-col justify-between gap-2 text-left"
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Home className="w-4 h-4 text-[#7ecba1] shrink-0" />
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#f4efe6] truncate">
-                      {home?.owned ? "Мой дом" : "Своё жильё"}
-                    </div>
-                    <div className="text-[10px] text-[#7ecba1]/85 truncate">
-                      {home?.owned
-                        ? `${home.district}, д. ${home.address}`
-                        : "Построить или снять"}
-                    </div>
+                <div className="flex items-center justify-between w-full">
+                  <div className="h-8 w-8 rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/40 flex items-center justify-center">
+                    <Home className="w-4 h-4 text-[#9ce6bd]" />
+                  </div>
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#7ecba1]" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-[#f4efe6] truncate">
+                    {home?.owned ? "Мой дом" : "Жильё"}
+                  </div>
+                  <div className="text-[10px] text-[#7ecba1] truncate">
+                    {home?.owned
+                      ? `${home.district}, д. ${home.address}`
+                      : "Построить или снять"}
                   </div>
                 </div>
-                <ArrowUpRight className="w-3.5 h-3.5 text-[#7ecba1] shrink-0" />
               </button>
             </div>
           )}
@@ -302,22 +327,24 @@ export function SceneHub({
             <button
               disabled={busyKey === "odd" || oddJobCd > 0 || player.is_imprisoned}
               onClick={() => void handleAction("odd", onDoOddJob)}
-              className="tactile-btn w-full rounded-2xl bg-[#7ecba1]/12 hover:bg-[#7ecba1]/20 disabled:opacity-45 border border-[#7ecba1]/30 px-4 py-3 flex items-center justify-between text-left"
+              className="arcade-key w-full rounded-2xl bg-[#13251e] hover:brightness-110 disabled:opacity-45 border border-[#7ecba1]/40 px-4 py-3 flex items-center justify-between text-left"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <Briefcase className="w-4 h-4 text-[#7ecba1] shrink-0" />
+                <div className="h-8 w-8 rounded-xl bg-[#7ecba1]/20 flex items-center justify-center shrink-0">
+                  <Briefcase className="w-4 h-4 text-[#9ce6bd]" />
+                </div>
                 <div className="min-w-0">
                   <div className="text-xs font-extrabold text-[#f4efe6]">
                     Подработка на месте
                   </div>
-                  <div className="text-[11px] text-[#7ecba1]/85">
+                  <div className="text-[11px] text-[#7ecba1]">
                     {oddJobCd > 0
                       ? `Следующая смена через ${oddJobCd} сек.`
-                      : "Помочь по району и получить деньги на проезд"}
+                      : "Помочь по району и получить на проезд"}
                   </div>
                 </div>
               </div>
-              <span className="shrink-0 rounded-lg bg-[#7ecba1] text-[#0e1017] px-2.5 py-1 text-[11px] font-extrabold">
+              <span className="arcade-key-mint shrink-0 rounded-xl px-3 py-1.5 text-xs font-extrabold font-mono-num">
                 +{player.race === "🐱" ? "$29" : "$25"}
               </span>
             </button>
@@ -326,22 +353,26 @@ export function SceneHub({
           {mailboxReady && !player.is_dead && !player.is_imprisoned && (
             <button
               onClick={onOpenMailbox}
-              className="tactile-btn w-full rounded-2xl bg-[#efb15c]/12 hover:bg-[#efb15c]/20 border border-[#efb15c]/35 px-4 py-3 flex items-center justify-between text-left"
+              className="arcade-key w-full rounded-2xl bg-gradient-to-r from-[#2c2212] to-[#1e1810] hover:brightness-110 border border-[#efb15c]/50 px-4 py-3 flex items-center justify-between text-left"
             >
               <div className="flex items-center gap-3">
-                <Mail className="w-4 h-4 text-[#efb15c]" />
+                <div className="h-8 w-8 rounded-xl bg-[#efb15c]/25 border border-[#efb15c]/45 flex items-center justify-center">
+                  <Mail className="w-4 h-4 text-[#ffd27d]" />
+                </div>
                 <div>
-                  <div className="text-xs font-extrabold text-[#f4efe6]">
-                    Почтовый ящик ждёт
+                  <div className="text-xs font-extrabold text-[#ffd27d]">
+                    Почтовый ящик ждёт!
                   </div>
-                  <div className="text-[11px] text-[#efb15c]/80">
+                  <div className="text-[11px] text-[#f4efe6]/80">
                     {(activitiesStatus?.cooldowns?.box ?? 1) === 0
                       ? "Доступен бесплатный дневной ящик"
                       : `Есть лутбоксы: ${activitiesStatus?.inventory_counts?.lootbox ?? 0} шт.`}
                   </div>
                 </div>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-[#efb15c]" />
+              <span className="arcade-key-amber shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold">
+                Открыть
+              </span>
             </button>
           )}
 
@@ -350,17 +381,17 @@ export function SceneHub({
             <button
               key={loc.key}
               onClick={() => onOpenLocation(loc)}
-              className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-4 py-3 flex items-center justify-between gap-3 text-left"
+              className="arcade-key w-full rounded-2xl lantern-inset border-l-4 border-l-[#efb15c] hover:bg-white/[0.04] px-4 py-3 flex items-center justify-between gap-3 text-left"
             >
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#f4efe6]">
+                <div className="text-sm font-extrabold text-[#f4efe6]">
                   {loc.name.replace(/^[^\p{L}\p{N}]+/u, "")}
                 </div>
                 <div className="text-[11px] text-[#9aa0b4] line-clamp-2">
                   {loc.description}
                 </div>
               </div>
-              <span className="shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#f4efe6]">
+              <span className="arcade-key-amber shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold">
                 Войти
               </span>
             </button>
@@ -372,14 +403,14 @@ export function SceneHub({
               key={shop.key}
               disabled={!shop.accessible}
               onClick={() => onOpenShop(shop.key)}
-              className={`tactile-btn w-full rounded-2xl lantern-inset px-4 py-3 flex items-center justify-between gap-3 text-left ${
+              className={`arcade-key w-full rounded-2xl lantern-inset border-l-4 border-l-[#7ecba1] px-4 py-3 flex items-center justify-between gap-3 text-left ${
                 shop.accessible
                   ? "hover:bg-white/[0.04]"
-                  : "opacity-65 cursor-not-allowed"
+                  : "opacity-60 cursor-not-allowed border-l-stone-500"
               }`}
             >
               <div className="min-w-0">
-                <div className="text-sm font-bold text-[#f4efe6] flex items-center gap-1.5">
+                <div className="text-sm font-extrabold text-[#f4efe6] flex items-center gap-1.5">
                   {!shop.accessible && <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
                   <span>{shop.name}</span>
                 </div>
@@ -388,13 +419,13 @@ export function SceneHub({
                 </div>
               </div>
               <span
-                className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                className={`shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold ${
                   shop.accessible
-                    ? "bg-[#7ecba1]/15 border border-[#7ecba1]/30 text-[#7ecba1]"
+                    ? "arcade-key-mint"
                     : "bg-white/5 text-[#9aa0b4]"
                 }`}
               >
-                {shop.accessible ? "Заглянуть" : "Закрыто"}
+                {shop.accessible ? "Лавка" : "Закрыто"}
               </span>
             </button>
           ))}
@@ -404,12 +435,12 @@ export function SceneHub({
             <button
               key={clan.clan_id}
               onClick={() => onOpenClan(clan.clan_id)}
-              className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-4 py-3 flex items-center justify-between gap-3 text-left border border-amber-300/15"
+              className="arcade-key w-full rounded-2xl lantern-inset border border-amber-300/25 border-l-4 border-l-amber-400 hover:bg-white/[0.04] px-4 py-3 flex items-center justify-between gap-3 text-left"
             >
               <div className="min-w-0 flex items-center gap-2.5">
                 <Building2 className="w-4 h-4 text-[#efb15c] shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#f4efe6] truncate">
+                  <div className="text-xs font-extrabold text-[#f4efe6] truncate">
                     Клан «{clan.name}» · д. {clan.address ?? 1}
                   </div>
                   <div className="text-[11px] text-[#9aa0b4] truncate">
@@ -417,7 +448,7 @@ export function SceneHub({
                   </div>
                 </div>
               </div>
-              <span className="shrink-0 rounded-lg bg-amber-300/15 px-2.5 py-1 text-[11px] font-bold text-[#efb15c]">
+              <span className="shrink-0 rounded-xl bg-amber-300/20 border border-amber-300/35 px-2.5 py-1.5 text-[11px] font-extrabold text-[#ffd27d]">
                 Штаб
               </span>
             </button>
@@ -457,7 +488,7 @@ export function SceneHub({
               <button
                 key={np.telegram_id}
                 onClick={() => onInspectPlayer(np.telegram_id)}
-                className="tactile-btn inline-flex items-center gap-1.5 rounded-full bg-black/40 hover:bg-white/10 border border-white/10 pl-1 pr-2.5 py-0.5 shrink-0"
+                className="arcade-key inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-0.5 shrink-0"
               >
                 <PlayerAvatar
                   race={np.race}
@@ -555,7 +586,7 @@ export function SceneHub({
                       <button
                         disabled={!q.completed || busyKey === `q_${q.key}`}
                         onClick={() => void handleAction(`q_${q.key}`, () => onClaimQuest(q.key))}
-                        className="tactile-btn shrink-0 rounded-xl bg-[#7ecba1] disabled:opacity-30 text-[#0e1017] font-extrabold px-3 py-1.5 text-[11px]"
+                        className="arcade-key-mint shrink-0 rounded-xl disabled:opacity-30 px-3 py-1.5 text-[11px]"
                       >
                         Забрать
                       </button>

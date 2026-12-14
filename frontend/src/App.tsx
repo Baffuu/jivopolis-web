@@ -291,13 +291,13 @@ export function App() {
         onOpenWeather={() => setPhoneState({ app: "weather" })}
       />
 
-      {/* Toast Feed — always renders above modals (z-50) */}
+      {/* Toast Feed — arcade event alert above modals (z-50) */}
       {notices.length > 0 && (
         <div className="fixed top-16 left-0 right-0 z-50 max-w-lg mx-auto px-4 space-y-1.5 pointer-events-none">
           {notices.map((n) => (
             <div
               key={n.id}
-              className="rounded-xl bg-[#171a24]/95 backdrop-blur-md border border-[#efb15c]/40 px-3.5 py-2 text-xs font-semibold text-[#f4efe6] shadow-xl"
+              className="modal-pop rounded-xl bg-[#191e2c]/95 backdrop-blur-md border border-[#efb15c]/50 border-l-4 border-l-[#efb15c] px-3.5 py-2.5 text-xs font-bold text-[#f4efe6] shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
             >
               {n.text}
             </div>
@@ -338,9 +338,9 @@ export function App() {
         />
       </main>
 
-      {/* Balanced 4-Button Bottom Life Dock */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#0e1017]/95 backdrop-blur-lg border-t border-white/[0.08]">
-        <div className="max-w-lg mx-auto px-3 py-2 grid grid-cols-4 gap-1.5">
+      {/* Arcade Handheld 4-Key Dock */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#0d1019]/96 backdrop-blur-lg border-t border-white/10 shadow-[0_-8px_24px_rgba(0,0,0,0.55)]">
+        <div className="max-w-lg mx-auto px-3 py-2 grid grid-cols-4 gap-2">
           <button
             onClick={() => {
               setShowBackpack(false);
@@ -350,10 +350,10 @@ export function App() {
               setLocalTarget(null);
               setInspectTargetId(null);
             }}
-            className={`tactile-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+            className={`rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
               !showBackpack && !showTransit && !showHome && !phoneState && !localTarget
-                ? "bg-[#efb15c] text-[#0e1017]"
-                : "bg-white/5 text-[#d6d0c4]"
+                ? "arcade-key-amber"
+                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
             }`}
           >
             <Building2 className="w-4 h-4" />
@@ -362,24 +362,28 @@ export function App() {
 
           <button
             onClick={() => setShowTransit(true)}
-            className={`tactile-btn rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold ${
+            className={`rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
               showTransit
-                ? "bg-[#7ecba1] text-[#0e1017]"
-                : "bg-white/5 text-[#d6d0c4]"
+                ? "arcade-key-mint"
+                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
             }`}
           >
-            <MapIcon className="w-4 h-4 text-[#7ecba1]" />
+            <MapIcon className={`w-4 h-4 ${showTransit ? "text-[#0b1610]" : "text-[#7ecba1]"}`} />
             <span>Карта</span>
           </button>
 
           <button
             onClick={() => setShowBackpack(true)}
-            className="tactile-btn relative rounded-xl bg-white/5 hover:bg-white/10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-[#d6d0c4]"
+            className={`relative rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+              showBackpack
+                ? "arcade-key-amber"
+                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
+            }`}
           >
-            <Backpack className="w-4 h-4 text-[#efb15c]" />
+            <Backpack className={`w-4 h-4 ${showBackpack ? "text-[#12100c]" : "text-[#efb15c]"}`} />
             <span>Рюкзак</span>
             {totalItems > 0 && (
-              <span className="absolute top-1 right-2.5 rounded-full bg-white/10 px-1.5 text-[9px] font-mono-num text-[#efb15c]">
+              <span className="absolute -top-1 right-1.5 rounded-full bg-[#efb15c] border border-[#12100c] px-1.5 text-[9px] font-mono-num font-black text-[#12100c] shadow">
                 {totalItems}
               </span>
             )}
@@ -387,9 +391,13 @@ export function App() {
 
           <button
             onClick={() => setPhoneState({ app: "home" })}
-            className="tactile-btn rounded-xl bg-white/5 hover:bg-white/10 py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-[#d6d0c4]"
+            className={`rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+              phoneState
+                ? "arcade-key-mint"
+                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
+            }`}
           >
-            <Smartphone className="w-4 h-4 text-sky-300" />
+            <Smartphone className={`w-4 h-4 ${phoneState ? "text-[#0b1610]" : "text-sky-300"}`} />
             <span>Живофон</span>
           </button>
         </div>

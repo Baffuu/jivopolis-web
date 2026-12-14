@@ -45,25 +45,28 @@ export function OnboardingView({ defaultName, races, onRegister }: Props) {
     <div className="min-h-screen flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md lantern-panel rounded-3xl overflow-hidden"
+        className="w-full max-w-md lantern-panel rounded-3xl overflow-hidden modal-pop"
       >
-        <div className="relative h-52 w-full overflow-hidden">
+        <div className="relative h-56 w-full overflow-hidden">
           <img
             src={getRacePortrait(selectedRace)}
             alt={activeRaceObj?.ru_name ?? "Житель"}
             className="h-full w-full object-cover object-center transition-all duration-300"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#171a24] via-[#171a24]/30 to-transparent" />
-          <div className="absolute bottom-3 left-5 right-5 flex items-end justify-between">
+          <div className="absolute inset-0 bg-gradient-to-t from-[#141824] via-[#141824]/35 to-black/25" />
+          <div className="absolute top-3.5 left-4">
+            <span className="rounded-xl bg-[#0e111a]/85 backdrop-blur border border-[#efb15c]/40 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[#ffd27d]">
+              ★ Симулятор жизни
+            </span>
+          </div>
+          <div className="absolute bottom-3.5 left-5 right-5 flex items-end justify-between gap-2">
             <div>
-              <div className="text-[11px] uppercase tracking-widest text-[#efb15c] font-bold">
-                Симулятор жизни
-              </div>
-              <h1 className="font-display text-2xl font-bold text-[#f4efe6]">
-                Живополис ждёт
+              <h1 className="font-display text-2xl font-extrabold text-[#f4efe6] drop-shadow">
+                Живополис
               </h1>
+              <div className="text-[11px] text-[#d6d0c4]">Выбери облик и войди в город</div>
             </div>
-            <span className="rounded-lg bg-black/55 backdrop-blur px-2.5 py-1 text-xs font-bold text-[#f4efe6] border border-white/10">
+            <span className="rounded-xl bg-[#0e111a]/85 backdrop-blur px-3 py-1.5 text-xs font-extrabold text-[#f4efe6] border border-white/15">
               {activeRaceObj?.emoji} {activeRaceObj?.ru_name}
             </span>
           </div>
@@ -151,9 +154,9 @@ export function OnboardingView({ defaultName, races, onRegister }: Props) {
           <button
             type="submit"
             disabled={submitting}
-            className="tactile-btn w-full rounded-xl bg-[#efb15c] hover:brightness-105 disabled:opacity-60 text-[#0e1017] font-extrabold py-3.5 text-sm shadow-lg shadow-amber-500/15"
+            className="arcade-key-amber w-full rounded-xl disabled:opacity-60 font-extrabold py-3.5 text-sm"
           >
-            {submitting ? "Оформляем паспорт..." : "Сойти на перрон Живополиса"}
+            {submitting ? "Оформляем паспорт..." : "🚆 Сойти на перрон Живополиса"}
           </button>
         </div>
       </form>

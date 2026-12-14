@@ -41,7 +41,7 @@ export function HomeModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
           <div>
             <h2 className="font-display text-lg font-bold text-[#f4efe6] flex items-center gap-2">
@@ -85,7 +85,7 @@ export function HomeModal({
                 <button
                   disabled={busy || !home.at_home || home.rest_cooldown > 0 || player.health >= 100}
                   onClick={() => void run(onRestHome)}
-                  className="tactile-btn shrink-0 rounded-xl bg-[#7ecba1] disabled:opacity-35 text-[#0e1017] font-extrabold px-3.5 py-2 text-xs"
+                  className="arcade-key-mint shrink-0 rounded-xl disabled:opacity-35 px-3.5 py-2 text-xs"
                 >
                   {home.rest_cooldown > 0
                     ? `${Math.ceil(home.rest_cooldown / 60)}м`
