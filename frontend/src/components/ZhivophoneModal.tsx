@@ -4,16 +4,18 @@ import {
   ArrowLeft,
   Award,
   Check,
-  CloudSun,
   Copy,
   Dices,
   Edit3,
   Gift,
-  MessageCircle,
+  Landmark,
+  Lock,
   QrCode,
   Radio,
   RotateCcw,
   Search,
+  Send,
+  Shield,
   ShoppingBag,
   Store,
   Trash2,
@@ -22,6 +24,7 @@ import {
   Trophy,
   UserCheck,
   Users,
+  Wifi,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -40,6 +43,7 @@ import {
   WorldMeta,
   WorldState,
 } from "../types/game";
+import { AdminPanel } from "./AdminPanel";
 import { ClanPanel } from "./ClanPanel";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { RadioPanel } from "./RadioPanel";
@@ -58,7 +62,8 @@ export type PhoneApp =
   | "casino"
   | "radio"
   | "weather"
-  | "chats";
+  | "chats"
+  | "admin";
 
 interface Props {
   initialApp?: PhoneApp;
@@ -78,7 +83,6 @@ interface Props {
   onUpdateProfile: (payload: {
     nickname?: string;
     bio?: string;
-    race?: string;
     profile_type?: "public" | "private";
     is_ready?: boolean;
     notifications_enabled?: boolean;
@@ -96,6 +100,7 @@ interface Props {
   onNotify: (msg: string) => void;
   onDeleteAccount: () => Promise<void>;
   onInspectPlayer: (targetId: number) => void;
+  onRefreshAll?: () => Promise<void>;
 }
 
 function CryptoChart({ history, up }: { history: number[]; up: boolean }) {
@@ -125,20 +130,26 @@ function CryptoChart({ history, up }: { history: number[]; up: boolean }) {
   );
 }
 
-const APP_TITLES: Record<PhoneApp, string> = {
-  home: "Живофон",
-  passport: "Паспорт жителя",
-  achievements: "Достижения",
-  clans: "Кланы города",
-  leaders: "Рейтинг жителей",
-  crypto: "Крипта",
-  bazaar: "Барахолка",
-  global_shops: "24/7 и Доставка",
-  casino: "Игровой клуб",
-  radio: "71.0 Голос Котая",
-  weather: "Город и Казна",
-  chats: "Чаты города и рас",
+const APP_META: Record<PhoneApp, { title: string; sub: string }> = {
+  home: { title: "Живофон", sub: "Живополис OS 2.0" },
+  passport: { title: "ЖивУслуги", sub: "Паспорт жителя, настройки и друзья" },
+  achievements: { title: "Зал Славы", sub: "Достижения и особые награды" },
+  clans: { title: "ЖивСтая", sub: "Кланы и штабы Живополиса" },
+  leaders: { title: "ЗверьФорбс", sub: "Рейтинг жителей и поиск" },
+  crypto: { title: "КотоБит", sub: "Криптобиржа и графики" },
+  bazaar: { title: "ЗверьАвито", sub: "Барахолка жителей" },
+  global_shops: { title: "ЖивМаркет", sub: "Круглосуточный 24/7 и Доставка" },
+  casino: { title: "ЛакиКоготь", sub: "Слоты и игровой клуб" },
+  radio: { title: "71.0 FM", sub: "Волна «Голос Котая»" },
+  weather: { title: "ЗверьБанк", sub: "Казна, дефицит и прогноз погоды" },
+  chats: { title: "КотоГрам", sub: "Чаты города, расы и бот-команды" },
+  admin: { title: "Мэрия Root", sub: "Админ-пульт (ADMIN_IDS)" },
 };
+
+function formatPhoneTime(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
 
 const SPECIAL_REWARD_LABELS: Record<string, string> = {
   cow: "🐄 Корова для фермы",
@@ -189,8 +200,10 @@ export function ZhivophoneModal({
   onNotify,
   onDeleteAccount,
   onInspectPlayer,
+  onRefreshAll,
 }: Props) {
   const [app, setApp] = useState<PhoneApp>(initialApp);
+  const [phoneTime, setPhoneTime] = useState<string>(() => formatPhoneTime());
   const [editingBio, setEditingBio] = useState(false);
   const [bioDraft, setBioDraft] = useState(player.bio);
   const [editingNick, setEditingNick] = useState(false);
@@ -215,6 +228,11 @@ export function ZhivophoneModal({
     prize: number;
     jackpot: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setPhoneTime(formatPhoneTime()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (app === "passport") {
@@ -327,102 +345,292 @@ export function ZhivophoneModal({
     return h > 0 ? `${h}ч ${m}м` : `${m}м`;
   };
 
-  return (
-    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        {/* Mini OS Status Bar */}
-        <div className="px-5 pt-2.5 pb-1 flex items-center justify-between text-[10px] font-mono-num text-[#9aa0b4] bg-black/25">
-          <span className="font-bold text-[#7ecba1]">● Ж-СЕТИ 4G</span>
-          <span>ЖИВОФОН OS 2.0</span>
-          <span className="text-[#efb15c]">📻 71.0 FM</span>
-        </div>
+  const gridApps = [
+    {
+      id: "weather" as const,
+      title: "ЗверьБанк",
+      icon: Landmark,
+      grad: "from-emerald-400 via-teal-500 to-emerald-700",
+      badge: null as string | number | null,
+    },
+    {
+      id: "crypto" as const,
+      title: "КотоБит",
+      icon: TrendingUp,
+      grad: "from-sky-400 via-blue-500 to-indigo-600",
+      badge: null,
+    },
+    {
+      id: "bazaar" as const,
+      title: "ЗверьАвито",
+      icon: ShoppingBag,
+      grad: "from-amber-400 via-orange-500 to-rose-500",
+      badge: market.length > 0 ? market.length : null,
+    },
+    {
+      id: "global_shops" as const,
+      title: "ЖивМаркет",
+      icon: Store,
+      grad: "from-teal-300 via-emerald-500 to-green-700",
+      badge: null,
+    },
+    {
+      id: "clans" as const,
+      title: "ЖивСтая",
+      icon: Users,
+      grad: "from-violet-400 via-purple-500 to-indigo-700",
+      badge: player.clan_id ? "★" : null,
+    },
+    {
+      id: "casino" as const,
+      title: "ЛакиКоготь",
+      icon: Dices,
+      grad: "from-rose-400 via-pink-500 to-fuchsia-700",
+      badge: null,
+    },
+    {
+      id: "achievements" as const,
+      title: "Зал Славы",
+      icon: Award,
+      grad: "from-lime-400 via-emerald-500 to-teal-700",
+      badge: unlockedCount > 0 ? unlockedCount : null,
+    },
+    {
+      id: "leaders" as const,
+      title: "ЗверьФорбс",
+      icon: Trophy,
+      grad: "from-yellow-300 via-amber-500 to-orange-600",
+      badge: null,
+    },
+  ];
 
-        {/* Phone Top Bar */}
-        <div className="flex items-center justify-between px-5 py-3 border-b border-white/[0.08]">
-          <div className="flex items-center gap-2.5 min-w-0">
+  const dockApps = [
+    {
+      id: "passport" as const,
+      title: "ЖивУслуги",
+      icon: UserCheck,
+      grad: "from-indigo-400 via-blue-600 to-slate-800",
+      badge: null as string | null,
+    },
+    {
+      id: "chats" as const,
+      title: "КотоГрам",
+      icon: Send,
+      grad: "from-cyan-400 via-sky-500 to-blue-600",
+      badge: null,
+    },
+    {
+      id: "radio" as const,
+      title: "71.0 FM",
+      icon: Radio,
+      grad: "from-orange-400 via-rose-500 to-red-600",
+      badge: null,
+    },
+    ...(player.is_admin
+      ? [
+          {
+            id: "admin" as const,
+            title: "Мэрия Root",
+            icon: Shield,
+            grad: "from-rose-500 via-red-600 to-zinc-900",
+            badge: "ADM",
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div className="fixed inset-0 z-40 bg-black/82 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+      {/* Smartphone Hardware Frame */}
+      <div className="relative w-full max-w-[392px] h-[min(92vh,752px)] modal-pop flex items-center justify-center">
+        {/* Physical Side Buttons (Volume & Power) */}
+        <div className="hidden sm:block absolute -left-[3px] top-24 w-[3px] h-10 rounded-l bg-[#444e6a]" />
+        <div className="hidden sm:block absolute -left-[3px] top-36 w-[3px] h-10 rounded-l bg-[#444e6a]" />
+        <button
+          onClick={onClose}
+          title="Выключить экран Живофона"
+          className="hidden sm:block absolute -right-[3px] top-28 w-[4px] h-14 rounded-r bg-[#efb15c]/70 hover:bg-[#efb15c] transition"
+        />
+
+        {/* Titanium Bezel */}
+        <div className="phone-chassis w-full h-full rounded-[40px] sm:rounded-[46px] p-[8px] sm:p-[10px] flex flex-col">
+          {/* Inner OLED Display */}
+          <div
+            className={`w-full h-full rounded-[32px] sm:rounded-[36px] overflow-hidden flex flex-col border border-black/80 ${
+              app === "home" ? "phone-wallpaper" : "bg-[#0b0f18]"
+            }`}
+          >
+            {/* Realistic Top Smartphone Status Bar & Dynamic Island */}
+            <div className="relative px-5 pt-2.5 pb-1.5 flex items-center justify-between text-[11px] font-mono-num text-[#f4efe6] shrink-0 select-none">
+              <div className="flex items-center gap-1.5 font-bold">
+                <span>{phoneTime}</span>
+                <span className="text-[9px] text-[#7ecba1] font-extrabold">Ж-4G</span>
+              </div>
+
+              {/* Dynamic Island Camera & Speaker Pill */}
+              <div className="h-[22px] w-[104px] rounded-full bg-black border border-white/10 shadow-inner flex items-center justify-between px-2.5">
+                <span className="h-1 w-7 rounded-full bg-white/10" />
+                <span className="h-2.5 w-2.5 rounded-full bg-[#13192b] ring-1 ring-sky-400/35 flex items-center justify-center">
+                  <span className="h-1 w-1 rounded-full bg-sky-400/70" />
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Wifi className="w-3 h-3 text-[#d6d0c4]" />
+                {/* Battery level styled by player HP */}
+                <div className="flex items-center gap-0.5" title={`Заряд (Здоровье): ${player.health}%`}>
+                  <div className="w-5 h-2.5 rounded-[3px] border border-white/40 p-[1px] flex items-center">
+                    <div
+                      className={`h-full rounded-[1px] ${
+                        player.health > 40 ? "bg-[#7ecba1]" : "bg-rose-400"
+                      }`}
+                      style={{ width: `${Math.max(12, Math.min(100, player.health))}%` }}
+                    />
+                  </div>
+                  <div className="w-[2px] h-1 rounded-r bg-white/40" />
+                </div>
+                <button
+                  onClick={onClose}
+                  className="ml-0.5 h-5 w-5 rounded-full bg-white/10 hover:bg-rose-500/40 flex items-center justify-center text-[#f4efe6] transition"
+                  title="Убрать телефон"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+
+            {/* App Header Navigation (shown when an app is open) */}
             {app !== "home" && (
-              <button
-                onClick={() => setApp("home")}
-                className="arcade-key h-8 w-8 rounded-xl bg-[#202638] border border-white/15 flex items-center justify-center text-[#f4efe6] shrink-0"
-              >
-                <ArrowLeft className="w-4 h-4" />
-              </button>
+              <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#111624]/95 border-b border-white/10 shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    onClick={() => {
+                      haptic("light");
+                      setApp("home");
+                    }}
+                    className="tactile-btn rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 px-2.5 py-1.5 flex items-center gap-1 text-[11px] font-bold text-[#ffd27d] shrink-0"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Экран</span>
+                  </button>
+                  <div className="min-w-0">
+                    <h2 className="font-display text-sm font-extrabold text-[#f4efe6] truncate leading-tight">
+                      {APP_META[app].title}
+                    </h2>
+                    <div className="text-[10px] text-[#9aa0b4] truncate">
+                      {APP_META[app].sub}
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-lg bg-amber-400/15 border border-amber-300/30 px-2 py-1 text-[11px] font-mono-num font-extrabold text-[#ffd27d] shrink-0">
+                  ${player.balance.toLocaleString("ru-RU")}
+                </div>
+              </div>
             )}
-            <div className="min-w-0">
-              <h2 className="font-display text-lg font-extrabold text-[#f4efe6] truncate">
-                {APP_TITLES[app]}
-              </h2>
-              {app !== "home" && (
-                <div className="text-[11px] font-mono-num text-[#ffd27d] font-bold">
-                  Баланс: ${player.balance.toLocaleString("ru-RU")}
+
+            {/* Phone Screen Content Area */}
+            <div className="flex-1 overflow-y-auto px-3.5 py-3 flex flex-col">
+              {/* REAL SMARTPHONE HOME SCREEN LAUNCHER */}
+              {app === "home" && (
+                <div className="flex-1 flex flex-col justify-between gap-3">
+                  <div className="space-y-4">
+                    {/* Live Smartphone Lock/Home Weather + Wallet Widget */}
+                    <div className="rounded-[24px] bg-white/[0.07] backdrop-blur-md border border-white/12 p-3.5 shadow-lg space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-mono-num uppercase tracking-wider text-[#9aa0b4] flex items-center gap-1">
+                            <span>{worldState?.weather_today?.emoji ?? "☀️"}</span>
+                            <span className="truncate">{player.current_place}</span>
+                          </div>
+                          <div className="font-display text-xl font-extrabold text-[#f4efe6] leading-tight mt-0.5">
+                            {worldState?.weather_today?.label ?? "Ясно"}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-[10px] font-bold text-[#9ce6bd]">
+                            Ур.{player.level} · {player.race}
+                          </div>
+                          <div className="font-mono-num text-base font-black text-[#ffd27d]">
+                            ${player.balance.toLocaleString("ru-RU")}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between text-[10px] text-[#9aa0b4] pt-2 border-t border-white/10">
+                        <span>📡 Волна 71.0 FM активна</span>
+                        <span className="text-[#7ecba1] font-bold">
+                          ❤️ {player.health}/100 HP
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* 4-Column Smartphone Squircle App Grid */}
+                    <div className="grid grid-cols-4 gap-x-2 gap-y-4 px-0.5">
+                      {gridApps.map(({ id, title, icon: Icon, grad, badge }) => (
+                        <button
+                          key={id}
+                          onClick={() => {
+                            haptic("light");
+                            setApp(id);
+                          }}
+                          className="flex flex-col items-center gap-1.5 group"
+                        >
+                          <div className="relative">
+                            <div
+                              className={`phone-app-icon h-[54px] w-[54px] rounded-[17px] bg-gradient-to-br ${grad} flex items-center justify-center text-white border border-white/25`}
+                            >
+                              <Icon className="w-6 h-6 drop-shadow" />
+                            </div>
+                            {badge !== null && (
+                              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-500 border-2 border-[#0b101b] px-1 flex items-center justify-center text-[9px] font-mono-num font-black text-white shadow">
+                                {badge}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] font-semibold text-[#eef0f6] text-center leading-tight truncate max-w-[72px]">
+                            {title}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Frosted Bottom Smartphone Dock */}
+                  <div className="rounded-[26px] bg-white/[0.08] backdrop-blur-md border border-white/15 px-3 py-2.5 shadow-xl">
+                    <div
+                      className={`grid gap-2 ${
+                        dockApps.length === 4 ? "grid-cols-4" : "grid-cols-3"
+                      }`}
+                    >
+                      {dockApps.map(({ id, title, icon: Icon, grad, badge }) => (
+                        <button
+                          key={id}
+                          onClick={() => {
+                            haptic("light");
+                            setApp(id);
+                          }}
+                          className="flex flex-col items-center gap-1 group"
+                        >
+                          <div className="relative">
+                            <div
+                              className={`phone-app-icon h-[50px] w-[50px] rounded-[16px] bg-gradient-to-br ${grad} flex items-center justify-center text-white border border-white/25`}
+                            >
+                              <Icon className="w-5 h-5 drop-shadow" />
+                            </div>
+                            {badge && (
+                              <span className="absolute -top-1 -right-1 rounded-full bg-[#ffd27d] border-2 border-[#0b101b] px-1 text-[8px] font-black text-[#12100c]">
+                                {badge}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] font-bold text-[#f4efe6] truncate max-w-[74px]">
+                            {title}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="arcade-key h-9 w-9 rounded-xl bg-[#202638] border border-white/15 flex items-center justify-center text-[#9aa0b4] shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-4">
-          {/* HOME APP GRID — arcade PDA app icons */}
-          {app === "home" && (
-            <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { id: "passport", title: "Паспорт", sub: `Ур.${player.level} · Зов друзей`, icon: UserCheck, tone: "text-[#ffd27d]", bg: "bg-[#efb15c]/20 border-[#efb15c]/45" },
-                { id: "clans", title: "Кланы", sub: player.clan_id ? "Мой штаб" : "Сообщества", icon: Users, tone: "text-[#9ce6bd]", bg: "bg-[#7ecba1]/20 border-[#7ecba1]/45" },
-                { id: "achievements", title: "Ачивки", sub: `${unlockedCount} из ${achievements.length}`, icon: Award, tone: "text-emerald-300", bg: "bg-emerald-500/20 border-emerald-400/40" },
-                { id: "crypto", title: "Крипта", sub: "Курсы и торги", icon: TrendingUp, tone: "text-sky-300", bg: "bg-sky-500/20 border-sky-400/40" },
-                { id: "bazaar", title: "Барахолка", sub: `Лотов: ${market.length}`, icon: ShoppingBag, tone: "text-amber-300", bg: "bg-amber-500/20 border-amber-400/40" },
-                { id: "global_shops", title: "Магазины", sub: "24/7 и Доставка", icon: Store, tone: "text-teal-300", bg: "bg-teal-500/20 border-teal-400/40" },
-                { id: "casino", title: "Казино", sub: "Автоматы $10", icon: Dices, tone: "text-rose-300", bg: "bg-rose-500/20 border-rose-400/40" },
-                { id: "radio", title: "Радио 71.0", sub: "Голос Котая", icon: Radio, tone: "text-[#ffd27d]", bg: "bg-orange-500/20 border-orange-400/40" },
-                { id: "leaders", title: "Лидеры", sub: "Топ-10 и поиск", icon: Trophy, tone: "text-yellow-200", bg: "bg-yellow-500/20 border-yellow-400/40" },
-                { id: "weather", title: "Экономика", sub: worldState?.weather_today?.label ?? "Ясно", icon: CloudSun, tone: "text-indigo-200", bg: "bg-indigo-500/20 border-indigo-400/40" },
-              ].map(({ id, title, sub, icon: Icon, tone, bg }) => (
-                <button
-                  key={id}
-                  onClick={() => {
-                    haptic("light");
-                    setApp(id as PhoneApp);
-                  }}
-                  className="arcade-key rounded-2xl lantern-inset hover:bg-white/[0.05] p-3 text-left flex items-center gap-2.5 min-w-0"
-                >
-                  <div className={`h-10 w-10 rounded-xl border ${bg} flex items-center justify-center shrink-0`}>
-                    <Icon className={`w-4 h-4 ${tone}`} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-extrabold text-[#f4efe6] leading-tight">
-                      {title}
-                    </div>
-                    <div className="text-[10px] text-[#9aa0b4] truncate">{sub}</div>
-                  </div>
-                </button>
-              ))}
-              <button
-                onClick={() => {
-                  haptic("light");
-                  setApp("chats");
-                }}
-                className="col-span-2 arcade-key rounded-2xl lantern-inset hover:bg-white/[0.05] p-3 text-left flex items-center gap-3 min-w-0"
-              >
-                <div className="h-10 w-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center shrink-0">
-                  <MessageCircle className="w-4 h-4 text-cyan-300" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-[13px] font-extrabold text-[#f4efe6] leading-tight">
-                    Чаты города, расы и бот-команды
-                  </div>
-                  <div className="text-[10px] text-[#9aa0b4] truncate">
-                    Ссылки, инлайн-чеки $100 и слоты %50
-                  </div>
-                </div>
-              </button>
-            </div>
-          )}
 
           {/* PASSPORT */}
           {app === "passport" && (
@@ -594,39 +802,44 @@ export function ZhivophoneModal({
                 )}
               </div>
 
-              {/* Race & Perks */}
+              {/* Locked Permanent Race & Perks */}
               <div className="space-y-2">
-                <div className="text-xs font-bold uppercase tracking-wider text-[#9aa0b4]">
-                  Облик и бонус вида
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[#9aa0b4]">
+                    Раса и бонус вида
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-bold text-[#9aa0b4]">
+                    <Lock className="w-2.5 h-2.5 text-[#efb15c]" />
+                    Закреплена навсегда
+                  </span>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {races.map((r) => (
-                    <button
-                      key={r.key}
-                      onClick={() => void run(() => onUpdateProfile({ race: r.emoji }))}
-                      className={`tactile-btn min-w-0 rounded-xl overflow-hidden border ${
-                        player.race === r.emoji
-                          ? "border-[#efb15c] ring-2 ring-[#efb15c]/30"
-                          : "border-white/10 opacity-70"
-                      }`}
-                    >
-                      <PlayerAvatar
-                        race={r.emoji}
-                        maskItemKey={player.mask_item_key}
-                        displayEmoji={player.display_emoji}
-                        alt={r.ru_name}
-                        sizeClass="aspect-square w-full"
-                        roundedClass="rounded-none"
-                        borderClass="border-0"
-                      />
-                    </button>
-                  ))}
-                </div>
-                {activeRaceObj?.perk_desc && (
-                  <div className="rounded-xl lantern-inset px-3 py-2 text-[11px] text-[#7ecba1]">
-                    <b>{activeRaceObj.ru_name} · {activeRaceObj.perk_title}:</b> {activeRaceObj.perk_desc}
+                <div className="rounded-2xl lantern-inset p-3 flex items-center gap-3">
+                  <PlayerAvatar
+                    race={player.race}
+                    alt={activeRaceObj?.ru_name ?? player.race}
+                    sizeClass="h-12 w-12"
+                    roundedClass="rounded-xl"
+                    borderClass="border border-[#efb15c]/40"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-extrabold text-[#f4efe6] flex items-center gap-1.5 flex-wrap">
+                      <span>
+                        {player.race} {activeRaceObj?.ru_name ?? "Житель"}
+                      </span>
+                      {activeRaceObj?.perk_title && (
+                        <span className="text-[#efb15c]">· {activeRaceObj.perk_title}</span>
+                      )}
+                    </div>
+                    {activeRaceObj?.perk_desc && (
+                      <div className="text-[11px] text-[#7ecba1] mt-0.5 leading-snug">
+                        {activeRaceObj.perk_desc}
+                      </div>
+                    )}
+                    <div className="text-[10px] text-[#9aa0b4] mt-1">
+                      Выбор вида фиксируется при регистрации и не подлежит смене.
+                    </div>
                   </div>
-                )}
+                </div>
               </div>
 
               {/* Toggles */}
@@ -1498,6 +1711,45 @@ export function ZhivophoneModal({
               </div>
             </div>
           )}
+
+          {/* ADMIN PANEL (strictly ADMIN_IDS) */}
+          {app === "admin" && (
+            player.is_admin ? (
+              <AdminPanel
+                adminId={player.telegram_id}
+                onNotify={onNotify}
+                onRefreshWorld={async () => {
+                  if (onRefreshAll) await onRefreshAll();
+                }}
+              />
+            ) : (
+              <div className="rounded-2xl lantern-inset p-5 text-center space-y-2">
+                <Shield className="w-8 h-8 text-rose-400 mx-auto" />
+                <div className="text-sm font-bold text-[#f4efe6]">Доступ ограничен</div>
+                <div className="text-xs text-[#9aa0b4]">
+                  Раздел «Мэрия Root» открывается только для Telegram ID из ADMIN_IDS.
+                </div>
+              </div>
+            )
+          )}
+            </div>
+
+            {/* Bottom Smartphone Home Gesture Bar */}
+            <button
+              onClick={() => {
+                haptic("light");
+                if (app !== "home") {
+                  setApp("home");
+                } else {
+                  onClose();
+                }
+              }}
+              className="w-full py-2.5 flex flex-col items-center justify-center gap-0.5 bg-black/25 hover:bg-black/40 transition shrink-0"
+              title={app === "home" ? "Свернуть Живофон" : "На главный экран телефона"}
+            >
+              <span className="w-28 h-1 rounded-full bg-white/45" />
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -217,3 +217,154 @@ async def test_spa_serving_and_api_404_isolation(
         # Path traversal outside dist must not serve host files
         escape_res = await client.get("/../../pyproject.toml")
         assert "[tool.pytest" not in escape_res.text
+
+
+@pytest.mark.asyncio
+async def test_race_immutable_and_admin_panel_permissions(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.app.core.config import get_settings
+
+    client, _ = api_client
+    monkeypatch.setenv("ADMIN_IDS", "888001")
+    monkeypatch.setenv("BETA_USER_IDS", "")
+    get_settings.cache_clear()
+    try:
+        user_headers = {"X-Dev-User-Id": "555002"}
+        admin_headers = {"X-Dev-User-Id": "888001"}
+
+        # Register normal user with frog race
+        reg_u = await client.post(
+            "/api/auth/register",
+            headers=user_headers,
+            json={"nickname": "Жабка", "race": "🐸"},
+        )
+        assert reg_u.status_code == 200
+        assert reg_u.json()["race"] == "🐸"
+        assert reg_u.json()["is_admin"] is False
+
+        # Attempting to change race via PATCH /profile must fail with 400
+        race_attempt = await client.patch(
+            "/api/player/profile",
+            headers=user_headers,
+            json={"race": "🐱"},
+        )
+        assert race_attempt.status_code == 400
+        prof_after = await client.get("/api/player/profile", headers=user_headers)
+        assert prof_after.json()["race"] == "🐸"
+
+        # Non-admin must receive 403 on all admin routes
+        for method, path in [
+            ("GET", "/api/admin/overview"),
+            ("GET", "/api/admin/players"),
+            ("POST", "/api/admin/beta"),
+            ("POST", "/api/admin/world/action"),
+        ]:
+            if method == "GET":
+                denied = await client.get(path, headers=user_headers)
+            else:
+                denied = await client.post(path, headers=user_headers, json={})
+            assert denied.status_code == 403
+
+        # Admin check on auth/me & register
+        me_admin = await client.get("/api/auth/me", headers=admin_headers)
+        assert me_admin.status_code == 200
+        assert me_admin.json()["is_admin"] is True
+
+        reg_a = await client.post(
+            "/api/auth/register",
+            headers=admin_headers,
+            json={"nickname": "Мэр", "race": "🦉"},
+        )
+        assert reg_a.status_code == 200
+        assert reg_a.json()["is_admin"] is True
+
+        # Admin overview + players list
+        ov = await client.get("/api/admin/overview", headers=admin_headers)
+        assert ov.status_code == 200
+        assert ov.json()["stats"]["total_users"] == 2
+
+        plist = await client.get("/api/admin/players?q=жабка", headers=admin_headers)
+        assert plist.status_code == 200
+        assert len(plist.json()) == 1
+        assert plist.json()[0]["telegram_id"] == 555002
+
+        # Beta allowlist CRUD via admin endpoints
+        add_b = await client.post(
+            "/api/admin/beta",
+            headers=admin_headers,
+            json={"telegram_id": 999555, "note": "QA друг"},
+        )
+        assert add_b.status_code == 200
+        assert add_b.json()["created"] is True
+        del_b = await client.delete("/api/admin/beta/999555", headers=admin_headers)
+        assert del_b.status_code == 200
+        assert del_b.json()["removed"] is True
+
+        # Player moderation actions
+        money_res = await client.post(
+            "/api/admin/players/555002/action",
+            headers=admin_headers,
+            json={"action": "add_money", "amount": 500},
+        )
+        assert money_res.status_code == 200
+        assert money_res.json()["player"]["balance"] == 550
+
+        xp_res = await client.post(
+            "/api/admin/players/555002/action",
+            headers=admin_headers,
+            json={"action": "add_xp", "amount": 100},
+        )
+        assert xp_res.status_code == 200
+        assert xp_res.json()["player"]["xp"] == 100
+        assert xp_res.json()["player"]["level"] >= 1
+
+        move_res = await client.post(
+            "/api/admin/players/555002/action",
+            headers=admin_headers,
+            json={"action": "move_place", "place": "Живбанк"},
+        )
+        assert move_res.status_code == 200
+        assert move_res.json()["player"]["current_place"] == "Живбанк"
+
+        # Admin cannot self-ban
+        self_ban = await client.post(
+            "/api/admin/players/888001/action",
+            headers=admin_headers,
+            json={"action": "set_ban", "banned": True},
+        )
+        assert self_ban.status_code == 400
+
+        # Admin can ban & unban target
+        ban_res = await client.post(
+            "/api/admin/players/555002/action",
+            headers=admin_headers,
+            json={"action": "set_ban", "banned": True},
+        )
+        assert ban_res.status_code == 200
+        assert ban_res.json()["player"]["is_banned"] is True
+
+        unban_res = await client.post(
+            "/api/admin/players/555002/action",
+            headers=admin_headers,
+            json={"action": "set_ban", "banned": False},
+        )
+        assert unban_res.status_code == 200
+        assert unban_res.json()["player"]["is_banned"] is False
+
+        # World actions (weather & treasury)
+        w_res = await client.post(
+            "/api/admin/world/action",
+            headers=admin_headers,
+            json={"action": "set_weather", "weather_code": 3},
+        )
+        assert w_res.status_code == 200
+        t_res = await client.post(
+            "/api/admin/world/action",
+            headers=admin_headers,
+            json={"action": "adjust_treasury", "amount": 2500},
+        )
+        assert t_res.status_code == 200
+    finally:
+        get_settings.cache_clear()

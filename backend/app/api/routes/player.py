@@ -10,7 +10,7 @@ from ...core.config import Settings, get_settings
 from ...core.security import TelegramUser
 from ...db import get_db
 from ...db.models import User, UserAchievement
-from ...game_data import ACHIEVEMENTS, ITEMS, LIMITED_ITEMS, RACES, RESOURCES
+from ...game_data import ACHIEVEMENTS, ITEMS, LIMITED_ITEMS, RESOURCES
 from ...services.notify_service import get_active_bot, telegram_photo_response, tglog
 from ...services.user_service import (
     eat_food,
@@ -93,12 +93,10 @@ async def update_profile(
             )
         player.photo_file_id = clean_photo or None
     if payload.race is not None:
-        if payload.race not in RACES:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Invalid race",
-            )
-        player.race = payload.race
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Выбранную расу нельзя изменить после регистрации",
+        )
 
     await db.commit()
     await db.refresh(player)

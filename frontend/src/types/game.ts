@@ -35,6 +35,7 @@ export interface Player {
   created_at?: string | null;
   total_jackpots: number;
   gears_today: number;
+  is_admin?: boolean;
 }
 
 export interface AuthMeResponse {
@@ -43,6 +44,7 @@ export interface AuthMeResponse {
   telegram_name: string;
   player: Player | null;
   bot_username?: string | null;
+  is_admin?: boolean;
 }
 
 export interface InventoryEntry {
@@ -513,4 +515,46 @@ export interface FishPullResponse {
   player: Player;
   caught: boolean;
   events: string[];
+}
+
+export interface AdminPlayerRow {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  balance: number;
+  health: number;
+  level: number;
+  xp: number;
+  current_place: string;
+  rank: number;
+  is_banned: boolean;
+  is_dead: boolean;
+  is_imprisoned: boolean;
+  prison_seconds_left: number;
+  clan_id: number | null;
+}
+
+export interface AdminOverview {
+  stats: {
+    total_users: number;
+    dead_users: number;
+    imprisoned_users: number;
+    banned_users: number;
+    traveling_users: number;
+    total_clans: number;
+    treasury: number;
+  };
+  world: {
+    weather_code: string;
+    weather_today: { code: number; emoji: string; label: string };
+    seasonal_mode: string;
+    limited_stock: Record<string, number>;
+  };
+  beta: {
+    env_ids: number[];
+    admin_ids: number[];
+    db_entries: { telegram_id: number; added_by: number | null; note: string | null }[];
+  };
+  items_catalog: { key: string; ru_name: string; emoji: string; cost: number }[];
+  places: string[];
 }

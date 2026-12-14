@@ -2,6 +2,8 @@ import {
   AchievementEntry,
   ActionResultResponse,
   ActivitiesStatus,
+  AdminOverview,
+  AdminPlayerRow,
   ArenaStatus,
   AuthMeResponse,
   CasinoSpinResponse,
@@ -70,7 +72,6 @@ export const api = {
   updateProfile: (payload: {
     nickname?: string;
     bio?: string;
-    race?: string;
     profile_type?: "public" | "private";
     is_ready?: boolean;
     notifications_enabled?: boolean;
@@ -416,4 +417,42 @@ export const api = {
       };
       events: string[];
     }>("/api/clans/casino/spin", { method: "POST" }),
+
+  // Admin Panel (ADMIN_IDS only)
+  adminGetOverview: () => request<AdminOverview>("/api/admin/overview"),
+  adminListPlayers: (q = "") =>
+    request<AdminPlayerRow[]>(`/api/admin/players?q=${encodeURIComponent(q)}`),
+  adminAddBeta: (telegram_id: number, note?: string) =>
+    request<{ created: boolean; event: string; beta: AdminOverview["beta"] }>("/api/admin/beta", {
+      method: "POST",
+      body: JSON.stringify({ telegram_id, note }),
+    }),
+  adminRemoveBeta: (target_id: number) =>
+    request<{ removed: boolean; event: string; beta: AdminOverview["beta"] }>(
+      `/api/admin/beta/${target_id}`,
+      { method: "DELETE" }
+    ),
+  adminPlayerAction: (
+    target_id: number,
+    payload: {
+      action: "add_money" | "add_xp" | "restore" | "give_item" | "move_place" | "set_ban";
+      amount?: number;
+      item_key?: string;
+      place?: string;
+      banned?: boolean;
+    }
+  ) =>
+    request<{ event: string; player: AdminPlayerRow }>(`/api/admin/players/${target_id}/action`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  adminWorldAction: (payload: {
+    action: "adjust_treasury" | "refill_shop24" | "tick_world" | "set_weather";
+    amount?: number;
+    weather_code?: number;
+  }) =>
+    request<{ event: string }>("/api/admin/world/action", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 };

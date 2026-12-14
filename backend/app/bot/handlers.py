@@ -561,7 +561,7 @@ async def cmd_update(message: Message, command: CommandObject) -> None:
     parts = (command.args or "").strip().split(maxsplit=2)
     if len(parts) < 3 or not parts[0].lstrip("-").isdigit():
         await message.answer(
-            "Формат: <code>/update &lt;id&gt; &lt;balance|health|xp|level|rank|current_place|nickname|bio|race|profile_type|clan_id|oscar_purchases|nonick_cmds&gt; &lt;val&gt;</code>"
+            "Формат: <code>/update &lt;id&gt; &lt;balance|health|xp|level|rank|current_place|nickname|bio|profile_type|clan_id|oscar_purchases|nonick_cmds&gt; &lt;val&gt;</code>"
         )
         return
     tid, field, val = int(parts[0]), parts[1], parts[2].strip()
@@ -574,7 +574,6 @@ async def cmd_update(message: Message, command: CommandObject) -> None:
         "current_place",
         "nickname",
         "bio",
-        "race",
         "profile_type",
         "clan_id",
         "oscar_purchases",
@@ -629,7 +628,7 @@ async def cmd_items(message: Message, command: CommandObject) -> None:
     ]
     lines = [f"📦 <b>Предметы ({len(matched[:40])} показаны)</b>"]
     for it in matched[:40]:
-        lines.append(f"• <code>{it.key}</code> — {it.emoji} {escape(it.ru_name)} (${it.price})")
+        lines.append(f"• <code>{it.key}</code> — {it.emoji} {escape(it.ru_name)} (${it.cost})")
     await message.answer("\n".join(lines))
 
 

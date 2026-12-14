@@ -80,6 +80,7 @@ def to_player_response(player: User) -> PlayerResponse:
         last_seen_at=player.last_seen_at,
         total_jackpots=player.total_jackpots,
         gears_today=player.gears_today,
+        is_admin=player.telegram_id in get_settings().admin_ids,
     )
 
 
@@ -100,6 +101,7 @@ async def auth_me(
         telegram_name=tg_user.full_name,
         player=to_player_response(player) if player is not None else None,
         bot_username=bot_username,
+        is_admin=tg_user.id in settings.admin_ids,
     )
 
 

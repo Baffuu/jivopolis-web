@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Gift, Sparkles } from "lucide-react";
+import { AlertTriangle, Gift, Lock, Sparkles } from "lucide-react";
 import { getRacePortrait } from "../lib/art";
 import { RaceDef } from "../types/game";
 import { getInviterFromStartParam, haptic } from "../lib/telegram";
@@ -81,9 +81,15 @@ export function OnboardingView({ defaultName, races, onRegister }: Props) {
           )}
 
           <div>
-            <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9aa0b4] mb-2">
-              Выберите зверя
-            </label>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9aa0b4]">
+                Выберите зверя
+              </label>
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-400/40 px-2.5 py-0.5 text-[10px] font-extrabold text-rose-200">
+                <Lock className="w-2.5 h-2.5" />
+                Выбор навсегда
+              </span>
+            </div>
             <div className="grid grid-cols-5 gap-2">
               {races.map((r) => {
                 const active = selectedRace === r.emoji;
@@ -131,6 +137,14 @@ export function OnboardingView({ defaultName, races, onRegister }: Props) {
             </div>
           )}
 
+          <div className="rounded-xl bg-amber-500/12 border border-amber-400/45 px-3.5 py-2.5 flex items-start gap-2.5 text-[11px] leading-snug text-amber-100">
+            <AlertTriangle className="w-4 h-4 text-[#ffd27d] shrink-0 mt-0.5" />
+            <div>
+              <span className="font-extrabold text-[#ffd27d]">Важно: расу нельзя изменить!</span>{" "}
+              Облик и бонус вида закрепляются в паспорте навсегда — смена расы после входа в город отключена.
+            </div>
+          </div>
+
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-[#9aa0b4] mb-1.5">
               Имя в городе
@@ -154,9 +168,11 @@ export function OnboardingView({ defaultName, races, onRegister }: Props) {
           <button
             type="submit"
             disabled={submitting}
-            className="arcade-key-amber w-full rounded-xl disabled:opacity-60 font-extrabold py-3.5 text-sm"
+            className="arcade-key-amber w-full rounded-xl disabled:opacity-60 font-extrabold py-3.5 text-sm flex items-center justify-center gap-2"
           >
-            {submitting ? "Оформляем паспорт..." : "🚆 Сойти на перрон Живополиса"}
+            {submitting
+              ? "Оформляем паспорт..."
+              : `Выбрать ${activeRaceObj?.ru_name ?? "зверя"} и сойти на перрон`}
           </button>
         </div>
       </form>

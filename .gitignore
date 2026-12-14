@@ -166,10 +166,10 @@ cython_debug/
 
 # my own files, do not care about them
 
-notes.py
+/notes.py
 
-run.sh
-main.py
+/run.sh
+/main.py
 .DS_Store
 *.yaml
 *.db

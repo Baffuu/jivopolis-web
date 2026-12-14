@@ -69,6 +69,7 @@ class PlayerResponse(BaseModel):
     last_seen_at: datetime | None = None
     total_jackpots: int = 0
     gears_today: int = 0
+    is_admin: bool = False
 
 
 class AuthMeResponse(BaseModel):
@@ -77,6 +78,7 @@ class AuthMeResponse(BaseModel):
     telegram_name: str
     player: PlayerResponse | None = None
     bot_username: str | None = None
+    is_admin: bool = False
 
 
 class InventoryEntryResponse(BaseModel):

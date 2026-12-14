@@ -682,6 +682,13 @@ export function App() {
             setPhoneState(null);
             setInspectTargetId(id);
           }}
+          onRefreshAll={async () => {
+            const me = await api.authMe();
+            if (me.player) {
+              setPlayer(me.player);
+              await loadPlayerData(me.player.current_place);
+            }
+          }}
         />
       )}
     </div>
