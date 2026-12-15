@@ -89,6 +89,7 @@ interface Props {
   onSyncClanAction: (res: { player: Player; events: string[] }) => Promise<void>;
   onNotify: (msg: string) => void;
   onDeleteAccount: () => Promise<void>;
+  onReplayIntro?: () => void;
   onInspectPlayer: (targetId: number) => void;
   onRefreshAll?: () => Promise<void>;
 }
@@ -189,6 +190,7 @@ export function ZhivophoneModal({
   onSyncClanAction,
   onNotify,
   onDeleteAccount,
+  onReplayIntro,
   onInspectPlayer,
   onRefreshAll,
 }: Props) {
@@ -992,6 +994,21 @@ export function ZhivophoneModal({
                   </div>
                 )}
               </div>
+
+              {onReplayIntro && (
+                <div className="rounded-2xl comic-inset border-2 border-[#07060b] p-3 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-[#d6d0c4] text-[11px] font-semibold">
+                    Вступительный комикс-пролог расы
+                  </span>
+                  <button
+                    type="button"
+                    onClick={onReplayIntro}
+                    className="comic-btn-gold rounded-lg px-2.5 py-1 text-[11px] font-bold shrink-0"
+                  >
+                    🎬 Пересмотреть
+                  </button>
+                </div>
+              )}
 
               {/* Danger Zone: Delete Account */}
               <div className="rounded-2xl bg-rose-500/8 border border-rose-400/20 p-3 flex items-center justify-between gap-2 text-xs">

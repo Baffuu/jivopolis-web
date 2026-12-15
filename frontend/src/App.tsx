@@ -24,6 +24,7 @@ import {
 } from "./types/game";
 import { TopHud } from "./components/TopHud";
 import { OnboardingView } from "./components/OnboardingView";
+import { IntroCutsceneView } from "./components/IntroCutsceneView";
 import { SceneHub } from "./components/SceneHub";
 import { BackpackModal } from "./components/BackpackModal";
 import { TransitModal } from "./components/TransitModal";
@@ -59,6 +60,7 @@ export function App() {
   const [showBackpack, setShowBackpack] = useState(false);
   const [showTransit, setShowTransit] = useState(false);
   const [showHome, setShowHome] = useState(false);
+  const [introCutscene, setIntroCutscene] = useState<{ inviterBonus: boolean } | null>(null);
   const [inspectTargetId, setInspectTargetId] = useState<number | null>(null);
   const [phoneState, setPhoneState] = useState<{ app: PhoneApp; clanId?: number } | null>(null);
   const [localTarget, setLocalTarget] = useState<LocalTarget | null>(null);
@@ -238,6 +240,7 @@ export function App() {
     inviter_id?: number;
   }) => {
     const created = await api.register(payload);
+    setIntroCutscene({ inviterBonus: Boolean(payload.inviter_id) });
     setPlayer(created);
     setAuth((prev) => (prev ? { ...prev, registered: true, player: created } : prev));
     await loadPlayerData(created.current_place);
@@ -288,6 +291,18 @@ export function App() {
 
   if (!player || !worldMeta) {
     return null;
+  }
+
+  if (introCutscene) {
+    const raceDef = worldMeta.races.find((r) => r.emoji === player.race);
+    return (
+      <IntroCutsceneView
+        player={player}
+        raceDef={raceDef}
+        inviterBonus={introCutscene.inviterBonus}
+        onFinish={() => setIntroCutscene(null)}
+      />
+    );
   }
 
   const localLocations = worldMeta.locations.filter(
@@ -742,12 +757,17 @@ export function App() {
             try {
               await api.deleteAccount();
               setPhoneState(null);
+              setIntroCutscene(null);
               setPlayer(null);
               setAuth((prev) => (prev ? { ...prev, registered: false, player: null } : prev));
               pushNotices(["Аккаунт удалён"]);
             } catch (err) {
               pushNotices([err instanceof Error ? err.message : "Ошибка удаления"]);
             }
+          }}
+          onReplayIntro={() => {
+            setPhoneState(null);
+            setIntroCutscene({ inviterBonus: false });
           }}
           onInspectPlayer={(id) => {
             setPhoneState(null);

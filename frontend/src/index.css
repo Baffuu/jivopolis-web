@@ -263,3 +263,78 @@ body {
   transform: translate(2px, 2px);
   box-shadow: 1px 1px 0 #07060b;
 }
+
+/* Graphic-novel Intro Cutscene kinetic effects */
+@keyframes cutsceneSlam {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(1.05);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.cutscene-slam {
+  animation: cutsceneSlam 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes captionSlide {
+  from {
+    opacity: 0;
+    transform: translateX(-24px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.caption-slide {
+  animation: captionSlide 320ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+
+@keyframes bubblePop {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.88);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.bubble-pop {
+  animation: bubblePop 360ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+
+@keyframes kenBurnsComic {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.07) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+.ken-burns-comic {
+  animation: kenBurnsComic 9s ease-out forwards;
+}
+
+.comic-speed-rays {
+  background: repeating-conic-gradient(
+    from -8deg at 78% 36%,
+    rgba(255, 190, 59, 0.09) 0deg 4deg,
+    transparent 4deg 14deg
+  );
+}

@@ -204,6 +204,18 @@ const _TOWER_BOT_MASKS = [
   "ghost",
 ];
 
+export const RACE_CUTSCENE_ART: Record<string, string> = {
+  "🐱": "/art/intro-cat.webp",
+  "🐶": "/art/intro-dog.webp",
+  "🦝": "/art/intro-raccoon.webp",
+  "🐸": "/art/intro-frog.webp",
+  "🦉": "/art/intro-owl.webp",
+};
+
+export function getRaceCutsceneArt(raceEmoji: string): string {
+  return RACE_CUTSCENE_ART[raceEmoji] ?? "/art/intro-cat.webp";
+}
+
 export function pickTowerBotMask(name: string, floor: number, isBoss: boolean): string {
   if (isBoss) return floor % 10 === 0 ? "robot" : "wolf";
   let h = floor * 131;
