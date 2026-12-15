@@ -127,3 +127,88 @@ export function getWeatherRiskNote(code: number | undefined): {
       return { mode: "clear", hint: null };
   }
 }
+
+export type GameIconKey =
+  | "city_tram"
+  | "map_compass"
+  | "backpack"
+  | "phone"
+  | "walk_sneaker"
+  | "home_key"
+  | "move_quick"
+  | "move_heavy"
+  | "move_guard"
+  | "move_trick"
+  | "arena_tower"
+  | "street_duel"
+  | "mailbox_gift"
+  | "shop_diner"
+  | "bank_vault"
+  | "mine_helmet"
+  | "sea_fishing"
+  | "police_siren"
+  | "hud_coin"
+  | "hud_heart"
+  | "clan_hq"
+  | "radio_fm"
+  | "quest_board"
+  | "crypto_rocket";
+
+export function getGameIcon(key: GameIconKey): string {
+  return `/art/icons/${key}.webp`;
+}
+
+export function getLocationSticker(locKey: string): string {
+  if (locKey === "arena") return getGameIcon("arena_tower");
+  if (locKey === "bank") return getGameIcon("bank_vault");
+  if (locKey === "mineshaft" || locKey === "resource_factory") return getGameIcon("mine_helmet");
+  if (locKey === "fishing") return getGameIcon("sea_fishing");
+  if (locKey === "farm") return "/art/masks/cow.webp";
+  if (locKey === "exchange_center") return getGameIcon("crypto_rocket");
+  if (locKey === "central_market" || locKey === "resource_market") return getGameIcon("hud_coin");
+  if (locKey === "oscar_shop" || locKey === "mall_maximdom") return getGameIcon("mailbox_gift");
+  if (locKey.startsWith("factory_") || locKey === "uni_jivopolis" || locKey === "history_museum")
+    return getGameIcon("quest_board");
+  if (locKey === "med_institute" || locKey.startsWith("hospital_")) return getGameIcon("hud_heart");
+  if (locKey === "pizzeria_owl") return getGameIcon("shop_diner");
+  return getGameIcon("city_tram");
+}
+
+export function getShopSticker(shopKey: string): string {
+  if (shopKey.includes("kebab") || shopKey.includes("japan") || shopKey.includes("pizza")) {
+    return getGameIcon("shop_diner");
+  }
+  if (shopKey.includes("hospital") || shopKey.includes("clinic")) {
+    return getGameIcon("hud_heart");
+  }
+  if (shopKey.includes("fishing")) return getGameIcon("sea_fishing");
+  if (shopKey.includes("crime")) return getGameIcon("street_duel");
+  if (shopKey.includes("phone") || shopKey.includes("radio")) return getGameIcon("radio_fm");
+  if (shopKey.includes("building")) return getGameIcon("home_key");
+  if (shopKey.includes("zoo")) return "/art/masks/cow.webp";
+  return getGameIcon("mailbox_gift");
+}
+
+const _TOWER_BOT_MASKS = [
+  "wolf",
+  "fox",
+  "robot",
+  "alien",
+  "beaver",
+  "clown",
+  "moyai",
+  "penguin",
+  "hedgehog",
+  "walrus",
+  "parrot",
+  "ghost",
+];
+
+export function pickTowerBotMask(name: string, floor: number, isBoss: boolean): string {
+  if (isBoss) return floor % 10 === 0 ? "robot" : "wolf";
+  let h = floor * 131;
+  for (let i = 0; i < name.length; i++) {
+    h = (h * 31 + name.charCodeAt(i)) | 0;
+  }
+  return _TOWER_BOT_MASKS[Math.abs(h) % _TOWER_BOT_MASKS.length];
+}

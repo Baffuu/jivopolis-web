@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { BedDouble, ChefHat, Hammer, Home, Sparkles, X } from "lucide-react";
+import { BedDouble, ChefHat, Hammer, Sparkles, X } from "lucide-react";
+import { getGameIcon } from "../lib/art";
 import { HomeInfo, Player } from "../types/game";
 import { haptic } from "../lib/telegram";
 
@@ -42,21 +43,27 @@ export function HomeModal({
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
       <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#f4efe6] flex items-center gap-2">
-              <Home className="w-4 h-4 text-[#efb15c]" />
-              <span>{home.owned ? home.level_name : "Свой дом в Живополисе"}</span>
-            </h2>
-            <p className="text-[11px] text-[#9aa0b4]">
-              {home.owned
-                ? `Адрес: ${home.district}, д. ${home.address} · Ур. ${home.level}/3`
-                : `Построить в текущем районе: ${player.current_place}`}
-            </p>
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={getGameIcon("home_key")}
+              alt=""
+              className="h-10 w-10 object-contain comic-sticker shrink-0"
+            />
+            <div className="min-w-0">
+              <h2 className="font-display text-lg text-[#fff7e6] uppercase tracking-wide truncate leading-tight">
+                {home.owned ? home.level_name : "Свой дом в Живополисе"}
+              </h2>
+              <p className="text-[11px] font-bold text-[#a69eb8] truncate">
+                {home.owned
+                  ? `Адрес: ${home.district}, д. ${home.address} · Ур. ${home.level}/3`
+                  : `Построить в текущем районе: ${player.current_place}`}
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4]"
+            className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] shadow-[2px_2px_0_#07060b] hover:bg-[#312b47] flex items-center justify-center text-[#fff7e6] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -141,19 +148,19 @@ export function HomeModal({
 
           {/* Build / Upgrade Section */}
           {nextTier ? (
-            <div className="rounded-2xl lantern-inset p-4 space-y-3 border border-[#efb15c]/25">
-              <div className="flex items-center justify-between">
-                <div className="text-sm font-bold text-[#efb15c] flex items-center gap-1.5">
-                  <Hammer className="w-4 h-4" />
+            <div className="rounded-2xl comic-paper p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm font-black text-[#120e1b] flex items-center gap-1.5 uppercase tracking-wide">
+                  <Hammer className="w-4 h-4 text-[#b45309]" />
                   <span>
                     {home.owned ? `Улучшить до «${nextTier.name}»` : `Построить «${nextTier.name}»`}
                   </span>
                 </div>
-                <span className="text-[11px] font-bold text-[#7ecba1]">
+                <span className="comic-tag bg-[#1a8a52] text-white px-2 py-0.5 text-[10px]">
                   +{nextTier.rest_hp} ❤️ сон
                 </span>
               </div>
-              <p className="text-xs text-[#9aa0b4]">
+              <p className="text-xs font-semibold text-[#3f374f]">
                 Стройматериалы продаются на 1-м этаже ТЦ Максимдом (Площадь Максима), либо можно оплатить подряд деньгами.
               </p>
               <div className="flex flex-wrap gap-2 text-[11px]">
@@ -163,8 +170,8 @@ export function HomeModal({
                   return (
                     <span
                       key={mat}
-                      className={`rounded-lg px-2 py-1 font-mono-num ${
-                        have >= req ? "bg-[#7ecba1]/15 text-[#7ecba1]" : "bg-white/5 text-[#d6d0c4]"
+                      className={`rounded-lg px-2 py-1 font-mono-num font-bold border-2 border-[#07060b] ${
+                        have >= req ? "bg-[#4be39b] text-[#091c12]" : "bg-[#fff8ea] text-[#1a1625]"
                       }`}
                     >
                       {label}: {have}/{req}
@@ -176,14 +183,14 @@ export function HomeModal({
                 <button
                   disabled={busy || !canUseMaterials}
                   onClick={() => void run(() => onBuildHome("materials"))}
-                  className="tactile-btn flex-1 rounded-xl bg-[#7ecba1] disabled:opacity-35 text-[#0e1017] font-extrabold py-2.5 text-xs"
+                  className="comic-btn-mint flex-1 rounded-xl disabled:opacity-35 py-2.5 text-xs"
                 >
                   Из материалов
                 </button>
                 <button
                   disabled={busy || player.balance < nextTier.cash_cost}
                   onClick={() => void run(() => onBuildHome("cash"))}
-                  className="tactile-btn flex-1 rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-2.5 text-xs font-mono-num"
+                  className="comic-btn-gold flex-1 rounded-xl disabled:opacity-35 py-2.5 text-xs font-mono-num"
                 >
                   За ${nextTier.cash_cost}
                 </button>

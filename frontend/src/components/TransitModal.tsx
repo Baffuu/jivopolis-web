@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { ArrowRightLeft, Compass, MapPin, Navigation, Search, Ticket, X } from "lucide-react";
+import { ArrowRightLeft, MapPin, Navigation, Search, Ticket, X } from "lucide-react";
+import { getGameIcon } from "../lib/art";
 import { Player, ShopInfo, TravelOptionsResponse, WorldMeta } from "../types/game";
 import { haptic } from "../lib/telegram";
 
@@ -148,26 +149,32 @@ export function TransitModal({
     <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
       <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#f4efe6] flex items-center gap-2">
-              <Compass className="w-4 h-4 text-[#efb15c]" />
-              <span>Карта и путь</span>
-            </h2>
-            <p className="text-[11px] text-[#9aa0b4]">
-              Здесь: {player.current_place} · Баланс:{" "}
-              <span className="font-mono-num font-bold text-[#efb15c]">
-                ${player.balance.toLocaleString("ru-RU")}
-              </span>
-            </p>
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={getGameIcon("map_compass")}
+              alt=""
+              className="h-10 w-10 object-contain comic-sticker shrink-0"
+            />
+            <div className="min-w-0">
+              <h2 className="font-display text-lg text-[#fff7e6] uppercase tracking-wide leading-tight truncate">
+                Карта и путь
+              </h2>
+              <p className="text-[11px] font-bold text-[#a69eb8] truncate">
+                Здесь: {player.current_place} ·{" "}
+                <span className="font-mono-num font-extrabold text-[#ffbe3b]">
+                  ${player.balance.toLocaleString("ru-RU")}
+                </span>
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => setShowTickets((v) => !v)}
-              className={`tactile-btn inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs ${
                 showTickets
-                  ? "bg-[#efb15c] text-[#0e1017] border-[#efb15c]"
-                  : "bg-white/5 text-[#efb15c] border-white/10"
+                  ? "comic-btn-gold"
+                  : "comic-btn text-[#ffbe3b]"
               }`}
             >
               <Ticket className="w-3.5 h-3.5" />
@@ -175,7 +182,7 @@ export function TransitModal({
             </button>
             <button
               onClick={onClose}
-              className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4]"
+              className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] shadow-[2px_2px_0_#07060b] hover:bg-[#312b47] flex items-center justify-center text-[#fff7e6]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -183,23 +190,23 @@ export function TransitModal({
         </div>
 
         {/* Main 2-tab Switcher */}
-        <div className="flex border-b border-white/[0.06] px-4">
+        <div className="flex gap-2 px-4 py-2.5 bg-[#161224] border-b-[2.5px] border-[#07060b]">
           <button
             onClick={() => setTab("depart")}
-            className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition ${
+            className={`flex-1 py-2 rounded-xl text-xs transition ${
               tab === "depart"
-                ? "border-[#efb15c] text-[#efb15c]"
-                : "border-transparent text-[#9aa0b4]"
+                ? "comic-btn-gold"
+                : "comic-btn text-[#a69eb8]"
             }`}
           >
             Отправление отсюда
           </button>
           <button
             onClick={() => setTab("gps")}
-            className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition flex items-center justify-center gap-1.5 ${
+            className={`flex-1 py-2 rounded-xl text-xs transition flex items-center justify-center gap-1.5 ${
               tab === "gps"
-                ? "border-[#7ecba1] text-[#7ecba1]"
-                : "border-transparent text-[#9aa0b4]"
+                ? "comic-btn-mint"
+                : "comic-btn text-[#a69eb8]"
             }`}
           >
             <Navigation className="w-3.5 h-3.5" />
@@ -209,20 +216,20 @@ export function TransitModal({
 
         {/* Ticket Kiosk View */}
         {showTickets && (
-          <div className="p-4 border-b border-white/[0.08] bg-[#12151e] space-y-2 max-h-60 overflow-y-auto">
-            <div className="text-xs font-bold text-[#efb15c]">
+          <div className="p-4 border-b-[2.5px] border-[#07060b] bg-[#120f1c] space-y-2 max-h-60 overflow-y-auto">
+            <div className="text-xs font-extrabold text-[#ffbe3b] uppercase tracking-wide">
               Билеты и жетоны
             </div>
             {options.tickets.map((t) => (
               <div
                 key={t.key}
-                className="flex items-center justify-between rounded-xl lantern-inset px-3 py-2"
+                className="flex items-center justify-between rounded-xl comic-inset px-3 py-2"
               >
                 <div>
-                  <div className="text-xs font-bold text-[#f4efe6]">
+                  <div className="text-xs font-bold text-[#fff7e6]">
                     {t.ru_name}
                   </div>
-                  <div className="text-[11px] text-[#9aa0b4]">
+                  <div className="text-[11px] font-semibold text-[#a69eb8]">
                     В наличии: {t.owned} · ${t.cost}
                   </div>
                 </div>
@@ -232,7 +239,7 @@ export function TransitModal({
                       key={q}
                       disabled={busy || player.balance < t.cost * q || Boolean(blockedReason)}
                       onClick={() => void onBuyTicket(t.key, q)}
-                      className="tactile-btn rounded-lg bg-[#efb15c]/20 border border-[#efb15c]/35 px-2.5 py-1 text-xs font-bold text-[#efb15c] disabled:opacity-35"
+                      className="comic-btn-gold rounded-lg px-2.5 py-1 text-xs disabled:opacity-35"
                     >
                       +{q}
                     </button>
@@ -246,7 +253,7 @@ export function TransitModal({
         {tab === "depart" ? (
           <>
             {/* Available Transport Modes */}
-            <div className="flex gap-2 overflow-x-auto px-4 py-3 border-b border-white/[0.05] no-scrollbar">
+            <div className="flex gap-2 overflow-x-auto px-4 py-2.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b] no-scrollbar">
               {options.modes.map((m) => {
                 const active = activeMode?.mode === m.mode;
                 return (
@@ -257,10 +264,10 @@ export function TransitModal({
                       setSelectedMode(m.mode);
                       setSearch("");
                     }}
-                    className={`tactile-btn shrink-0 rounded-xl px-3.5 py-2 text-xs font-bold border flex items-center gap-2 ${
+                    className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs flex items-center gap-2 ${
                       active
-                        ? "bg-[#f4efe6] text-[#0e1017] border-[#f4efe6]"
-                        : "bg-white/5 text-[#d6d0c4] border-white/10"
+                        ? "comic-btn-gold"
+                        : "comic-btn text-[#d6d0c4]"
                     }`}
                   >
                     <span>{m.title}</span>
@@ -268,8 +275,8 @@ export function TransitModal({
                       <span
                         className={`rounded px-1.5 py-0.5 text-[10px] font-mono-num ${
                           active
-                            ? "bg-black/15 text-[#0e1017]"
-                            : "bg-black/40 text-[#efb15c]"
+                            ? "bg-[#07060b]/15 text-[#120e1b]"
+                            : "bg-[#07060b]/50 text-[#ffbe3b]"
                         }`}
                       >
                         {m.ticket_count}

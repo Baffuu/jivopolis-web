@@ -127,7 +127,7 @@ async def test_farm_mine_process_fish_and_quizzes(
     )
     assert q_ans.status_code == 200
     assert q_ans.json()["correct"] is True
-    assert q_ans.json()["player"]["balance"] == 815
+    assert q_ans.json()["player"]["balance"] == expected_bal + 15
 
     # Replay must fail
     replay = await client.post(

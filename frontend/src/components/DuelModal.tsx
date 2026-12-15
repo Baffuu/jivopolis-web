@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Check, Clock, Flame, Swords, Trophy, X, Zap } from "lucide-react";
+import { Check, Clock, X, Zap } from "lucide-react";
 import { api } from "../lib/api";
+import { GameIconKey, getGameIcon } from "../lib/art";
 import { CombatMove, DuelsFeed, Player, StreetDuel } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { haptic } from "../lib/telegram";
@@ -16,37 +17,42 @@ interface Props {
 const MOVE_CARDS: {
   id: CombatMove;
   label: string;
+  sticker: GameIconKey;
   cost: number;
   hint: string;
-  tone: string;
+  cls: string;
 }[] = [
   {
     id: "quick",
-    label: "👊 Быстрый",
+    label: "БЫСТРЫЙ",
+    sticker: "move_quick",
     cost: 0,
     hint: "+1⚡ · Сбивает Финт",
-    tone: "bg-sky-500/20 border-sky-400/40 text-sky-200",
+    cls: "bg-[#1a3452] text-[#e6f3ff]",
   },
   {
     id: "heavy",
-    label: "🔥 Выпад",
+    label: "ВЫПАД",
+    sticker: "move_heavy",
     cost: 2,
     hint: "-2⚡ · Пробивает Блок",
-    tone: "bg-rose-500/20 border-rose-400/40 text-rose-200",
+    cls: "bg-[#4d1724] text-[#ffe9ec]",
   },
   {
     id: "guard",
-    label: "🛡 Блок",
+    label: "БЛОК",
+    sticker: "move_guard",
     cost: 0,
     hint: "+2⚡ +6❤️ · Контрит Быстрый",
-    tone: "bg-emerald-500/20 border-emerald-400/40 text-emerald-200",
+    cls: "bg-[#163d30] text-[#e4fff4]",
   },
   {
     id: "trick",
-    label: "🦊 Финт",
+    label: "ФИНТ",
+    sticker: "move_trick",
     cost: 1,
     hint: "-1⚡ · Уворот+крит по Выпаду",
-    tone: "bg-amber-500/20 border-amber-400/40 text-amber-200",
+    cls: "bg-[#473312] text-[#fff3d6]",
   },
 ];
 
@@ -58,10 +64,8 @@ export function DuelModal({
   onClose,
 }: Props) {
   const [busy, setBusy] = useState(false);
-
   const duel = duels.active ?? duels.recent[0] ?? null;
 
-  // Auto-poll live duel every 2.5s while open
   useEffect(() => {
     const id = window.setInterval(() => {
       void onRefreshDuels();
@@ -91,30 +95,36 @@ export function DuelModal({
   const waitLeft = Math.max(0, 25 - duel.seconds_since_turn);
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/82 backdrop-blur-md flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[90vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <div className="min-w-0">
-            <h2 className="font-display text-lg font-extrabold text-[#f4efe6] flex items-center gap-2">
-              <Swords className="w-4 h-4 text-[#efb15c]" />
-              <span>Уличная дуэль · «{duel.place}»</span>
-            </h2>
-            <div className="text-[11px] font-mono-num text-[#7ecba1]">
-              {duel.stake > 0 ? `Банк: $${duel.stake * 2} ($${duel.stake} на бойца)` : "Товарищеский спарринг ($0)"}
-              {duel.status === "active" && ` · Раунд ${duel.round_num}`}
+    <div className="fixed inset-0 z-40 bg-black/82 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-w-lg max-h-[90vh] comic-panel modal-pop rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden">
+        {/* Comic VS Header */}
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+          <div className="flex items-center gap-3 min-w-0">
+            <img
+              src={getGameIcon("street_duel")}
+              alt="Дуэль"
+              className="w-10 h-10 object-contain comic-sticker shrink-0"
+            />
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg text-[#ffbe3b] truncate uppercase">
+                ДУЭЛЬ · «{duel.place}»
+              </h2>
+              <div className="text-[11px] font-mono-num font-bold text-[#54e3a7]">
+                {duel.stake > 0 ? `Банк: $${duel.stake * 2}` : "Товарищеский бой ($0)"}
+                {duel.status === "active" && ` · РАУНД ${duel.round_num}`}
+              </div>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="arcade-key h-9 w-9 rounded-xl bg-[#202638] border border-white/15 flex items-center justify-center text-[#9aa0b4] shrink-0"
+            className="comic-btn h-9 w-9 rounded-xl bg-[#252136] flex items-center justify-center text-[#f5ebd4] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
-          {/* Fighters Face-Off */}
+          {/* Fighters Comic Face-Off */}
           <div className="grid grid-cols-2 gap-2.5">
             {[
               { tag: "ВЫ", fighter: me, pct: mePct, self: true },
@@ -122,20 +132,20 @@ export function DuelModal({
             ].map(({ tag, fighter, pct, self }) => (
               <div
                 key={fighter.telegram_id}
-                className={`rounded-2xl lantern-inset p-3 space-y-2 border ${
-                  self ? "border-[#7ecba1]/35" : "border-rose-400/30"
+                className={`comic-inset rounded-xl p-3 space-y-2 border-[2.5px] ${
+                  self ? "border-[#36c98e]" : "border-[#ef4459]"
                 }`}
               >
-                <div className="flex items-center justify-between gap-1 text-[9px] font-black uppercase tracking-wider">
-                  <span className={self ? "text-[#7ecba1]" : "text-rose-300"}>{tag}</span>
+                <div className="flex items-center justify-between gap-1 text-[9px] font-display uppercase">
+                  <span className={self ? "text-[#54e3a7]" : "text-[#ff6b7d]"}>{tag}</span>
                   {duel.status === "active" && (
                     <span
                       className={`inline-flex items-center gap-0.5 ${
-                        fighter.moved ? "text-[#7ecba1]" : "text-[#9aa0b4]"
+                        fighter.moved ? "text-[#54e3a7]" : "text-[#a9a2b8]"
                       }`}
                     >
                       {fighter.moved ? <Check className="w-3 h-3" /> : <Clock className="w-2.5 h-2.5" />}
-                      {fighter.moved ? "Ход готов" : "Думает"}
+                      {fighter.moved ? "ГОТОВ" : "ХОД..."}
                     </span>
                   )}
                 </div>
@@ -144,32 +154,32 @@ export function DuelModal({
                   <PlayerAvatar
                     race={fighter.race}
                     alt={fighter.nickname}
-                    sizeClass="h-10 w-10"
-                    roundedClass="rounded-xl"
-                    borderClass="border border-white/15"
+                    sizeClass="h-11 w-11"
+                    roundedClass="rounded-lg"
+                    borderClass="border-2 border-[#07060b]"
                   />
                   <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#f4efe6] truncate">
+                    <div className="font-display text-xs text-[#f5ebd4] truncate">
                       {fighter.nickname}
                     </div>
-                    <div className="text-[10px] font-mono-num text-[#ffd27d] flex items-center gap-1">
+                    <div className="text-[10px] font-mono-num font-bold text-[#ffbe3b] flex items-center gap-0.5">
                       <Zap className="w-3 h-3" />
-                      <span>Энергия: {fighter.energy}/5</span>
+                      <span>{fighter.energy}/5 ⚡</span>
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px] font-mono-num">
-                    <span className="text-[#9aa0b4]">HP</span>
-                    <span className="font-bold text-[#f4efe6]">
+                  <div className="flex items-center justify-between text-[10px] font-mono-num font-bold">
+                    <span className="text-[#a9a2b8]">HP</span>
+                    <span className="text-[#f5ebd4]">
                       {fighter.hp}/{fighter.max_hp}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-2.5 bg-[#07060b] border border-white/15 rounded-xs overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all duration-300 ${
-                        self ? "bg-[#7ecba1]" : "bg-rose-400"
+                      className={`h-full transition-all duration-300 ${
+                        self ? "bg-[#36c98e]" : "bg-[#ef4459]"
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -179,16 +189,16 @@ export function DuelModal({
             ))}
           </div>
 
-          {/* Pending Invite Actions */}
+          {/* Pending Invite Controls */}
           {duel.status === "pending" && (
-            <div className="rounded-2xl bg-amber-500/10 border border-amber-400/35 p-4 space-y-3 text-center">
+            <div className="comic-paper rounded-xl p-3.5 space-y-3 text-center">
               {isChallenger ? (
                 <>
-                  <div className="text-xs font-bold text-[#ffd27d]">
-                    ⏳ Ждём ответа от {foe.nickname}…
+                  <div className="font-display text-xs text-[#07060b] uppercase">
+                    ЖДЁМ ОТВЕТА ОТ {foe.nickname}...
                   </div>
-                  <p className="text-[11px] text-[#9aa0b4]">
-                    Боец должен быть рядом на «{duel.place}». Вызов можно отозвать (ставка вернётся).
+                  <p className="text-[11px] font-bold text-[#3f3850]">
+                    Боец должен быть на «{duel.place}». При отзыве ставка вернётся.
                   </p>
                   <button
                     disabled={busy}
@@ -198,15 +208,15 @@ export function DuelModal({
                         await onSync(res);
                       })
                     }
-                    className="arcade-key rounded-xl bg-rose-500/20 border border-rose-400/35 px-4 py-2 text-xs font-bold text-rose-200"
+                    className="comic-btn-red rounded-xl px-4 py-2 text-xs font-display"
                   >
-                    Отозвать вызов
+                    ОТОЗВАТЬ ВЫЗОВ
                   </button>
                 </>
               ) : (
                 <>
-                  <div className="text-sm font-extrabold text-[#ffd27d]">
-                    ⚔️ {foe.nickname} вызывает вас на дуэль!
+                  <div className="font-display text-sm text-[#07060b] uppercase">
+                    {foe.nickname} ВЫЗЫВАЕТ НА ДУЭЛЬ!
                   </div>
                   <div className="flex gap-2">
                     <button
@@ -217,11 +227,11 @@ export function DuelModal({
                           await onSync(res);
                         })
                       }
-                      className="arcade-key-mint flex-1 rounded-xl py-2.5 text-xs font-extrabold disabled:opacity-35"
+                      className="comic-btn-mint flex-1 rounded-xl py-2.5 text-xs font-display disabled:opacity-35"
                     >
                       {player.balance < duel.stake
-                        ? `Не хватает $${duel.stake}`
-                        : `Принять бой (${duel.stake > 0 ? `$${duel.stake}` : "Бесплатно"})`}
+                        ? `НУЖНО $${duel.stake}`
+                        : `ПРИНЯТЬ (${duel.stake > 0 ? `$${duel.stake}` : "$0"})`}
                     </button>
                     <button
                       disabled={busy}
@@ -231,9 +241,9 @@ export function DuelModal({
                           await onSync(res);
                         })
                       }
-                      className="arcade-key rounded-xl bg-rose-500/20 border border-rose-400/35 px-4 py-2.5 text-xs font-bold text-rose-200"
+                      className="comic-btn-red rounded-xl px-4 py-2.5 text-xs font-display"
                     >
-                      Отказаться
+                      ОТКАЗ
                     </button>
                   </div>
                 </>
@@ -241,13 +251,13 @@ export function DuelModal({
             </div>
           )}
 
-          {/* Active Tactical Combat Controls */}
+          {/* Active Combat Sticker Moves */}
           {duel.status === "active" && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {me.moved ? (
-                <div className="rounded-2xl lantern-inset p-4 text-center space-y-2.5 border border-[#7ecba1]/30">
-                  <div className="text-xs font-extrabold text-[#7ecba1]">
-                    ✓ Ваш приём выбран — ожидаем ход {foe.nickname}…
+                <div className="comic-paper rounded-xl p-3.5 text-center space-y-2.5">
+                  <div className="font-display text-xs text-[#0c7248]">
+                    ПРИЁМ ЗАФИКСИРОВАН — ЖДЁМ {foe.nickname.toUpperCase()}...
                   </div>
                   {!foe.moved && (
                     <button
@@ -258,19 +268,18 @@ export function DuelModal({
                           await onSync(res);
                         })
                       }
-                      className="arcade-key rounded-xl bg-[#202638] border border-white/15 px-3.5 py-2 text-[11px] font-bold text-[#ffd27d] disabled:opacity-45"
+                      className="comic-btn-gold rounded-xl px-3.5 py-2 text-[11px] font-display disabled:opacity-45"
                     >
                       {duel.can_force_timeout
-                        ? "⏱ Соперник задумался — завершить раунд авто-ходом"
-                        : `Авто-ход откроется через ${waitLeft}с`}
+                        ? "АВТО-ХОД СОПЕРНИКА"
+                        : `АВТО-ХОД ЧЕРЕЗ ${waitLeft}С`}
                     </button>
                   )}
                 </div>
               ) : (
-                <div className="space-y-2">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#efb15c] flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5" />
-                    <span>Выберите приём на {duel.round_num} раунд:</span>
+                <>
+                  <div className="font-display text-[11px] uppercase text-[#ffbe3b]">
+                    Выбери приём на {duel.round_num} раунд:
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     {MOVE_CARDS.map((mv) => {
@@ -285,54 +294,60 @@ export function DuelModal({
                               await onSync(res);
                             })
                           }
-                          className={`arcade-key rounded-2xl border p-3 text-left disabled:opacity-35 ${mv.tone}`}
+                          className={`comic-btn rounded-xl p-2.5 text-left flex items-center gap-2.5 disabled:opacity-35 ${mv.cls}`}
                         >
-                          <div className="text-xs font-extrabold">{mv.label}</div>
-                          <div className="text-[10px] opacity-85 mt-0.5">{mv.hint}</div>
+                          <img
+                            src={getGameIcon(mv.sticker)}
+                            alt={mv.label}
+                            className="w-10 h-10 object-contain comic-sticker shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-display text-xs leading-tight">{mv.label}</div>
+                            <div className="text-[10px] font-bold opacity-90 leading-snug mt-0.5">
+                              {mv.hint}
+                            </div>
+                          </div>
                         </button>
                       );
                     })}
                   </div>
-                </div>
+                </>
               )}
             </div>
           )}
 
-          {/* Result Banner when Finished */}
+          {/* Result Callout */}
           {duel.status === "finished" && (
             <div
-              className={`rounded-2xl p-3.5 text-center space-y-1 border ${
+              className={`rounded-xl p-3.5 text-center font-display text-sm ${
                 duel.winner_id === player.telegram_id
-                  ? "bg-[#7ecba1]/15 border-[#7ecba1]/40 text-[#9ce6bd]"
+                  ? "comic-btn-mint"
                   : duel.winner_id === null
-                  ? "bg-white/5 border-white/15 text-[#ffd27d]"
-                  : "bg-rose-500/15 border-rose-400/35 text-rose-200"
+                  ? "comic-paper"
+                  : "comic-btn-red"
               }`}
             >
-              <div className="text-sm font-extrabold flex items-center justify-center gap-1.5">
-                <Trophy className="w-4 h-4" />
-                <span>
-                  {duel.winner_id === player.telegram_id
-                    ? `Победа! Вы забрали ${duel.stake > 0 ? `$${duel.stake * 2}` : "уважение района"}`
-                    : duel.winner_id === null
-                    ? "Боевая ничья!"
-                    : `Поражение — победил ${foe.nickname}`}
-                </span>
-              </div>
+              {duel.winner_id === player.telegram_id
+                ? `ПОБЕДА! ПРИЗ ${duel.stake > 0 ? `$${duel.stake * 2}` : "УВАЖЕНИЕ УЛИЦЫ"}`
+                : duel.winner_id === null
+                ? "БОЕВАЯ НИЧЬЯ!"
+                : `ПОРАЖЕНИЕ — ПОБЕДИЛ ${foe.nickname.toUpperCase()}`}
             </div>
           )}
 
           {/* Live Combat Log */}
-          <div className="rounded-2xl lantern-inset p-3 space-y-1.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#9aa0b4]">
-              Хроника боя
+          <div className="comic-inset rounded-xl p-3 space-y-1.5">
+            <div className="font-display text-[10px] uppercase text-[#a9a2b8]">
+              Хроника схватки
             </div>
-            <div className="max-h-40 overflow-y-auto space-y-1 text-[11px] leading-snug">
+            <div className="max-h-36 overflow-y-auto space-y-1 text-[11px] leading-snug">
               {[...(duel.log ?? [])].reverse().map((line, i) => (
                 <div
                   key={i}
                   className={`rounded-lg px-2.5 py-1.5 ${
-                    i === 0 ? "bg-white/[0.06] text-[#f4efe6] font-semibold" : "text-[#9aa0b4]"
+                    i === 0
+                      ? "comic-paper font-extrabold"
+                      : "text-[#a9a2b8]"
                   }`}
                 >
                   {line}

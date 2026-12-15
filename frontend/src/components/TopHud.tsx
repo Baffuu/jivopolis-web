@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Heart, Pizza, ShieldAlert, Skull } from "lucide-react";
-import { getWeatherRiskNote } from "../lib/art";
+import { Pizza, Skull } from "lucide-react";
+import { getGameIcon, getWeatherRiskNote } from "../lib/art";
 import { Player, WorldState } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 
@@ -79,15 +79,15 @@ export function TopHud({
   const hpPct = Math.max(0, Math.min(100, player.health));
 
   return (
-    <header className="sticky top-0 z-30 bg-[#0d1019]/95 backdrop-blur-md border-b border-white/10 shadow-[0_6px_24px_rgba(0,0,0,0.5)]">
-      <div className="max-w-lg mx-auto px-3.5 py-2.5 space-y-2">
+    <header className="sticky top-0 z-30 bg-[#13101d] comic-halftone border-b-[3px] border-[#07060b] shadow-[0_5px_0_rgba(7,6,11,0.75)]">
+      <div className="max-w-lg mx-auto px-3 py-2 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          {/* Player Identity Badge */}
+          {/* Comic Character Mugshot Badge */}
           <button
             onClick={onOpenPassport}
-            className="tactile-btn flex items-center gap-2.5 min-w-0 text-left group"
+            className="flex items-center gap-2.5 min-w-0 text-left group"
           >
-            <div className="relative shrink-0">
+            <div className="relative shrink-0 -rotate-2 group-hover:rotate-0 transition-transform">
               <PlayerAvatar
                 race={player.race}
                 maskItemKey={player.mask_item_key}
@@ -96,43 +96,41 @@ export function TopHud({
                 telegramId={player.telegram_id}
                 alt={player.nickname}
                 sizeClass="h-11 w-11"
-                roundedClass="rounded-xl"
-                borderClass="border-2 border-[#efb15c]/60"
+                roundedClass="rounded-lg"
+                borderClass="border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b]"
                 showEffectRing
               />
-              <span className="absolute -bottom-1 -right-1 rounded-md bg-[#efb15c] border border-[#12100c] px-1 py-0.2 text-[9px] font-black font-mono-num text-[#12100c] shadow">
-                {player.level}
+              <span className="comic-tag absolute -bottom-1.5 -right-2 bg-[#ffbe3b] px-1.5 py-0.2 text-[9px] font-display text-[#07060b]">
+                <span>УР.{player.level}</span>
               </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-sm text-[#f4efe6] group-hover:text-[#efb15c] transition truncate">
-                  {player.nickname}
-                </span>
+            <div className="min-w-0 pl-0.5">
+              <div className="font-display text-sm text-[#f5ebd4] group-hover:text-[#ffbe3b] transition truncate [text-shadow:1.5px_1.5px_0_#07060b]">
+                {player.nickname}
               </div>
               <div className="flex items-center gap-1.5 mt-1">
-                <div className="w-20 h-1.5 rounded-full bg-black/60 border border-white/10 overflow-hidden">
+                <div className="w-20 h-2 bg-[#0b0a10] border-2 border-[#07060b] rounded-sm overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-[#d88928] to-[#ffd27d] rounded-full transition-all duration-300"
+                    className="h-full bg-[#ffbe3b] transition-all duration-300"
                     style={{ width: `${xpPercent}%` }}
                   />
                 </div>
-                <span className="text-[9px] font-mono-num text-[#9aa0b4]">
+                <span className="text-[10px] font-mono-num font-extrabold text-[#a9a2b8]">
                   {player.xp} XP
                 </span>
               </div>
             </div>
           </button>
 
-          {/* Arcade Stat Capsules */}
+          {/* Sticker HUD Stats */}
           <div className="flex items-center gap-1.5 shrink-0">
             {worldState && (
               <button
                 onClick={onOpenWeather}
-                className={`arcade-key inline-flex items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold ${
+                className={`comic-btn rounded-lg px-2 py-1 text-xs font-extrabold ${
                   weatherRisk.mode === "storm" || weatherRisk.mode === "hurricane"
-                    ? "bg-amber-500/20 border-amber-400/45 text-amber-200"
-                    : "bg-[#1a1f2e] border-white/12 text-[#d6d0c4]"
+                    ? "bg-[#ef4459] text-[#fff8f0]"
+                    : "bg-[#242034] text-[#f5ebd4]"
                 }`}
                 title={weatherRisk.hint ?? worldState.weather_today?.label}
               >
@@ -141,34 +139,45 @@ export function TopHud({
             )}
 
             <div
-              className={`rounded-xl border px-2.5 py-1 min-w-[54px] ${
+              className={`comic-panel rounded-lg px-2 py-1 min-w-[60px] ${
                 player.is_dead
-                  ? "bg-rose-500/25 border-rose-400/55 text-rose-200 animate-pulse"
+                  ? "bg-[#ef4459] text-[#fff8f0] animate-pulse"
                   : hpPct <= 35
-                  ? "bg-rose-500/15 border-rose-400/35 text-rose-200"
-                  : "bg-[#1a1f2e] border-white/12 text-rose-200"
+                  ? "bg-[#3a1622]"
+                  : "bg-[#1c182a]"
               }`}
             >
-              <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold font-mono-num leading-none">
+              <div className="flex items-center justify-between gap-1 text-[11px] font-display leading-none">
                 {player.is_dead ? (
-                  <Skull className="w-3 h-3 text-rose-300" />
+                  <Skull className="w-4 h-4 text-[#fff8f0]" />
                 ) : (
-                  <Heart className="w-3 h-3 text-rose-400 fill-rose-400/50" />
+                  <img
+                    src={getGameIcon("hud_heart")}
+                    alt="HP"
+                    className="w-4 h-4 object-contain comic-sticker"
+                  />
                 )}
-                <span>{player.health}</span>
+                <span className="font-mono-num font-black">{player.health}</span>
               </div>
-              <div className="mt-1 h-1 w-full rounded-full bg-black/60 overflow-hidden">
+              <div className="mt-1 h-1.5 w-full bg-[#07060b] rounded-xs overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    hpPct <= 35 ? "bg-rose-400" : "bg-gradient-to-r from-rose-500 to-rose-300"
+                  className={`h-full transition-all duration-300 ${
+                    hpPct <= 35 ? "bg-[#ef4459]" : "bg-[#36c98e]"
                   }`}
                   style={{ width: `${hpPct}%` }}
                 />
               </div>
             </div>
 
-            <div className="rounded-xl bg-gradient-to-b from-[#2b2416] to-[#1d1911] border border-[#efb15c]/45 px-2.5 py-1.5 text-xs font-extrabold text-[#ffd27d] font-mono-num shadow-[inset_0_1px_0_rgba(255,210,125,0.2)]">
-              ${player.balance.toLocaleString("ru-RU")}
+            <div className="comic-btn-gold rounded-lg px-2.5 py-1 flex items-center gap-1.5 text-xs font-display">
+              <img
+                src={getGameIcon("hud_coin")}
+                alt="$"
+                className="w-4 h-4 object-contain comic-sticker shrink-0"
+              />
+              <span className="font-mono-num font-black">
+                ${player.balance.toLocaleString("ru-RU")}
+              </span>
             </div>
           </div>
         </div>
@@ -179,14 +188,18 @@ export function TopHud({
           (player.delivery_place && deliveryLeft > 0)) && (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             {player.is_dead && (
-              <div className="rounded-xl bg-rose-500/20 border border-rose-400/45 px-2.5 py-1 text-rose-200 font-bold flex items-center gap-1">
+              <div className="comic-btn-red rounded-lg px-2.5 py-1 font-extrabold flex items-center gap-1.5">
                 <Skull className="w-3.5 h-3.5" />
-                <span>Персонаж без сознания — реанимируйтесь</span>
+                <span>БЕЗ СОЗНАНИЯ — СРОЧНО В КЛИНИКУ</span>
               </div>
             )}
             {player.prison_seconds_left > 0 && (
-              <div className="rounded-xl bg-amber-500/20 border border-amber-400/45 px-2.5 py-1 text-amber-200 font-bold flex items-center gap-1">
-                <ShieldAlert className="w-3.5 h-3.5" />
+              <div className="comic-paper rounded-lg px-2.5 py-1 text-[#07060b] font-extrabold flex items-center gap-1.5">
+                <img
+                  src={getGameIcon("police_siren")}
+                  alt="Тюрьма"
+                  className="w-4 h-4 object-contain"
+                />
                 <span>
                   Камера: {Math.floor(player.prison_seconds_left / 60)}м{" "}
                   {player.prison_seconds_left % 60}с
@@ -194,22 +207,29 @@ export function TopHud({
               </div>
             )}
             {player.travel_destination && travelLeft > 0 && (
-              <div className="flex-1 min-w-[200px] rounded-xl bg-[#11241c] border border-[#7ecba1]/40 px-3 py-1.5 text-[#9ce6bd] font-bold space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="truncate">🧭 В пути → {player.travel_destination}</span>
-                  <span className="font-mono-num font-extrabold text-[#efb15c]">{travelLeft}с</span>
+              <div className="flex-1 min-w-[200px] comic-paper rounded-lg px-3 py-1.5 font-extrabold space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate flex items-center gap-1.5">
+                    <img
+                      src={getGameIcon("city_tram")}
+                      alt="В пути"
+                      className="w-4 h-4 object-contain shrink-0"
+                    />
+                    В пути → {player.travel_destination}
+                  </span>
+                  <span className="font-mono-num text-[#e02d44]">{travelLeft}с</span>
                 </div>
-                <div className="relative h-1.5 rounded-full bg-black/60 overflow-hidden">
+                <div className="relative h-2 bg-[#07060b] rounded-xs overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-[#50b67f] to-[#efb15c] transition-all duration-700"
+                    className="h-full bg-[#36c98e] transition-all duration-700"
                     style={{ width: `${travelPct}%` }}
                   />
                 </div>
               </div>
             )}
             {player.delivery_place && deliveryLeft > 0 && (
-              <div className="rounded-xl bg-[#272011] border border-amber-300/35 px-2.5 py-1 text-amber-200 font-bold flex items-center gap-1">
-                <Pizza className="w-3.5 h-3.5 text-[#efb15c]" />
+              <div className="comic-paper rounded-lg px-2.5 py-1 font-extrabold flex items-center gap-1.5">
+                <Pizza className="w-3.5 h-3.5 text-[#e02d44]" />
                 <span>
                   {player.delivery_place} · {Math.floor(deliveryLeft / 60)}м{" "}
                   {deliveryLeft % 60}с

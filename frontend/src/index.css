@@ -1,30 +1,33 @@
 @import "tailwindcss";
 
 :root {
-  --night-bg: #0a0c13;
-  --night-card: #161a26;
-  --night-elevated: #202638;
-  --lantern-amber: #efb15c;
-  --sage-mint: #7ecba1;
-  --warm-cream: #f4efe6;
-  --muted-stone: #9aa0b4;
+  --ink-black: #07060b;
+  --comic-canvas: #0e0c15;
+  --comic-panel: #191625;
+  --comic-recess: #100e17;
+  --comic-cream: #f5ebd4;
+  --comic-gold: #ffbe3b;
+  --comic-mint: #36c98e;
+  --comic-red: #ef4459;
+  --comic-sky: #4cb5f5;
+  --muted-stone: #a9a2b8;
 }
 
 body {
-  background-color: var(--night-bg);
+  background-color: var(--comic-canvas);
   background-image:
-    radial-gradient(ellipse 80% 42% at 50% -6%, rgba(239, 177, 92, 0.14), transparent 60%),
-    radial-gradient(ellipse 55% 35% at 88% 12%, rgba(126, 203, 161, 0.08), transparent 60%),
-    radial-gradient(rgba(244, 239, 230, 0.045) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 20px 20px;
-  color: var(--warm-cream);
-  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    radial-gradient(ellipse 88% 45% at 15% -5%, rgba(255, 190, 59, 0.14), transparent 60%),
+    radial-gradient(ellipse 70% 42% at 92% 8%, rgba(239, 68, 89, 0.12), transparent 62%),
+    radial-gradient(rgba(245, 235, 212, 0.065) 1.2px, transparent 1.2px);
+  background-size: 100% 100%, 100% 100%, 14px 14px;
+  color: var(--comic-cream);
+  font-family: "Rubik", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   min-height: 100vh;
 }
 
 .font-display {
-  font-family: "Unbounded", "Plus Jakarta Sans", sans-serif;
-  letter-spacing: -0.02em;
+  font-family: "Russo One", "Rubik", sans-serif;
+  letter-spacing: 0.015em;
 }
 
 .font-mono-num {
@@ -32,65 +35,118 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Primary inked graphic-novel / street-poster surfaces */
+.comic-panel,
 .lantern-panel {
-  background: linear-gradient(180deg, #1b2030 0%, #141824 100%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  border-top-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(175deg, #211d30 0%, #15121f 100%);
+  border: 2.5px solid #07060b;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 5px 0 #080a10,
-    0 18px 36px -14px rgba(0, 0, 0, 0.9);
+    inset 0 2px 0 rgba(245, 235, 212, 0.1),
+    5px 5px 0 #07060b,
+    0 16px 32px -12px rgba(0, 0, 0, 0.85);
 }
 
+.comic-paper {
+  background-color: #f5ebd4;
+  background-image: radial-gradient(rgba(7, 6, 11, 0.06) 1px, transparent 1px);
+  background-size: 10px 10px;
+  color: #0e0c15;
+  border: 2.5px solid #07060b;
+  box-shadow: 4px 4px 0 #07060b;
+}
+
+.comic-inset,
 .lantern-inset {
-  background: linear-gradient(180deg, rgba(8, 10, 16, 0.72) 0%, rgba(13, 16, 25, 0.62) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+  background: #100e17;
+  border: 2px solid #07060b;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.65),
+    inset 0 -1px 0 rgba(245, 235, 212, 0.06);
 }
 
-.arcade-key {
-  transition: transform 90ms ease, filter 120ms ease, box-shadow 90ms ease;
-  box-shadow: 0 3px 0 rgba(7, 9, 14, 0.85);
-}
-.arcade-key:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 rgba(7, 9, 14, 0.85);
+.comic-halftone {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1.1px, transparent 1.1px);
+  background-size: 8px 8px;
 }
 
-.arcade-key-amber {
-  background: linear-gradient(180deg, #ffd180 0%, #efb15c 100%);
-  color: #12100c;
-  box-shadow: 0 4px 0 #a36718, 0 8px 18px -6px rgba(239, 177, 92, 0.45);
-  transition: transform 90ms ease, filter 120ms ease, box-shadow 90ms ease;
-}
-.arcade-key-amber:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #a36718;
+.comic-sticker {
+  filter: drop-shadow(2px 3px 0 #07060b);
 }
 
-.arcade-key-mint {
-  background: linear-gradient(180deg, #9ce6bd 0%, #6ac494 100%);
-  color: #0b1610;
-  box-shadow: 0 4px 0 #317e54, 0 8px 18px -6px rgba(126, 203, 161, 0.4);
-  transition: transform 90ms ease, filter 120ms ease, box-shadow 90ms ease;
-}
-.arcade-key-mint:active:not(:disabled) {
-  transform: translateY(3px);
-  box-shadow: 0 1px 0 #317e54;
-}
-
+/* Punchy comic-inked pressable buttons */
+.comic-btn,
+.arcade-key,
 .tactile-btn {
-  transition: transform 100ms ease, filter 140ms ease, background-color 140ms ease, box-shadow 100ms ease;
+  border: 2px solid #07060b;
+  box-shadow: 3px 3px 0 #07060b;
+  transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 85ms ease, filter 120ms ease;
+}
+.comic-btn:hover:not(:disabled),
+.arcade-key:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+.comic-btn:active:not(:disabled),
+.arcade-key:active:not(:disabled),
+.tactile-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #07060b;
 }
 
-.tactile-btn:active:not(:disabled) {
-  transform: translateY(1px) scale(0.975);
+.comic-btn-gold,
+.arcade-key-amber {
+  background: linear-gradient(180deg, #ffd15c 0%, #f5a623 100%);
+  color: #0b0a0f;
+  border: 2.5px solid #07060b;
+  box-shadow: 4px 4px 0 #07060b;
+  transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 85ms ease, filter 120ms ease;
+}
+.comic-btn-gold:active:not(:disabled),
+.arcade-key-amber:active:not(:disabled) {
+  transform: translate(2px, 3px);
+  box-shadow: 1px 1px 0 #07060b;
+}
+
+.comic-btn-mint,
+.arcade-key-mint {
+  background: linear-gradient(180deg, #54e3a7 0%, #2ab87c 100%);
+  color: #07120d;
+  border: 2.5px solid #07060b;
+  box-shadow: 4px 4px 0 #07060b;
+  transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 85ms ease, filter 120ms ease;
+}
+.comic-btn-mint:active:not(:disabled),
+.arcade-key-mint:active:not(:disabled) {
+  transform: translate(2px, 3px);
+  box-shadow: 1px 1px 0 #07060b;
+}
+
+.comic-btn-red {
+  background: linear-gradient(180deg, #ff5b6e 0%, #e02d44 100%);
+  color: #fff8f0;
+  border: 2.5px solid #07060b;
+  box-shadow: 4px 4px 0 #07060b;
+  transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 85ms ease, filter 120ms ease;
+}
+.comic-btn-red:active:not(:disabled) {
+  transform: translate(2px, 3px);
+  box-shadow: 1px 1px 0 #07060b;
+}
+
+.comic-tag {
+  transform: skewX(-8deg);
+  border: 2px solid #07060b;
+  box-shadow: 3px 3px 0 #07060b;
+}
+.comic-tag > * {
+  display: inline-flex;
+  align-items: center;
+  transform: skewX(8deg);
 }
 
 @keyframes modalPop {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.985);
+    transform: translateY(14px) scale(0.97);
   }
   to {
     opacity: 1;
@@ -113,7 +169,7 @@ body {
 /* Dark sleek scrollbar for scrollable lists */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(239, 177, 92, 0.25) transparent;
+  scrollbar-color: rgba(255, 190, 59, 0.35) transparent;
 }
 *::-webkit-scrollbar {
   width: 5px;
@@ -123,7 +179,7 @@ body {
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-  background: rgba(239, 177, 92, 0.25);
+  background: rgba(255, 190, 59, 0.35);
   border-radius: 999px;
 }
 
@@ -175,35 +231,35 @@ body {
   animation: spinSlow 4s linear infinite reverse;
 }
 
-/* Flagship Smartphone ("Живофон") Chassis & Screen */
+/* Comic Street Smartphone ("Живофон") */
 .phone-chassis {
-  background: linear-gradient(150deg, #323b54 0%, #171c29 28%, #0e121b 74%, #262e42 100%);
+  background: linear-gradient(155deg, #2b273d 0%, #171422 45%, #0c0a12 100%);
+  border: 3px solid #07060b;
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.24),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.6),
-    0 28px 65px rgba(0, 0, 0, 0.85),
-    0 0 0 1px rgba(255, 255, 255, 0.08);
+    inset 0 2px 0 rgba(245, 235, 212, 0.16),
+    8px 8px 0 #07060b,
+    0 24px 55px rgba(0, 0, 0, 0.9);
 }
 
 .phone-wallpaper {
-  background-color: #080b13;
+  background-color: #120f1c;
   background-image:
-    radial-gradient(ellipse 75% 45% at 22% 15%, rgba(239, 177, 92, 0.22), transparent 68%),
-    radial-gradient(ellipse 65% 45% at 85% 32%, rgba(56, 189, 248, 0.14), transparent 68%),
-    radial-gradient(ellipse 80% 45% at 50% 90%, rgba(126, 203, 161, 0.18), transparent 70%),
-    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
-  background-size: auto, auto, auto, 18px 18px;
+    radial-gradient(ellipse 75% 45% at 15% 12%, rgba(255, 190, 59, 0.24), transparent 65%),
+    radial-gradient(ellipse 68% 45% at 88% 28%, rgba(239, 68, 89, 0.18), transparent 65%),
+    radial-gradient(ellipse 80% 45% at 50% 92%, rgba(54, 201, 142, 0.20), transparent 70%),
+    radial-gradient(rgba(245, 235, 212, 0.08) 1.2px, transparent 1.2px);
+  background-size: auto, auto, auto, 14px 14px;
 }
 
 .phone-app-icon {
+  border: 2.5px solid #07060b;
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.42),
-    inset 0 -2px 5px rgba(0, 0, 0, 0.28),
-    0 8px 16px -4px rgba(0, 0, 0, 0.6);
-  transition: transform 90ms ease, filter 120ms ease;
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    3px 4px 0 #07060b;
+  transition: transform 90ms ease, box-shadow 90ms ease;
 }
 
 .phone-app-icon:active:not(:disabled) {
-  transform: scale(0.92);
-  filter: brightness(0.92);
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #07060b;
 }

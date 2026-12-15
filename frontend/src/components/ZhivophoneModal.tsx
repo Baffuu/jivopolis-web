@@ -2,33 +2,23 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import {
   ArrowLeft,
-  Award,
   Check,
   Copy,
-  Dices,
   Edit3,
   Gift,
-  Landmark,
   Lock,
   QrCode,
-  Radio,
   RotateCcw,
   Search,
-  Send,
   Shield,
-  ShoppingBag,
-  Store,
   Trash2,
   TrendingDown,
   TrendingUp,
-  Trophy,
-  UserCheck,
-  Users,
   Wifi,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { formatFoodEffect } from "../lib/art";
+import { formatFoodEffect, getGameIcon } from "../lib/art";
 import {
   AchievementEntry,
   ActivitiesStatus,
@@ -349,57 +339,57 @@ export function ZhivophoneModal({
     {
       id: "weather" as const,
       title: "ЗверьБанк",
-      icon: Landmark,
-      grad: "from-emerald-400 via-teal-500 to-emerald-700",
+      sticker: getGameIcon("hud_coin"),
+      grad: "from-[#2ab87c] to-[#115e43]",
       badge: null as string | number | null,
     },
     {
       id: "crypto" as const,
       title: "КотоБит",
-      icon: TrendingUp,
-      grad: "from-sky-400 via-blue-500 to-indigo-600",
+      sticker: getGameIcon("crypto_rocket"),
+      grad: "from-[#4cb5f5] to-[#1e40af]",
       badge: null,
     },
     {
       id: "bazaar" as const,
       title: "ЗверьАвито",
-      icon: ShoppingBag,
-      grad: "from-amber-400 via-orange-500 to-rose-500",
+      sticker: getGameIcon("mailbox_gift"),
+      grad: "from-[#ffbe3b] to-[#c2410c]",
       badge: market.length > 0 ? market.length : null,
     },
     {
       id: "global_shops" as const,
       title: "ЖивМаркет",
-      icon: Store,
-      grad: "from-teal-300 via-emerald-500 to-green-700",
+      sticker: getGameIcon("shop_diner"),
+      grad: "from-[#ef4459] to-[#991b1b]",
       badge: null,
     },
     {
       id: "clans" as const,
       title: "ЖивСтая",
-      icon: Users,
-      grad: "from-violet-400 via-purple-500 to-indigo-700",
+      sticker: getGameIcon("clan_hq"),
+      grad: "from-[#8b5cf6] to-[#3730a3]",
       badge: player.clan_id ? "★" : null,
     },
     {
       id: "casino" as const,
       title: "ЛакиКоготь",
-      icon: Dices,
-      grad: "from-rose-400 via-pink-500 to-fuchsia-700",
+      sticker: getGameIcon("move_trick"),
+      grad: "from-[#ec4899] to-[#831843]",
       badge: null,
     },
     {
       id: "achievements" as const,
       title: "Зал Славы",
-      icon: Award,
-      grad: "from-lime-400 via-emerald-500 to-teal-700",
+      sticker: getGameIcon("quest_board"),
+      grad: "from-[#36c98e] to-[#0f766e]",
       badge: unlockedCount > 0 ? unlockedCount : null,
     },
     {
       id: "leaders" as const,
       title: "ЗверьФорбс",
-      icon: Trophy,
-      grad: "from-yellow-300 via-amber-500 to-orange-600",
+      sticker: getGameIcon("arena_tower"),
+      grad: "from-[#ffd15c] to-[#b45309]",
       badge: null,
     },
     ...(player.is_admin
@@ -407,8 +397,8 @@ export function ZhivophoneModal({
           {
             id: "admin" as const,
             title: "Админ-панель",
-            icon: Shield,
-            grad: "from-rose-500 via-red-600 to-zinc-900",
+            sticker: getGameIcon("police_siren"),
+            grad: "from-[#ef4459] to-[#18181b]",
             badge: "ROOT",
           },
         ]
@@ -419,22 +409,22 @@ export function ZhivophoneModal({
     {
       id: "passport" as const,
       title: "ЖивУслуги",
-      icon: UserCheck,
-      grad: "from-indigo-400 via-blue-600 to-slate-800",
+      sticker: getGameIcon("phone"),
+      grad: "from-[#4cb5f5] to-[#1e3a8a]",
       badge: null as string | null,
     },
     {
       id: "chats" as const,
       title: "КотоГрам",
-      icon: Send,
-      grad: "from-cyan-400 via-sky-500 to-blue-600",
+      sticker: getGameIcon("street_duel"),
+      grad: "from-[#36c98e] to-[#065f46]",
       badge: null,
     },
     {
       id: "radio" as const,
       title: "71.0 FM",
-      icon: Radio,
-      grad: "from-orange-400 via-rose-500 to-red-600",
+      sticker: getGameIcon("radio_fm"),
+      grad: "from-[#ffbe3b] to-[#b45309]",
       badge: null,
     },
   ];
@@ -501,107 +491,74 @@ export function ZhivophoneModal({
 
             {/* App Header Navigation (shown when an app is open) */}
             {app !== "home" && (
-              <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#111624]/95 border-b border-white/10 shrink-0">
+              <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#191625] border-b-[2.5px] border-[#07060b] shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <button
                     onClick={() => {
                       haptic("light");
                       setApp("home");
                     }}
-                    className="tactile-btn rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 px-2.5 py-1.5 flex items-center gap-1 text-[11px] font-bold text-[#ffd27d] shrink-0"
+                    className="comic-btn rounded-lg bg-[#f5ebd4] text-[#07060b] px-2.5 py-1 flex items-center gap-1 text-[11px] font-display shrink-0"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>Экран</span>
+                    <span>ЭКРАН</span>
                   </button>
                   <div className="min-w-0">
-                    <h2 className="font-display text-sm font-extrabold text-[#f4efe6] truncate leading-tight">
+                    <h2 className="font-display text-sm text-[#f5ebd4] truncate leading-tight">
                       {APP_META[app].title}
                     </h2>
-                    <div className="text-[10px] text-[#9aa0b4] truncate">
+                    <div className="text-[10px] font-medium text-[#a9a2b8] truncate">
                       {APP_META[app].sub}
                     </div>
                   </div>
                 </div>
-                <div className="rounded-lg bg-amber-400/15 border border-amber-300/30 px-2 py-1 text-[11px] font-mono-num font-extrabold text-[#ffd27d] shrink-0">
-                  ${player.balance.toLocaleString("ru-RU")}
+                <div className="comic-tag bg-[#ffbe3b] px-2 py-0.5 text-[11px] font-mono-num font-black text-[#07060b] shrink-0">
+                  <span>${player.balance.toLocaleString("ru-RU")}</span>
                 </div>
               </div>
             )}
 
             {/* Phone Screen Content Area */}
             <div className="flex-1 overflow-y-auto px-3.5 py-3 flex flex-col">
-              {/* REAL SMARTPHONE HOME SCREEN LAUNCHER */}
+              {/* REAL COMIC SMARTPHONE HOME SCREEN LAUNCHER */}
               {app === "home" && (
                 <div className="flex-1 flex flex-col justify-between gap-3">
                   <div className="space-y-4">
-                    {/* Live Smartphone Lock/Home Weather + Wallet Widget */}
-                    <div className="rounded-[24px] bg-white/[0.07] backdrop-blur-md border border-white/12 p-3.5 shadow-lg space-y-2.5">
+                    {/* Cream Street Newspaper Weather + Wallet Widget */}
+                    <div className="comic-paper rounded-2xl p-3 space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="text-[10px] font-mono-num uppercase tracking-wider text-[#9aa0b4] flex items-center gap-1">
+                          <div className="text-[10px] font-display uppercase tracking-wider text-[#554c69] flex items-center gap-1">
                             <span>{worldState?.weather_today?.emoji ?? "☀️"}</span>
                             <span className="truncate">{player.current_place}</span>
                           </div>
-                          <div className="font-display text-xl font-extrabold text-[#f4efe6] leading-tight mt-0.5">
+                          <div className="font-display text-lg text-[#07060b] leading-tight mt-0.5">
                             {worldState?.weather_today?.label ?? "Ясно"}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <div className="text-[10px] font-bold text-[#9ce6bd]">
-                            Ур.{player.level} · {player.race}
-                          </div>
-                          <div className="font-mono-num text-base font-black text-[#ffd27d]">
+                          <span className="inline-block rounded bg-[#07060b] px-1.5 py-0.5 text-[9px] font-display text-[#ffbe3b]">
+                            УР.{player.level} · {player.race}
+                          </span>
+                          <div className="font-mono-num text-base font-black text-[#07060b] mt-0.5">
                             ${player.balance.toLocaleString("ru-RU")}
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-[#9aa0b4] pt-2 border-t border-white/10">
-                        <span>📡 Волна 71.0 FM активна</span>
-                        <span className="text-[#7ecba1] font-bold">
-                          ❤️ {player.health}/100 HP
+                      <div className="flex items-center justify-between text-[10px] font-extrabold text-[#3f3850] pt-1.5 border-t-2 border-[#07060b]/15">
+                        <span className="flex items-center gap-1">
+                          <img src={getGameIcon("radio_fm")} alt="" className="w-3.5 h-3.5 object-contain" />
+                          Волна 71.0 FM
+                        </span>
+                        <span className="text-[#0c7248]">
+                          HP {player.health}/100
                         </span>
                       </div>
                     </div>
 
-                    {/* 4-Column Smartphone Squircle App Grid */}
-                    <div className="grid grid-cols-4 gap-x-2 gap-y-4 px-0.5">
-                      {gridApps.map(({ id, title, icon: Icon, grad, badge }) => (
-                        <button
-                          key={id}
-                          onClick={() => {
-                            haptic("light");
-                            setApp(id);
-                          }}
-                          className="flex flex-col items-center gap-1.5 group"
-                        >
-                          <div className="relative">
-                            <div
-                              className={`phone-app-icon h-[54px] w-[54px] rounded-[17px] bg-gradient-to-br ${grad} flex items-center justify-center text-white border border-white/25`}
-                            >
-                              <Icon className="w-6 h-6 drop-shadow" />
-                            </div>
-                            {badge !== null && (
-                              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full bg-rose-500 border-2 border-[#0b101b] px-1 flex items-center justify-center text-[9px] font-mono-num font-black text-white shadow">
-                                {badge}
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] font-semibold text-[#eef0f6] text-center leading-tight truncate max-w-[72px]">
-                            {title}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Frosted Bottom Smartphone Dock */}
-                  <div className="rounded-[26px] bg-white/[0.08] backdrop-blur-md border border-white/15 px-3 py-2.5 shadow-xl">
-                    <div
-                      className={`grid gap-2 ${
-                        dockApps.length === 4 ? "grid-cols-4" : "grid-cols-3"
-                      }`}
-                    >
-                      {dockApps.map(({ id, title, icon: Icon, grad, badge }) => (
+                    {/* 4-Column Comic Sticker App Grid */}
+                    <div className="grid grid-cols-4 gap-x-2 gap-y-3.5 px-0.5">
+                      {gridApps.map(({ id, title, sticker, grad, badge }) => (
                         <button
                           key={id}
                           onClick={() => {
@@ -612,17 +569,50 @@ export function ZhivophoneModal({
                         >
                           <div className="relative">
                             <div
-                              className={`phone-app-icon h-[50px] w-[50px] rounded-[16px] bg-gradient-to-br ${grad} flex items-center justify-center text-white border border-white/25`}
+                              className={`phone-app-icon h-[54px] w-[54px] rounded-[15px] bg-gradient-to-br ${grad} flex items-center justify-center p-1.5`}
                             >
-                              <Icon className="w-5 h-5 drop-shadow" />
+                              <img
+                                src={sticker}
+                                alt={title}
+                                className="w-full h-full object-contain comic-sticker"
+                              />
                             </div>
-                            {badge && (
-                              <span className="absolute -top-1 -right-1 rounded-full bg-[#ffd27d] border-2 border-[#0b101b] px-1 text-[8px] font-black text-[#12100c]">
+                            {badge !== null && (
+                              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-md bg-[#ef4459] border-2 border-[#07060b] px-1 flex items-center justify-center text-[9px] font-mono-num font-black text-[#fff8f0] shadow-[2px_2px_0_#07060b]">
                                 {badge}
                               </span>
                             )}
                           </div>
-                          <span className="text-[10px] font-bold text-[#f4efe6] truncate max-w-[74px]">
+                          <span className="text-[10px] font-bold text-[#f5ebd4] text-center leading-tight truncate max-w-[74px] [text-shadow:1px_1px_0_#07060b]">
+                            {title}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Inked Smartphone Bottom Dock */}
+                  <div className="comic-panel rounded-2xl bg-[#191625]/90 px-3 py-2">
+                    <div className="grid grid-cols-3 gap-2">
+                      {dockApps.map(({ id, title, sticker, grad }) => (
+                        <button
+                          key={id}
+                          onClick={() => {
+                            haptic("light");
+                            setApp(id);
+                          }}
+                          className="flex flex-col items-center gap-1 group"
+                        >
+                          <div
+                            className={`phone-app-icon h-[50px] w-[50px] rounded-[14px] bg-gradient-to-br ${grad} flex items-center justify-center p-1.5`}
+                          >
+                            <img
+                              src={sticker}
+                              alt={title}
+                              className="w-full h-full object-contain comic-sticker"
+                            />
+                          </div>
+                          <span className="text-[10px] font-bold text-[#f5ebd4] truncate max-w-[74px]">
                             {title}
                           </span>
                         </button>

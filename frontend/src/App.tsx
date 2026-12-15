@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Backpack, Building2, Map as MapIcon, Smartphone } from "lucide-react";
 import { api } from "./lib/api";
+import { getGameIcon } from "./lib/art";
 import { playSfx } from "./lib/sounds";
 import { initTelegramApp } from "./lib/telegram";
 import {
@@ -308,13 +308,13 @@ export function App() {
         onOpenWeather={() => setPhoneState({ app: "weather" })}
       />
 
-      {/* Toast Feed — arcade event alert above modals (z-50) */}
+      {/* Comic Toast Alerts above overlays */}
       {notices.length > 0 && (
         <div className="fixed top-16 left-0 right-0 z-50 max-w-lg mx-auto px-4 space-y-1.5 pointer-events-none">
           {notices.map((n) => (
             <div
               key={n.id}
-              className="modal-pop rounded-xl bg-[#191e2c]/95 backdrop-blur-md border border-[#efb15c]/50 border-l-4 border-l-[#efb15c] px-3.5 py-2.5 text-xs font-bold text-[#f4efe6] shadow-[0_10px_28px_rgba(0,0,0,0.65)]"
+              className="modal-pop comic-paper rounded-xl border-l-[6px] border-l-[#ef4459] px-3.5 py-2.5 text-xs font-extrabold"
             >
               {n.text}
             </div>
@@ -357,8 +357,8 @@ export function App() {
         />
       </main>
 
-      {/* Arcade Handheld 4-Key Dock */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#0d1019]/96 backdrop-blur-lg border-t border-white/10 shadow-[0_-8px_24px_rgba(0,0,0,0.55)]">
+      {/* Graphic Comic 4-Key Sticker Dock */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#13101d] border-t-[3px] border-[#07060b] shadow-[0_-6px_0_rgba(7,6,11,0.65)]">
         <div className="max-w-lg mx-auto px-3 py-2 grid grid-cols-4 gap-2">
           <button
             onClick={() => {
@@ -369,40 +369,52 @@ export function App() {
               setLocalTarget(null);
               setInspectTargetId(null);
             }}
-            className={`rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+            className={`rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
               !showBackpack && !showTransit && !showHome && !phoneState && !localTarget
-                ? "arcade-key-amber"
-                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
+                ? "comic-btn-gold -translate-y-1"
+                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
             }`}
           >
-            <Building2 className="w-4 h-4" />
+            <img
+              src={getGameIcon("city_tram")}
+              alt="Город"
+              className="w-7 h-7 object-contain comic-sticker"
+            />
             <span>Город</span>
           </button>
 
           <button
             onClick={() => setShowTransit(true)}
-            className={`rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+            className={`rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
               showTransit
-                ? "arcade-key-mint"
-                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
+                ? "comic-btn-mint -translate-y-1"
+                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
             }`}
           >
-            <MapIcon className={`w-4 h-4 ${showTransit ? "text-[#0b1610]" : "text-[#7ecba1]"}`} />
+            <img
+              src={getGameIcon("map_compass")}
+              alt="Карта"
+              className="w-7 h-7 object-contain comic-sticker"
+            />
             <span>Карта</span>
           </button>
 
           <button
             onClick={() => setShowBackpack(true)}
-            className={`relative rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+            className={`relative rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
               showBackpack
-                ? "arcade-key-amber"
-                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
+                ? "comic-btn-gold -translate-y-1"
+                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
             }`}
           >
-            <Backpack className={`w-4 h-4 ${showBackpack ? "text-[#12100c]" : "text-[#efb15c]"}`} />
+            <img
+              src={getGameIcon("backpack")}
+              alt="Рюкзак"
+              className="w-7 h-7 object-contain comic-sticker"
+            />
             <span>Рюкзак</span>
             {totalItems > 0 && (
-              <span className="absolute -top-1 right-1.5 rounded-full bg-[#efb15c] border border-[#12100c] px-1.5 text-[9px] font-mono-num font-black text-[#12100c] shadow">
+              <span className="absolute -top-1.5 right-1 rounded-md bg-[#ef4459] border-2 border-[#07060b] px-1.5 text-[9px] font-mono-num font-black text-[#fff8f0] shadow-[2px_2px_0_#07060b]">
                 {totalItems}
               </span>
             )}
@@ -410,13 +422,17 @@ export function App() {
 
           <button
             onClick={() => setPhoneState({ app: "home" })}
-            className={`rounded-xl py-2.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold ${
+            className={`rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
               phoneState
-                ? "arcade-key-mint"
-                : "arcade-key bg-[#191e2d] border border-white/10 text-[#d6d0c4]"
+                ? "comic-btn-mint -translate-y-1"
+                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
             }`}
           >
-            <Smartphone className={`w-4 h-4 ${phoneState ? "text-[#0b1610]" : "text-sky-300"}`} />
+            <img
+              src={getGameIcon("phone")}
+              alt="Живофон"
+              className="w-7 h-7 object-contain comic-sticker"
+            />
             <span>Живофон</span>
           </button>
         </div>

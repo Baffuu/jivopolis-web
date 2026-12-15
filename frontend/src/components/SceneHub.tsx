@@ -1,22 +1,12 @@
 import { useState } from "react";
+import { CheckCircle2, Lock, MapPin, Pizza, Radio } from "lucide-react";
 import {
-  ArrowUpRight,
-  Briefcase,
-  Building2,
-  CheckCircle2,
-  Compass,
-  Footprints,
-  HeartPulse,
-  Home,
-  Lock,
-  Mail,
-  MapPin,
-  Radio,
-  Sparkles,
-  Swords,
-  Target,
-} from "lucide-react";
-import { getSceneArt, getWeatherRiskNote } from "../lib/art";
+  getGameIcon,
+  getLocationSticker,
+  getSceneArt,
+  getShopSticker,
+  getWeatherRiskNote,
+} from "../lib/art";
 import {
   ActivitiesStatus,
   ClanSummary,
@@ -53,6 +43,17 @@ interface Props {
   onClaimQuest: (questKey: string) => Promise<void>;
   onRespawn: () => Promise<void>;
   onDoOddJob: () => Promise<void>;
+}
+
+function getLocBadge(locKey: string): string {
+  if (locKey === "arena") return "БОЙ";
+  if (locKey === "bank") return "БАНК";
+  if (locKey === "mineshaft" || locKey === "resource_factory") return "ДОБЫЧА";
+  if (locKey === "fishing") return "УЛОВ";
+  if (locKey === "farm") return "ФЕРМА";
+  if (locKey.includes("market") || locKey === "oscar_shop") return "ТОРГ";
+  if (locKey.startsWith("factory_") || locKey === "uni_jivopolis") return "СМЕНА";
+  return "ВХОД";
 }
 
 export function SceneHub({
@@ -92,7 +93,6 @@ export function SceneHub({
   const home = lifeFeed?.home;
 
   const localOnlyShops = localShops.filter((s) => s.places.length > 0);
-  // Keep Maximdom (elevator landmark) & Oscar visible while avoiding duplicate cards for pure shop buildings
   const specialBuildings = localLocations.filter(
     (loc) =>
       (loc.key === "oscar_shop" ||
@@ -110,6 +110,9 @@ export function SceneHub({
   const chronicle = lifeFeed?.chronicle ?? [];
   const readyQuests = quests.filter((q) => q.completed && !q.claimed).length;
 
+  const rawQuote = lifeFeed?.dispatch || lifeFeed?.greeting || "Фонари зажигаются в Живополисе";
+  const quoteText = rawQuote.replace(/\.+$/, "");
+
   const handleAction = async (key: string, fn: () => Promise<void>) => {
     setBusyKey(key);
     try {
@@ -125,40 +128,42 @@ export function SceneHub({
       {activeDuel && onOpenDuel && (
         <button
           onClick={onOpenDuel}
-          className="arcade-key w-full rounded-2xl bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-[#1b2234] border border-[#efb15c]/55 px-4 py-3 flex items-center justify-between gap-3 text-left shadow-lg"
+          className="comic-btn-red w-full rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3 text-left"
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/45 flex items-center justify-center shrink-0">
-              <Swords className="w-4 h-4 text-[#ffd27d]" />
-            </div>
+            <img
+              src={getGameIcon("street_duel")}
+              alt="Дуэль"
+              className="w-10 h-10 object-contain comic-sticker shrink-0"
+            />
             <div className="min-w-0">
-              <div className="text-xs font-extrabold text-[#ffd27d] truncate">
+              <div className="font-display text-xs text-[#ffbe3b] truncate uppercase">
                 {activeDuel.status === "pending"
-                  ? `⚔️ Вызов на дуэль (${activeDuel.place})`
-                  : `🔥 Уличная дуэль · Раунд ${activeDuel.round_num}`}
+                  ? `ВЫЗОВ НА ДУЭЛЬ · ${activeDuel.place}`
+                  : `БОЙ НА УЛИЦЕ · РАУНД ${activeDuel.round_num}`}
               </div>
-              <div className="text-[11px] text-[#f4efe6] truncate">
+              <div className="text-xs font-extrabold text-[#fff8f0] truncate">
                 {activeDuel.challenger.nickname} vs {activeDuel.opponent.nickname}
                 {activeDuel.stake > 0 ? ` · $${activeDuel.stake}` : ""}
               </div>
             </div>
           </div>
-          <span className="arcade-key-amber shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold">
-            В бой
+          <span className="comic-tag bg-[#ffbe3b] px-3 py-1 text-[11px] font-display text-[#07060b] shrink-0">
+            <span>В БОЙ!</span>
           </span>
         </button>
       )}
 
-      {/* Main Illustrated City Stage */}
-      <section className="lantern-panel rounded-3xl overflow-hidden">
-        <div className="relative h-64 w-full overflow-hidden">
+      {/* Full-Bleed Comic City Panel */}
+      <section className="comic-panel rounded-2xl overflow-hidden">
+        <div className="relative h-60 w-full overflow-hidden border-b-[3px] border-[#07060b]">
           <img
             src={sceneUrl}
             alt={player.current_place}
-            className="h-full w-full object-cover transition-all duration-500 scale-[1.01]"
+            className="h-full w-full object-cover scale-[1.02]"
           />
 
-          {/* Subtle dynamic weather overlay */}
+          {/* Dynamic Weather Streaks */}
           {(weatherRisk.mode === "rain" ||
             weatherRisk.mode === "storm" ||
             weatherRisk.mode === "hurricane") && (
@@ -167,47 +172,47 @@ export function SceneHub({
                 <span
                   key={left}
                   style={{ left: `${left}%`, animationDelay: `${i * 0.18}s` }}
-                  className="weather-streak absolute top-0 w-px h-8 bg-sky-200/70"
+                  className="weather-streak absolute top-0 w-px h-8 bg-sky-200/80"
                 />
               ))}
             </div>
           )}
           {weatherRisk.mode === "snow" && (
-            <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-60">
+            <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-65">
               {[15, 35, 55, 75, 90].map((left, i) => (
                 <span
                   key={left}
                   style={{ left: `${left}%`, animationDelay: `${i * 0.25}s` }}
-                  className="weather-streak absolute top-0 h-1.5 w-1.5 rounded-full bg-white/80"
+                  className="weather-streak absolute top-0 h-1.5 w-1.5 rounded-full bg-white"
                 />
               ))}
             </div>
           )}
 
           <div
-            className={`absolute inset-0 bg-gradient-to-t from-[#141824] via-[#141824]/45 ${
+            className={`absolute inset-0 bg-gradient-to-t from-[#0e0c15] via-[#0e0c15]/35 ${
               weatherRisk.mode === "storm"
-                ? "to-indigo-950/55"
+                ? "to-indigo-950/50"
                 : weatherRisk.mode === "hurricane"
-                ? "to-rose-950/50"
-                : "to-black/30"
+                ? "to-rose-950/45"
+                : "to-black/20"
             }`}
           />
 
-          {/* Top Arcade Stage Badges */}
-          <div className="absolute top-3 left-3.5 right-3.5 flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5">
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#0e111a]/80 backdrop-blur-md border border-[#efb15c]/35 px-3 py-1 text-[11px] font-extrabold text-[#ffd27d] shadow">
-                <MapPin className="w-3 h-3 text-[#efb15c]" />
-                <span>ЛОКАЦИЯ</span>
+          {/* Top Comic Tags */}
+          <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="comic-tag bg-[#ffbe3b] px-2.5 py-0.5 text-[10px] font-display text-[#07060b]">
+                <span className="gap-1">
+                  <MapPin className="w-3 h-3" /> РАЙОН
+                </span>
               </span>
               {home?.owned && home.at_home && (
                 <button
                   onClick={onOpenHome}
-                  className="arcade-key inline-flex items-center gap-1 rounded-xl bg-[#11241c]/90 backdrop-blur-md border border-[#7ecba1]/45 px-2.5 py-1 text-[11px] font-extrabold text-[#9ce6bd]"
+                  className="comic-tag bg-[#36c98e] px-2.5 py-0.5 text-[10px] font-display text-[#07120d]"
                 >
-                  <Home className="w-3 h-3" />
-                  <span>Д.{home.address}</span>
+                  <span>ДОМ №{home.address}</span>
                 </button>
               )}
             </div>
@@ -215,7 +220,7 @@ export function SceneHub({
             {nearbyPlayers.length > 0 && (
               <button
                 onClick={() => onInspectPlayer(nearbyPlayers[0].telegram_id)}
-                className="arcade-key inline-flex items-center gap-2 rounded-xl bg-[#0e111a]/85 backdrop-blur-md border border-[#7ecba1]/35 pl-1.5 pr-2.5 py-1 text-[11px] font-bold text-[#9ce6bd]"
+                className="comic-btn rounded-lg bg-[#f5ebd4] text-[#07060b] pl-1.5 pr-2.5 py-0.5 flex items-center gap-1.5 text-[11px] font-display"
               >
                 <span className="flex -space-x-1.5">
                   {nearbyPlayers.slice(0, 3).map((np) => (
@@ -225,48 +230,55 @@ export function SceneHub({
                       displayEmoji={np.display_emoji}
                       alt={np.nickname}
                       sizeClass="h-5 w-5"
-                      borderClass="border border-[#0e111a]"
+                      roundedClass="rounded-md"
+                      borderClass="border-2 border-[#07060b]"
                     />
                   ))}
                 </span>
-                <span>{nearbyPlayers.length}</span>
+                <span>РЯДОМ: {nearbyPlayers.length}</span>
               </button>
             )}
           </div>
 
-          {/* Neon District Signpost */}
-          <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="font-display text-xl sm:text-2xl font-extrabold text-[#f4efe6] leading-tight drop-shadow-[0_3px_10px_rgba(0,0,0,0.9)]">
+          {/* District Sign & Travel Sticker */}
+          <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2.5">
+            <div className="min-w-0 space-y-1.5">
+              <h1 className="font-display text-xl sm:text-2xl text-[#f5ebd4] leading-none [text-shadow:2.5px_3px_0_#07060b] truncate">
                 {player.current_place}
               </h1>
-              <p className="text-[11px] text-[#e2dcd0] mt-1 line-clamp-2 drop-shadow">
-                {lifeFeed?.dispatch ? `«${lifeFeed.dispatch}»` : `«${lifeFeed?.greeting ?? "Фонари зажигаются в Живополисе."}»`}
-              </p>
+              <div className="inline-block comic-paper rounded-lg px-2.5 py-1 text-[10px] font-bold leading-snug max-w-[235px] sm:max-w-[300px] line-clamp-2">
+                «{quoteText}»
+              </div>
             </div>
+
             <button
               onClick={onOpenTransit}
-              className="arcade-key-mint shrink-0 rounded-xl px-3 py-2 text-[11px] font-extrabold flex items-center gap-1"
+              className="comic-btn-mint shrink-0 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 font-display text-xs"
             >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Путь</span>
+              <img
+                src={getGameIcon("map_compass")}
+                alt="Путь"
+                className="w-6 h-6 object-contain comic-sticker"
+              />
+              <span>ПУТЬ</span>
             </button>
           </div>
         </div>
 
-        {/* Living Neighborhood Action Deck */}
-        <div className="p-4 space-y-3">
+        {/* Comic City Deck */}
+        <div className="p-3.5 space-y-3">
           {player.delivery_place && player.delivery_deadline_at && (() => {
             const leftSec = Math.max(
               0,
               Math.floor((new Date(player.delivery_deadline_at).getTime() - Date.now()) / 1000)
             );
             return leftSec > 0 ? (
-              <div className="rounded-xl bg-[#efb15c]/12 border border-[#efb15c]/30 px-3 py-2 text-[11px] text-[#f4efe6] flex items-center justify-between gap-2">
-                <span className="truncate">
-                  🍕 Заказ пиццы → <b className="text-[#efb15c]">{player.delivery_place}</b>
+              <div className="comic-paper rounded-xl px-3 py-2 text-[11px] font-extrabold flex items-center justify-between gap-2">
+                <span className="truncate flex items-center gap-1.5">
+                  <Pizza className="w-4 h-4 text-[#ef4459] shrink-0" />
+                  Заказ пиццы → <b className="text-[#b84c00]">{player.delivery_place}</b>
                 </span>
-                <span className="shrink-0 font-mono-num font-bold text-[#7ecba1]">
+                <span className="shrink-0 font-mono-num text-[#0c7248]">
                   {Math.floor(leftSec / 60)}:{String(leftSec % 60).padStart(2, "0")}
                 </span>
               </div>
@@ -274,83 +286,84 @@ export function SceneHub({
           })()}
 
           {weatherRisk.hint && (
-            <div className="rounded-xl bg-sky-500/10 border border-sky-400/20 px-3 py-2 text-[11px] text-sky-200 flex items-center justify-between gap-2">
+            <div className="rounded-xl bg-[#4cb5f5]/15 border-2 border-[#07060b] shadow-[3px_3px_0_#07060b] px-3 py-2 text-[11px] font-bold text-[#d8f1ff] flex items-center justify-between gap-2">
               <span>
                 {worldState?.weather_today?.emoji} {weatherRisk.hint}
               </span>
               <button
                 onClick={onOpenRadio}
-                className="shrink-0 font-bold text-[#efb15c] inline-flex items-center gap-1"
+                className="comic-tag shrink-0 bg-[#ffbe3b] px-2 py-0.5 text-[10px] font-display text-[#07060b]"
               >
-                <Radio className="w-3 h-3" />
-                71.0
+                <span className="gap-1">
+                  <Radio className="w-3 h-3" /> 71.0
+                </span>
               </button>
             </div>
           )}
 
           {player.is_dead && (
-            <div className="rounded-2xl bg-rose-500/15 border border-rose-400/35 p-3.5 flex items-center justify-between gap-3">
+            <div className="comic-btn-red rounded-xl p-3 flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-extrabold text-rose-200 flex items-center gap-1.5">
-                  <HeartPulse className="w-4 h-4" />
-                  Вы потеряли сознание (0 HP)
+                <div className="font-display text-xs text-[#ffbe3b]">
+                  ПЕРСОНАЖ БЕЗ СОЗНАНИЯ (0 HP)
                 </div>
-                <div className="text-[11px] text-rose-200/80 mt-0.5">
-                  Другой игрок может воскресить вас 💊 таблеткой или вызовите скорую ({player.balance >= 25 ? "$25" : "бесплатно"}).
+                <div className="text-[11px] font-medium text-[#fff8f0]/90 mt-0.5">
+                  Друг может спасти таблеткой или скорая ({player.balance >= 25 ? "$25" : "бесплатно"}).
                 </div>
               </div>
               <button
                 disabled={busyKey === "respawn"}
                 onClick={() => void handleAction("respawn", onRespawn)}
-                className="tactile-btn shrink-0 rounded-xl bg-rose-400 text-[#0e1017] font-extrabold px-3 py-2 text-xs"
+                className="comic-btn-gold shrink-0 rounded-xl px-3 py-2 text-xs font-display"
               >
-                Очнуться
+                ОЧНУТЬСЯ
               </button>
             </div>
           )}
 
-          {/* Quick Action Grid 2x2 */}
+          {/* Asymmetric Sticker Actions (No tiny grey SaaS boxes!) */}
           {!player.is_dead && (
             <div className="grid grid-cols-2 gap-2.5">
               <button
-                disabled={busyKey === "explore" || exploreCd > 0 || player.is_imprisoned || Boolean(player.travel_destination)}
+                disabled={
+                  busyKey === "explore" ||
+                  exploreCd > 0 ||
+                  player.is_imprisoned ||
+                  Boolean(player.travel_destination)
+                }
                 onClick={() => void handleAction("explore", onExploreStreet)}
-                className="arcade-key rounded-2xl bg-gradient-to-b from-[#2b2416] to-[#1d1911] hover:brightness-110 disabled:opacity-45 border border-[#efb15c]/45 p-3 flex flex-col justify-between gap-2 text-left"
+                className="comic-btn rounded-xl bg-gradient-to-br from-[#2a2335] to-[#1a1626] disabled:opacity-45 p-3 flex items-center gap-2.5 text-left"
               >
-                <div className="flex items-center justify-between w-full">
-                  <div className="h-8 w-8 rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/40 flex items-center justify-center">
-                    <Footprints className="w-4 h-4 text-[#ffd27d]" />
+                <img
+                  src={getGameIcon("walk_sneaker")}
+                  alt="Пройтись"
+                  className="w-11 h-11 object-contain comic-sticker shrink-0 -rotate-6"
+                />
+                <div className="min-w-0">
+                  <div className="font-display text-xs text-[#ffbe3b] truncate">
+                    ПРОЙТИСЬ
                   </div>
-                  <Sparkles className="w-3.5 h-3.5 text-[#efb15c]" />
-                </div>
-                <div>
-                  <div className="text-xs font-extrabold text-[#f4efe6] truncate">
-                    Пройтись
-                  </div>
-                  <div className="text-[10px] text-[#e0b878] truncate">
-                    {exploreCd > 0 ? `Отдых ${exploreCd}с` : "События и находки"}
+                  <div className="text-[10px] font-bold text-[#f5ebd4]/80 truncate">
+                    {exploreCd > 0 ? `Отдых ${exploreCd}с` : "Улица и лут"}
                   </div>
                 </div>
               </button>
 
               <button
                 onClick={onOpenHome}
-                className="arcade-key rounded-2xl bg-gradient-to-b from-[#13251e] to-[#0f1c17] hover:brightness-110 border border-[#7ecba1]/40 p-3 flex flex-col justify-between gap-2 text-left"
+                className="comic-btn rounded-xl bg-gradient-to-br from-[#162d26] to-[#111c19] p-3 flex items-center gap-2.5 text-left"
               >
-                <div className="flex items-center justify-between w-full">
-                  <div className="h-8 w-8 rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/40 flex items-center justify-center">
-                    <Home className="w-4 h-4 text-[#9ce6bd]" />
+                <img
+                  src={getGameIcon("home_key")}
+                  alt="Жильё"
+                  className="w-11 h-11 object-contain comic-sticker shrink-0 rotate-6"
+                />
+                <div className="min-w-0">
+                  <div className="font-display text-xs text-[#54e3a7] truncate">
+                    {home?.owned ? "МОЙ ДОМ" : "ЖИЛЬЁ"}
                   </div>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-[#7ecba1]" />
-                </div>
-                <div>
-                  <div className="text-xs font-extrabold text-[#f4efe6] truncate">
-                    {home?.owned ? "Мой дом" : "Жильё"}
-                  </div>
-                  <div className="text-[10px] text-[#7ecba1] truncate">
-                    {home?.owned
-                      ? `${home.district}, д. ${home.address}`
-                      : "Построить или снять"}
+                  <div className="text-[10px] font-bold text-[#f5ebd4]/80 truncate">
+                    {home?.owned ? `Д.${home.address}` : "Свой угол"}
                   </div>
                 </div>
               </button>
@@ -361,221 +374,270 @@ export function SceneHub({
             <button
               disabled={busyKey === "odd" || oddJobCd > 0 || player.is_imprisoned}
               onClick={() => void handleAction("odd", onDoOddJob)}
-              className="arcade-key w-full rounded-2xl bg-[#13251e] hover:brightness-110 disabled:opacity-45 border border-[#7ecba1]/40 px-4 py-3 flex items-center justify-between text-left"
+              className="comic-btn-mint w-full rounded-xl disabled:opacity-45 px-3.5 py-2.5 flex items-center justify-between text-left"
             >
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="h-8 w-8 rounded-xl bg-[#7ecba1]/20 flex items-center justify-center shrink-0">
-                  <Briefcase className="w-4 h-4 text-[#9ce6bd]" />
-                </div>
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#f4efe6]">
-                    Подработка на месте
-                  </div>
-                  <div className="text-[11px] text-[#7ecba1]">
-                    {oddJobCd > 0
-                      ? `Следующая смена через ${oddJobCd} сек.`
-                      : "Помочь по району и получить на проезд"}
-                  </div>
+              <div className="min-w-0">
+                <div className="font-display text-xs uppercase">ПОДРАБОТКА НА МЕСТЕ</div>
+                <div className="text-[11px] font-bold opacity-85">
+                  {oddJobCd > 0
+                    ? `Следующая смена через ${oddJobCd} сек.`
+                    : "Помочь по району на проезд"}
                 </div>
               </div>
-              <span className="arcade-key-mint shrink-0 rounded-xl px-3 py-1.5 text-xs font-extrabold font-mono-num">
-                +{player.race === "🐱" ? "$29" : "$25"}
+              <span className="comic-tag bg-[#07060b] px-2.5 py-1 text-xs font-mono-num font-black text-[#ffbe3b] shrink-0">
+                <span>+{player.race === "🐱" ? "$29" : "$25"}</span>
               </span>
             </button>
           )}
 
+          {/* Cream Poster Mailbox Coupon */}
           {mailboxReady && !player.is_dead && !player.is_imprisoned && (
             <button
               onClick={onOpenMailbox}
-              className="arcade-key w-full rounded-2xl bg-gradient-to-r from-[#2c2212] to-[#1e1810] hover:brightness-110 border border-[#efb15c]/50 px-4 py-3 flex items-center justify-between text-left"
+              className="comic-btn comic-paper w-full rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left"
             >
-              <div className="flex items-center gap-3">
-                <div className="h-8 w-8 rounded-xl bg-[#efb15c]/25 border border-[#efb15c]/45 flex items-center justify-center">
-                  <Mail className="w-4 h-4 text-[#ffd27d]" />
-                </div>
-                <div>
-                  <div className="text-xs font-extrabold text-[#ffd27d]">
-                    Почтовый ящик ждёт!
+              <div className="flex items-center gap-3 min-w-0">
+                <img
+                  src={getGameIcon("mailbox_gift")}
+                  alt="Почта"
+                  className="w-11 h-11 object-contain comic-sticker shrink-0 -rotate-3"
+                />
+                <div className="min-w-0">
+                  <div className="font-display text-xs text-[#07060b] uppercase truncate">
+                    ПОЧТОВЫЙ ЯЩИК
                   </div>
-                  <div className="text-[11px] text-[#f4efe6]/80">
+                  <div className="text-[11px] font-bold text-[#3f3850] truncate">
                     {(activitiesStatus?.cooldowns?.box ?? 1) === 0
-                      ? "Доступен бесплатный дневной ящик"
-                      : `Есть лутбоксы: ${activitiesStatus?.inventory_counts?.lootbox ?? 0} шт.`}
+                      ? "Дневной подарок"
+                      : `Лутбоксов: ${activitiesStatus?.inventory_counts?.lootbox ?? 0} шт.`}
                   </div>
                 </div>
               </div>
-              <span className="arcade-key-amber shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold">
-                Открыть
+              <span className="comic-tag bg-[#ef4459] px-3 py-1 text-[11px] font-display text-[#fff8f0] shrink-0">
+                <span>ОТКРЫТЬ</span>
               </span>
             </button>
           )}
 
-          {/* Special Buildings & Landmarks */}
-          {specialBuildings.map((loc) => (
-            <button
-              key={loc.key}
-              onClick={() => onOpenLocation(loc)}
-              className="arcade-key w-full rounded-2xl lantern-inset border-l-4 border-l-[#efb15c] hover:bg-white/[0.04] px-4 py-3 flex items-center justify-between gap-3 text-left"
-            >
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold text-[#f4efe6]">
-                  {loc.name.replace(/^[^\p{L}\p{N}]+/u, "")}
-                </div>
-                <div className="text-[11px] text-[#9aa0b4] line-clamp-2">
-                  {loc.description}
-                </div>
+          {/* Street Signboard Grid for Places, Shops & Clans */}
+          {(specialBuildings.length > 0 || localOnlyShops.length > 0 || localClans.length > 0) && (
+            <div className="space-y-2 pt-0.5">
+              <div className="flex items-center justify-between">
+                <span className="comic-tag bg-[#231f33] px-2.5 py-0.5 text-[10px] font-display text-[#f5ebd4]">
+                  <span>АФИША УЛИЦЫ</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#a9a2b8]">
+                  Нажми, чтобы зайти
+                </span>
               </div>
-              <span className="arcade-key-amber shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold">
-                Войти
-              </span>
-            </button>
-          ))}
 
-          {/* Local Shops */}
-          {localOnlyShops.map((shop) => (
-            <button
-              key={shop.key}
-              disabled={!shop.accessible}
-              onClick={() => onOpenShop(shop.key)}
-              className={`arcade-key w-full rounded-2xl lantern-inset border-l-4 border-l-[#7ecba1] px-4 py-3 flex items-center justify-between gap-3 text-left ${
-                shop.accessible
-                  ? "hover:bg-white/[0.04]"
-                  : "opacity-60 cursor-not-allowed border-l-stone-500"
-              }`}
-            >
-              <div className="min-w-0">
-                <div className="text-sm font-extrabold text-[#f4efe6] flex items-center gap-1.5">
-                  {!shop.accessible && <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
-                  <span>{shop.name}</span>
-                </div>
-                <div className="text-[11px] text-[#9aa0b4] line-clamp-2">
-                  {shop.accessible ? shop.description : shop.locked_reason}
-                </div>
-              </div>
-              <span
-                className={`shrink-0 rounded-xl px-3 py-1.5 text-[11px] font-extrabold ${
-                  shop.accessible
-                    ? "arcade-key-mint"
-                    : "bg-white/5 text-[#9aa0b4]"
-                }`}
-              >
-                {shop.accessible ? "Лавка" : "Закрыто"}
-              </span>
-            </button>
-          ))}
+              <div className="grid grid-cols-2 gap-2.5">
+                {specialBuildings.map((loc) => (
+                  <button
+                    key={loc.key}
+                    onClick={() => onOpenLocation(loc)}
+                    className="comic-btn rounded-xl bg-[#221e31] p-3 flex flex-col justify-between gap-2 text-left"
+                  >
+                    <div className="flex items-start justify-between gap-1.5">
+                      <img
+                        src={getLocationSticker(loc.key)}
+                        alt={loc.name}
+                        className="w-10 h-10 object-contain comic-sticker shrink-0"
+                      />
+                      <span className="comic-tag bg-[#ffbe3b] px-2 py-0.5 text-[9px] font-display text-[#07060b]">
+                        <span>{getLocBadge(loc.key)}</span>
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display text-xs text-[#f5ebd4] leading-tight line-clamp-1">
+                        {loc.name.replace(/^[^\p{L}\p{N}]+/u, "")}
+                      </div>
+                      <div className="text-[10px] text-[#a9a2b8] line-clamp-2 mt-0.5 leading-snug">
+                        {loc.description}
+                      </div>
+                    </div>
+                  </button>
+                ))}
 
-          {/* Clan Headquarters in this District */}
-          {localClans.map((clan) => (
-            <button
-              key={clan.clan_id}
-              onClick={() => onOpenClan(clan.clan_id)}
-              className="arcade-key w-full rounded-2xl lantern-inset border border-amber-300/25 border-l-4 border-l-amber-400 hover:bg-white/[0.04] px-4 py-3 flex items-center justify-between gap-3 text-left"
-            >
-              <div className="min-w-0 flex items-center gap-2.5">
-                <Building2 className="w-4 h-4 text-[#efb15c] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-xs font-extrabold text-[#f4efe6] truncate">
-                    Клан «{clan.name}» · д. {clan.address ?? 1}
-                  </div>
-                  <div className="text-[11px] text-[#9aa0b4] truncate">
-                    Участников: {clan.member_count} · Казна ${clan.balance.toLocaleString("ru-RU")}
-                  </div>
-                </div>
+                {localOnlyShops.map((shop) => (
+                  <button
+                    key={shop.key}
+                    disabled={!shop.accessible}
+                    onClick={() => onOpenShop(shop.key)}
+                    className={`comic-btn rounded-xl p-3 flex flex-col justify-between gap-2 text-left ${
+                      shop.accessible
+                        ? "bg-[#1a2824]"
+                        : "bg-[#1a1822] opacity-60 cursor-not-allowed"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1.5">
+                      <img
+                        src={getShopSticker(shop.key)}
+                        alt={shop.name}
+                        className="w-10 h-10 object-contain comic-sticker shrink-0"
+                      />
+                      <span
+                        className={`comic-tag px-2 py-0.5 text-[9px] font-display ${
+                          shop.accessible
+                            ? "bg-[#36c98e] text-[#07120d]"
+                            : "bg-[#2f2b3d] text-[#a9a2b8]"
+                        }`}
+                      >
+                        <span className="gap-0.5">
+                          {!shop.accessible && <Lock className="w-2.5 h-2.5" />}
+                          {shop.accessible ? "ЛАВКА" : "ЗАКРЫТО"}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display text-xs text-[#f5ebd4] leading-tight line-clamp-1">
+                        {shop.name}
+                      </div>
+                      <div className="text-[10px] text-[#a9a2b8] line-clamp-2 mt-0.5 leading-snug">
+                        {shop.accessible ? shop.description : shop.locked_reason}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+
+                {localClans.map((clan) => (
+                  <button
+                    key={clan.clan_id}
+                    onClick={() => onOpenClan(clan.clan_id)}
+                    className="comic-btn rounded-xl bg-[#251f33] p-3 flex flex-col justify-between gap-2 text-left"
+                  >
+                    <div className="flex items-start justify-between gap-1.5">
+                      <img
+                        src={getGameIcon("clan_hq")}
+                        alt={clan.name}
+                        className="w-10 h-10 object-contain comic-sticker shrink-0"
+                      />
+                      <span className="comic-tag bg-[#4cb5f5] px-2 py-0.5 text-[9px] font-display text-[#07060b]">
+                        <span>ШТАБ</span>
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-display text-xs text-[#f5ebd4] leading-tight truncate">
+                        {clan.name}
+                      </div>
+                      <div className="text-[10px] text-[#a9a2b8] truncate mt-0.5">
+                        Д.{clan.address ?? 1} · Бойцов: {clan.member_count} · ${clan.balance}
+                      </div>
+                    </div>
+                  </button>
+                ))}
               </div>
-              <span className="shrink-0 rounded-xl bg-amber-300/20 border border-amber-300/35 px-2.5 py-1.5 text-[11px] font-extrabold text-[#ffd27d]">
-                Штаб
-              </span>
-            </button>
-          ))}
+            </div>
+          )}
 
           {specialBuildings.length === 0 && localOnlyShops.length === 0 && (
             <button
               onClick={onOpenTransit}
-              className="tactile-btn w-full rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.04]"
+              className="comic-btn comic-inset w-full rounded-xl p-3 flex items-center justify-between gap-3 text-left"
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <Compass className="w-4 h-4 text-[#9aa0b4] shrink-0" />
+                <img
+                  src={getGameIcon("map_compass")}
+                  alt="Карта"
+                  className="w-8 h-8 object-contain comic-sticker shrink-0"
+                />
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-[#f4efe6]">
+                  <div className="font-display text-xs text-[#f5ebd4]">
                     Жилой квартал · {player.current_place}
                   </div>
-                  <div className="text-[11px] text-[#9aa0b4]">
-                    Открыть GPS-карту, чтобы выбрать следующий район города
+                  <div className="text-[11px] text-[#a9a2b8]">
+                    Открой карту маршрутов, чтобы перебраться в центр
                   </div>
                 </div>
               </div>
-              <ArrowUpRight className="w-4 h-4 text-[#efb15c] shrink-0" />
+              <span className="comic-tag bg-[#ffbe3b] px-2.5 py-0.5 text-[10px] font-display text-[#07060b] shrink-0">
+                <span>КАРТА</span>
+              </span>
             </button>
           )}
         </div>
       </section>
 
-      {/* Clickable Nearby Residents Strip */}
+      {/* Nearby Residents Comic Lineup */}
       {nearbyPlayers.length > 0 && (
-        <div className="lantern-panel rounded-2xl px-4 py-3 space-y-2">
-          <div className="flex items-center justify-between text-xs font-semibold text-[#9aa0b4]">
-            <span>Жители рядом (нажмите для действий):</span>
-            <span className="text-[10px] text-[#7ecba1]">⚔️ Дуэль / 💊 / 💸 / 🎁</span>
+        <div className="comic-panel rounded-2xl px-3.5 py-3 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <img
+                src={getGameIcon("street_duel")}
+                alt="Встречи"
+                className="w-6 h-6 object-contain comic-sticker"
+              />
+              <span className="font-display text-xs text-[#f5ebd4] uppercase">
+                Жители рядом
+              </span>
+            </div>
+            <span className="text-[10px] font-bold text-[#ffbe3b]">
+              Нажми для дуэли / помощи
+            </span>
           </div>
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
             {nearbyPlayers.slice(0, 12).map((np) => (
               <button
                 key={np.telegram_id}
                 onClick={() => onInspectPlayer(np.telegram_id)}
-                className="arcade-key inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-0.5 shrink-0"
+                className="comic-btn rounded-xl bg-[#f5ebd4] text-[#07060b] pl-1 pr-2.5 py-1 flex items-center gap-1.5 shrink-0"
               >
                 <PlayerAvatar
                   race={np.race}
                   displayEmoji={np.display_emoji}
                   alt={np.nickname}
-                  sizeClass="h-5 w-5"
-                  borderClass="border border-white/10"
+                  sizeClass="h-6 w-6"
+                  roundedClass="rounded-lg"
+                  borderClass="border-2 border-[#07060b]"
                 />
-                <span className="text-[11px] font-semibold text-[#f4efe6]">
-                  {np.nickname}
-                </span>
+                <span className="text-xs font-extrabold">{np.nickname}</span>
               </button>
             ))}
           </div>
         </div>
       )}
 
-      {/* Daily Quests + Life Chronicle Card */}
-      <section className="lantern-panel rounded-3xl overflow-hidden">
-        <div className="flex border-b border-white/[0.06] px-2 pt-2">
+      {/* Daily Objectives + Newsprint Life Chronicle */}
+      <section className="comic-panel rounded-2xl overflow-hidden">
+        <div className="flex border-b-[2.5px] border-[#07060b] bg-[#120f1c] p-1.5 gap-1.5">
           <button
             onClick={() => setPulseTab("quests")}
-            className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition flex items-center justify-center gap-1.5 ${
+            className={`flex-1 rounded-lg py-2 font-display text-xs flex items-center justify-center gap-1.5 transition ${
               pulseTab === "quests"
-                ? "border-[#efb15c] text-[#efb15c]"
-                : "border-transparent text-[#9aa0b4]"
+                ? "comic-btn-gold"
+                : "text-[#a9a2b8] hover:text-[#f5ebd4]"
             }`}
           >
-            <Target className="w-3.5 h-3.5" />
-            <span>Дела на день</span>
+            <img
+              src={getGameIcon("quest_board")}
+              alt=""
+              className="w-4 h-4 object-contain"
+            />
+            <span>ДЕЛА НА ДЕНЬ</span>
             {readyQuests > 0 && (
-              <span className="rounded-full bg-[#7ecba1] text-[#0e1017] px-1.5 py-0.2 text-[10px] font-extrabold">
+              <span className="rounded bg-[#ef4459] border border-[#07060b] px-1.5 text-[9px] font-mono-num font-black text-[#fff8f0]">
                 {readyQuests}
               </span>
             )}
           </button>
           <button
             onClick={() => setPulseTab("chronicle")}
-            className={`flex-1 py-2.5 text-xs font-bold border-b-2 transition ${
+            className={`flex-1 rounded-lg py-2 font-display text-xs transition ${
               pulseTab === "chronicle"
-                ? "border-[#efb15c] text-[#efb15c]"
-                : "border-transparent text-[#9aa0b4]"
+                ? "comic-btn-gold"
+                : "text-[#a9a2b8] hover:text-[#f5ebd4]"
             }`}
           >
-            Хроника жизни ({chronicle.length})
+            ХРОНИКА ({chronicle.length})
           </button>
         </div>
 
-        <div className="p-4 space-y-2.5">
+        <div className="p-3.5 space-y-2.5">
           {pulseTab === "quests" ? (
             quests.length === 0 ? (
-              <div className="text-xs text-[#9aa0b4] text-center py-3">
-                Загружаем планы на день…
+              <div className="text-xs text-[#a9a2b8] text-center py-3">
+                Загружаем сводку дел…
               </div>
             ) : (
               quests.map((q) => {
@@ -583,46 +645,46 @@ export function SceneHub({
                 return (
                   <div
                     key={q.key}
-                    className="rounded-2xl lantern-inset p-3 flex items-center justify-between gap-3"
+                    className="comic-inset rounded-xl p-3 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#f4efe6] truncate">
+                        <span className="font-display text-xs text-[#f5ebd4] truncate">
                           {q.title}
                         </span>
-                        <span className="text-[10px] font-mono-num text-[#efb15c] shrink-0">
-                          +${q.reward_money} · +{q.reward_xp} XP{q.reward_item ? " · 📦" : ""}
+                        <span className="text-[10px] font-mono-num font-bold text-[#ffbe3b] shrink-0">
+                          +${q.reward_money} · +{q.reward_xp} XP{q.reward_item ? " + Ящик" : ""}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#9aa0b4] leading-snug">
+                      <p className="text-[11px] text-[#a9a2b8] leading-snug">
                         {q.description}
                       </p>
                       <div className="flex items-center gap-2">
-                        <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div className="flex-1 h-2 bg-[#07060b] border border-white/10 rounded-xs overflow-hidden">
                           <div
-                            className={`h-full rounded-full ${
-                              q.claimed || q.completed ? "bg-[#7ecba1]" : "bg-[#efb15c]"
+                            className={`h-full ${
+                              q.claimed || q.completed ? "bg-[#36c98e]" : "bg-[#ffbe3b]"
                             }`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
-                        <span className="text-[10px] font-mono-num text-[#9aa0b4]">
+                        <span className="text-[10px] font-mono-num font-bold text-[#f5ebd4]">
                           {q.progress}/{q.target}
                         </span>
                       </div>
                     </div>
                     {q.claimed ? (
-                      <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#7ecba1]/15 px-2.5 py-1.5 text-[10px] font-bold text-[#7ecba1]">
+                      <span className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-[#36c98e]/20 border border-[#36c98e]/50 px-2.5 py-1.5 text-[10px] font-display text-[#54e3a7]">
                         <CheckCircle2 className="w-3 h-3" />
-                        Готово
+                        ГОТОВО
                       </span>
                     ) : (
                       <button
                         disabled={!q.completed || busyKey === `q_${q.key}`}
                         onClick={() => void handleAction(`q_${q.key}`, () => onClaimQuest(q.key))}
-                        className="arcade-key-mint shrink-0 rounded-xl disabled:opacity-30 px-3 py-1.5 text-[11px]"
+                        className="comic-btn-mint shrink-0 rounded-xl disabled:opacity-30 px-3 py-1.5 text-[11px] font-display"
                       >
-                        Забрать
+                        ЗАБРАТЬ
                       </button>
                     )}
                   </div>
@@ -630,30 +692,34 @@ export function SceneHub({
               })
             )
           ) : chronicle.length === 0 ? (
-            <div className="text-xs text-[#9aa0b4] text-center py-4">
-              История только начинается — пройдитесь по улице или загляните в город.
+            <div className="text-xs text-[#a9a2b8] text-center py-4">
+              Хроника пуста — пройдитесь по кварталу!
             </div>
           ) : (
             <div className="max-h-56 overflow-y-auto space-y-2 pr-1">
               {chronicle.map((item) => (
                 <div
                   key={item.id}
-                  className={`rounded-xl px-3 py-2 text-xs border ${
+                  className={`rounded-xl px-3 py-2 text-xs ${
                     item.is_global
-                      ? "bg-[#efb15c]/8 border-[#efb15c]/25 text-[#f4efe6]"
-                      : "bg-black/30 border-white/5 text-[#d6d0c4]"
+                      ? "comic-paper"
+                      : "comic-inset text-[#f5ebd4]"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2 text-[10px] text-[#9aa0b4] mb-0.5">
-                    <span>{item.is_global ? "🌍 Городская сводка" : "📌 Ваша жизнь"}</span>
-                    <span>
+                  <div
+                    className={`flex items-center justify-between gap-2 text-[10px] font-display mb-0.5 ${
+                      item.is_global ? "text-[#ef4459]" : "text-[#a9a2b8]"
+                    }`}
+                  >
+                    <span>{item.is_global ? "ГАЗЕТА ЖИВОПОЛИСА" : "ЛИЧНАЯ ЗАМЕТКА"}</span>
+                    <span className="font-mono-num">
                       {new Date(item.created_at).toLocaleTimeString("ru-RU", {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
                     </span>
                   </div>
-                  <div>{item.text}</div>
+                  <div className="font-semibold">{item.text}</div>
                 </div>
               ))}
             </div>

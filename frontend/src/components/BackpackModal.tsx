@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Package, X } from "lucide-react";
-import { formatFoodEffect } from "../lib/art";
+import { formatFoodEffect, getGameIcon } from "../lib/art";
 import { getMaskAssetPath } from "../lib/masks";
 import { InventoryEntry, Player } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -90,36 +90,43 @@ export function BackpackModal({
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
       <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <div>
-            <h2 className="font-display text-lg font-bold text-[#f4efe6]">
-              Рюкзак
-            </h2>
-            <p className="text-[11px] text-[#9aa0b4]">
-              Предметов: {items.reduce((acc, i) => acc + i.quantity, 0)} · Баланс:{" "}
-              <span className="font-mono-num font-bold text-[#efb15c]">
-                ${player.balance.toLocaleString("ru-RU")}
-              </span>
-            </p>
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={getGameIcon("backpack")}
+              alt=""
+              className="h-10 w-10 object-contain comic-sticker shrink-0"
+            />
+            <div className="min-w-0">
+              <h2 className="font-display text-lg text-[#fff7e6] uppercase tracking-wide leading-tight">
+                Рюкзак
+              </h2>
+              <p className="text-[11px] font-bold text-[#a69eb8]">
+                Предметов: {items.reduce((acc, i) => acc + i.quantity, 0)} ·{" "}
+                <span className="font-mono-num font-extrabold text-[#ffbe3b]">
+                  ${player.balance.toLocaleString("ru-RU")}
+                </span>
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4]"
+            className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] shadow-[2px_2px_0_#07060b] hover:bg-[#312b47] flex items-center justify-center text-[#fff7e6]"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Category Filter Strip */}
-        <div className="flex gap-1.5 overflow-x-auto px-4 py-3 no-scrollbar border-b border-white/[0.05]">
+        <div className="flex gap-1.5 overflow-x-auto px-4 py-2.5 bg-[#161224] no-scrollbar border-b-[2.5px] border-[#07060b]">
           {FILTERS.map((f) => (
             <button
               key={f.id}
               onClick={() => setFilter(f.id)}
-              className={`arcade-key shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-extrabold ${
+              className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs ${
                 filter === f.id
-                  ? "bg-[#efb15c] text-[#12100c]"
-                  : "bg-[#1a1f2e] border border-white/10 text-[#9aa0b4]"
+                  ? "comic-btn-gold"
+                  : "comic-btn text-[#d6d0c4]"
               }`}
             >
               {f.label}
@@ -151,12 +158,12 @@ export function BackpackModal({
                       setSelectedKey(item.item_key);
                       setShowListForm(false);
                     }}
-                    className={`arcade-key relative aspect-square rounded-2xl lantern-inset flex flex-col items-center justify-center p-2 border-2 transition ${
+                    className={`tactile-btn relative aspect-square rounded-2xl comic-inset flex flex-col items-center justify-center p-2 border-[2.5px] transition ${
                       isSelected
-                        ? "border-[#efb15c] bg-[#efb15c]/15 scale-[1.03] shadow-[0_0_16px_rgba(239,177,92,0.28)]"
+                        ? "!border-[#ffbe3b] bg-[#ffbe3b]/20 scale-[1.03] shadow-[3px_3px_0_#07060b]"
                         : isEquipped
-                        ? "border-[#7ecba1]/70 bg-[#7ecba1]/10"
-                        : "border-white/10 hover:border-white/25"
+                        ? "!border-[#4be39b] bg-[#4be39b]/15 shadow-[3px_3px_0_#07060b]"
+                        : "border-[#07060b] hover:bg-[#2a243d]"
                     }`}
                   >
                     {maskThumb ? (
@@ -186,7 +193,7 @@ export function BackpackModal({
 
         {/* Selected Item Inspector */}
         {selected && (
-          <div className="border-t border-white/[0.08] bg-[#12151e] p-4 space-y-3">
+          <div className="border-t-[2.5px] border-[#07060b] bg-[#120f1c] p-4 space-y-3">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-3 min-w-0">
                 {selected.type === "mask" && (

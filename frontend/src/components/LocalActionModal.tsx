@@ -1,18 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Building2,
-  Cog,
-  Crown,
-  Flame,
-  Shield,
-  Swords,
-  Trophy,
-  Waves,
-  X,
-  Zap,
-} from "lucide-react";
+import { Building2, Shield, Swords, Waves, X, Zap, Cog } from "lucide-react";
 import { api } from "../lib/api";
-import { formatFoodEffect } from "../lib/art";
+import {
+  formatFoodEffect,
+  GameIconKey,
+  getGameIcon,
+  getLocationSticker,
+  getShopSticker,
+  pickTowerBotMask,
+} from "../lib/art";
 import { getMaskAssetPath } from "../lib/masks";
 import {
   ActivitiesStatus,
@@ -27,6 +23,7 @@ import {
   TowerOverview,
   WorldState,
 } from "../types/game";
+import { PlayerAvatar } from "./PlayerAvatar";
 import { haptic } from "../lib/telegram";
 
 export type LocalTarget =
@@ -262,23 +259,30 @@ export function LocalActionModal({
       : "Золото";
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <div className="min-w-0 pr-2">
-            <h2 className="font-display text-lg font-bold text-[#f4efe6] truncate">
-              {title}
-            </h2>
-            <p className="text-[11px] text-[#9aa0b4]">
-              {shop ? shop.description : loc?.description} · Баланс:{" "}
-              <span className="font-mono-num font-bold text-[#efb15c]">
-                ${player.balance.toLocaleString("ru-RU")}
-              </span>
-            </p>
+    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+          <div className="flex items-center gap-3 min-w-0 pr-2">
+            <img
+              src={shop ? getShopSticker(shop.key) : getLocationSticker(loc?.key ?? "")}
+              alt={title}
+              className="w-10 h-10 object-contain comic-sticker shrink-0"
+            />
+            <div className="min-w-0">
+              <h2 className="font-display text-base sm:text-lg text-[#ffbe3b] truncate uppercase">
+                {title}
+              </h2>
+              <p className="text-[11px] font-medium text-[#a9a2b8] truncate">
+                {shop ? shop.description : loc?.description} ·{" "}
+                <span className="font-mono-num font-black text-[#f5ebd4]">
+                  ${player.balance.toLocaleString("ru-RU")}
+                </span>
+              </p>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4] shrink-0"
+            className="comic-btn h-9 w-9 rounded-xl bg-[#252136] flex items-center justify-center text-[#f5ebd4] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -568,19 +572,19 @@ export function LocalActionModal({
           {loc?.key === "arena" && (
             <div className="space-y-3">
               {/* Arena Sub-Tabs */}
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-2">
                 {[
-                  { id: "tower" as const, label: "🗼 Башня" },
-                  { id: "leaders" as const, label: "🏆 Лидеры" },
-                  { id: "sparring" as const, label: "🥊 Спарринг" },
+                  { id: "tower" as const, label: "БАШНЯ" },
+                  { id: "leaders" as const, label: "ЛИДЕРЫ" },
+                  { id: "sparring" as const, label: "СПАРРИНГ" },
                 ].map((t) => (
                   <button
                     key={t.id}
                     onClick={() => setArenaTab(t.id)}
-                    className={`rounded-xl py-2 text-[11px] font-extrabold ${
+                    className={`rounded-xl py-2 font-display text-xs ${
                       arenaTab === t.id
-                        ? "arcade-key-amber"
-                        : "arcade-key bg-[#1b2131] border border-white/10 text-[#d6d0c4]"
+                        ? "comic-btn-gold"
+                        : "comic-btn bg-[#221e31] text-[#f5ebd4]"
                     }`}
                   >
                     {t.label}
@@ -591,38 +595,45 @@ export function LocalActionModal({
               {/* TAB 1: INFINITE TOWER */}
               {arenaTab === "tower" && tower && (
                 <div className="space-y-3">
-                  {/* Tower Status Banner */}
-                  <div className="rounded-2xl lantern-inset p-3.5 space-y-2 border border-[#efb15c]/30">
+                  {/* Comic Tower Poster Banner */}
+                  <div className="comic-paper rounded-xl p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-sm font-extrabold text-[#ffd27d] flex items-center gap-1.5">
-                          <Crown className="w-4 h-4" />
-                          <span>Этаж {tower.tower_floor}</span>
-                          {tower.next_is_boss && (
-                            <span className="rounded bg-rose-500/25 border border-rose-400/45 px-1.5 py-0.5 text-[9px] text-rose-200 font-black">
-                              БОСС
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-[#9aa0b4]">
-                          Ваш рекорд: <b className="text-[#7ecba1]">{tower.tower_best_floor} эт.</b> · Побед в забеге: {tower.tower_run_wins}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={getGameIcon("arena_tower")}
+                          alt="Башня"
+                          className="w-10 h-10 object-contain comic-sticker shrink-0"
+                        />
+                        <div>
+                          <div className="font-display text-sm text-[#07060b] flex items-center gap-1.5 uppercase">
+                            <span>ЭТАЖ {tower.tower_floor}</span>
+                            {tower.next_is_boss && (
+                              <span className="comic-tag bg-[#ef4459] px-2 py-0.5 text-[9px] text-[#fff8f0]">
+                                <span>БОСС</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-extrabold text-[#3f3850]">
+                            Рекорд: {tower.tower_best_floor} эт. · Серия: {tower.tower_run_wins}
+                          </div>
                         </div>
                       </div>
-                      <div className="text-right font-mono-num">
-                        <div className="text-xs font-bold text-[#7ecba1]">
+                      <div className="text-right font-mono-num shrink-0">
+                        <div className="text-xs font-black text-[#0c7248]">
                           +${tower.next_reward_money} · +{tower.next_reward_xp} XP
                         </div>
-                        <div className="text-[10px] text-[#9aa0b4]">
-                          Поход HP: {tower.tower_hp}/{tower.tower_max_hp}
+                        <div className="text-[10px] font-bold text-[#3f3850]">
+                          HP: {tower.tower_hp}/{tower.tower_max_hp}
                         </div>
                       </div>
                     </div>
-                    <div className="rounded-xl bg-rose-500/12 border border-rose-400/30 px-2.5 py-1.5 text-[10px] font-bold text-rose-200">
-                      ⚠️ Бесконечная лестница ботов: при поражении ты сразу начинаешь с 1-го этажа!
+                    <div className="rounded-lg bg-[#ef4459] border-2 border-[#07060b] px-2.5 py-1 text-[10px] font-extrabold text-[#fff8f0] flex items-center gap-1.5">
+                      <img src={getGameIcon("police_siren")} alt="" className="w-4 h-4 object-contain" />
+                      <span>Поражение мгновенно сбрасывает обратно на 1-й этаж!</span>
                     </div>
                     {tower.badges.length > 0 && (
-                      <div className="text-[10px] text-[#7ecba1]">
-                        Экипировка в бою: {tower.badges.join(" · ")}
+                      <div className="text-[10px] font-bold text-[#0c7248]">
+                        Бонусы: {tower.badges.join(" · ")}
                       </div>
                     )}
                   </div>
@@ -637,112 +648,149 @@ export function LocalActionModal({
                           if (onSyncTowerResult) await onSyncTowerResult(res);
                         })
                       }
-                      className="arcade-key-amber w-full rounded-2xl py-3.5 text-sm font-extrabold disabled:opacity-35 flex items-center justify-center gap-2"
+                      className="comic-btn-gold w-full rounded-xl py-3 text-sm font-display disabled:opacity-35 flex items-center justify-center gap-2"
                     >
                       <Swords className="w-4 h-4" />
                       <span>
                         {player.health < 20
-                          ? "Нужно от 20 ❤️ для входа в Башню"
-                          : `Выйти на ${tower.tower_floor}-й этаж`}
+                          ? "НУЖНО ОТ 20 HP"
+                          : `НА ${tower.tower_floor}-Й ЭТАЖ!`}
                       </span>
                     </button>
                   ) : (
                     <div className="space-y-3">
-                      {/* Player vs Generated Floor Bot */}
-                      <div className="grid grid-cols-2 gap-2">
-                        <div className="rounded-2xl lantern-inset p-3 border border-[#7ecba1]/35 space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] font-bold">
-                            <span className="text-[#7ecba1]">ВЫ</span>
-                            <span className="text-[#ffd27d] font-mono-num flex items-center gap-0.5">
+                      {/* Illustrated Player vs Masked Bot Portraits */}
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="comic-inset rounded-xl p-2.5 border-[2px] border-[#36c98e] space-y-2">
+                          <div className="flex items-center justify-between text-[10px] font-display">
+                            <span className="text-[#54e3a7]">ВЫ</span>
+                            <span className="text-[#ffbe3b] font-mono-num flex items-center gap-0.5">
                               <Zap className="w-3 h-3" /> {tower.active_run.player_energy}/5
                             </span>
                           </div>
-                          <div className="text-xs font-extrabold text-[#f4efe6] truncate">
-                            {player.race} {player.nickname}
-                          </div>
-                          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                            <div
-                              className="h-full bg-[#7ecba1] transition-all"
-                              style={{
-                                width: `${Math.round(
-                                  (tower.active_run.player_hp /
-                                    Math.max(1, tower.active_run.player_max_hp)) *
-                                    100
-                                )}%`,
-                              }}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <PlayerAvatar
+                              race={player.race}
+                              maskItemKey={player.mask_item_key}
+                              displayEmoji={player.display_emoji}
+                              photoFileId={player.photo_file_id}
+                              telegramId={player.telegram_id}
+                              alt={player.nickname}
+                              sizeClass="h-11 w-11"
+                              roundedClass="rounded-lg"
+                              borderClass="border-2 border-[#07060b]"
                             />
+                            <div className="font-display text-xs text-[#f5ebd4] truncate">
+                              {player.nickname}
+                            </div>
                           </div>
-                          <div className="text-[10px] font-mono-num text-[#d6d0c4]">
-                            ❤️ {tower.active_run.player_hp}/{tower.active_run.player_max_hp}
+                          <div className="space-y-1">
+                            <div className="h-2 bg-[#07060b] rounded-xs overflow-hidden">
+                              <div
+                                className="h-full bg-[#36c98e] transition-all"
+                                style={{
+                                  width: `${Math.round(
+                                    (tower.active_run.player_hp /
+                                      Math.max(1, tower.active_run.player_max_hp)) *
+                                      100
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                            <div className="text-[10px] font-mono-num font-bold text-[#f5ebd4]">
+                              {tower.active_run.player_hp}/{tower.active_run.player_max_hp} HP
+                            </div>
                           </div>
                         </div>
 
-                        <div className="rounded-2xl lantern-inset p-3 border border-rose-400/35 space-y-1.5">
-                          <div className="flex items-center justify-between text-[10px] font-bold">
-                            <span className="text-rose-300">
-                              {tower.active_run.enemy_is_boss ? "👑 БОСС" : "СОПЕРНИК"}
+                        <div className="comic-inset rounded-xl p-2.5 border-[2px] border-[#ef4459] space-y-2">
+                          <div className="flex items-center justify-between text-[10px] font-display">
+                            <span className="text-[#ff6b7d]">
+                              {tower.active_run.enemy_is_boss ? "БОСС" : "ВРАГ"}
                             </span>
-                            <span className="text-[#ffd27d] font-mono-num flex items-center gap-0.5">
+                            <span className="text-[#ffbe3b] font-mono-num flex items-center gap-0.5">
                               <Zap className="w-3 h-3" /> {tower.active_run.enemy_energy}/5
                             </span>
                           </div>
-                          <div className="text-xs font-extrabold text-[#f4efe6] truncate">
-                            {tower.active_run.enemy_emoji} {tower.active_run.enemy_name}
-                          </div>
-                          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                            <div
-                              className="h-full bg-rose-400 transition-all"
-                              style={{
-                                width: `${Math.round(
-                                  (tower.active_run.enemy_hp /
-                                    Math.max(1, tower.active_run.enemy_max_hp)) *
-                                    100
-                                )}%`,
-                              }}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <PlayerAvatar
+                              race={tower.active_run.enemy_race || "🐱"}
+                              maskItemKey={pickTowerBotMask(
+                                tower.active_run.enemy_name,
+                                tower.active_run.floor,
+                                tower.active_run.enemy_is_boss
+                              )}
+                              alt={tower.active_run.enemy_name}
+                              sizeClass="h-11 w-11"
+                              roundedClass="rounded-lg"
+                              borderClass="border-2 border-[#07060b]"
                             />
+                            <div className="font-display text-xs text-[#f5ebd4] line-clamp-2 leading-tight">
+                              {tower.active_run.enemy_name}
+                            </div>
                           </div>
-                          <div className="text-[10px] font-mono-num text-[#d6d0c4]">
-                            ❤️ {tower.active_run.enemy_hp}/{tower.active_run.enemy_max_hp}
+                          <div className="space-y-1">
+                            <div className="h-2 bg-[#07060b] rounded-xs overflow-hidden">
+                              <div
+                                className="h-full bg-[#ef4459] transition-all"
+                                style={{
+                                  width: `${Math.round(
+                                    (tower.active_run.enemy_hp /
+                                      Math.max(1, tower.active_run.enemy_max_hp)) *
+                                      100
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                            <div className="text-[10px] font-mono-num font-bold text-[#f5ebd4]">
+                              {tower.active_run.enemy_hp}/{tower.active_run.enemy_max_hp} HP
+                            </div>
                           </div>
                         </div>
                       </div>
 
-                      <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3 py-1.5 text-[10px] text-[#efb15c]">
-                        🔍 Тактика бота: {tower.active_run.enemy_style_hint} · Раунд{" "}
-                        {tower.active_run.round_num}/15
+                      <div className="comic-paper rounded-lg px-3 py-1.5 text-[10px] font-extrabold flex items-center justify-between gap-2">
+                        <span className="truncate">{tower.active_run.enemy_style_hint}</span>
+                        <span className="font-display text-[#ef4459] shrink-0">
+                          Р.{tower.active_run.round_num}/15
+                        </span>
                       </div>
 
-                      {/* 4 Tactical Combat Actions */}
+                      {/* 4 Comic Sticker Move Cards */}
                       <div className="grid grid-cols-2 gap-2">
                         {(
                           [
                             {
                               id: "quick" as CombatMove,
-                              title: "👊 Быстрый удар",
-                              hint: "0⚡ (+1⚡) · Сбивает Финт",
+                              title: "БЫСТРЫЙ",
+                              sticker: "move_quick" as GameIconKey,
+                              hint: "+1⚡ · Сбивает Финт",
                               cost: 0,
-                              cls: "bg-sky-500/20 border-sky-400/40 text-sky-200",
+                              cls: "bg-[#1a3452] text-[#e6f3ff]",
                             },
                             {
                               id: "heavy" as CombatMove,
-                              title: "🔥 Мощный выпад",
+                              title: "ВЫПАД",
+                              sticker: "move_heavy" as GameIconKey,
                               hint: "-2⚡ · Пробивает Блок",
                               cost: 2,
-                              cls: "bg-rose-500/20 border-rose-400/40 text-rose-200",
+                              cls: "bg-[#4d1724] text-[#ffe9ec]",
                             },
                             {
                               id: "guard" as CombatMove,
-                              title: "🛡 Железный блок",
+                              title: "БЛОК",
+                              sticker: "move_guard" as GameIconKey,
                               hint: "+2⚡ +6❤️ · Контрит Быстрый",
                               cost: 0,
-                              cls: "bg-emerald-500/20 border-emerald-400/40 text-emerald-200",
+                              cls: "bg-[#163d30] text-[#e4fff4]",
                             },
                             {
                               id: "trick" as CombatMove,
-                              title: "🦊 Хитрый финт",
-                              hint: "-1⚡ · Уворот+крит по Выпаду",
+                              title: "ФИНТ",
+                              sticker: "move_trick" as GameIconKey,
+                              hint: "-1⚡ · Контр-крит по Выпаду",
                               cost: 1,
-                              cls: "bg-amber-500/20 border-amber-400/40 text-amber-200",
+                              cls: "bg-[#473312] text-[#fff3d6]",
                             },
                           ]
                         ).map((mv) => (
@@ -758,22 +806,30 @@ export function LocalActionModal({
                                 }
                               })
                             }
-                            className={`arcade-key rounded-2xl border p-2.5 text-left disabled:opacity-35 ${mv.cls}`}
+                            className={`comic-btn rounded-xl p-2.5 text-left flex items-center gap-2.5 disabled:opacity-35 ${mv.cls}`}
                           >
-                            <div className="text-xs font-extrabold flex items-center gap-1">
-                              <Flame className="w-3 h-3 shrink-0" />
-                              <span>{mv.title}</span>
+                            <img
+                              src={getGameIcon(mv.sticker)}
+                              alt={mv.title}
+                              className="w-10 h-10 object-contain comic-sticker shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-display text-xs leading-tight">{mv.title}</div>
+                              <div className="text-[10px] font-bold opacity-90 leading-snug mt-0.5">
+                                {mv.hint}
+                              </div>
                             </div>
-                            <div className="text-[10px] opacity-85 mt-0.5">{mv.hint}</div>
                           </button>
                         ))}
                       </div>
 
-                      <div className="rounded-xl lantern-inset p-2.5 max-h-32 overflow-y-auto space-y-1 text-[10px]">
+                      <div className="comic-inset rounded-xl p-2.5 max-h-32 overflow-y-auto space-y-1 text-[10px]">
                         {[...tower.active_run.log].reverse().map((line, i) => (
                           <div
                             key={i}
-                            className={i === 0 ? "text-[#f4efe6] font-semibold" : "text-[#9aa0b4]"}
+                            className={`rounded-md px-2 py-1 ${
+                              i === 0 ? "comic-paper font-extrabold" : "text-[#a9a2b8]"
+                            }`}
                           >
                             {line}
                           </div>
@@ -787,45 +843,58 @@ export function LocalActionModal({
               {/* TAB 2: TOWER LEADERBOARD */}
               {arenaTab === "leaders" && (
                 <div className="space-y-2">
-                  <div className="rounded-xl lantern-inset px-3 py-2 text-[11px] text-[#9aa0b4] flex items-center justify-between">
-                    <span>🏆 Рекордсмены Башни Арены</span>
-                    <span className="text-[#ffd27d] font-bold">
-                      Ваш рекорд: {tower?.tower_best_floor ?? player.tower_best_floor ?? 0} эт.
+                  <div className="comic-paper rounded-xl px-3 py-2 text-[11px] font-extrabold flex items-center justify-between">
+                    <span className="font-display uppercase">РЕКОРДСМЕНЫ БАШНИ</span>
+                    <span className="font-mono-num text-[#ef4459]">
+                      ВАШ РЕКОРД: {tower?.tower_best_floor ?? player.tower_best_floor ?? 0} ЭТ.
                     </span>
                   </div>
                   {(tower?.leaderboard ?? []).length === 0 ? (
-                    <div className="rounded-2xl lantern-inset p-5 text-center text-xs text-[#9aa0b4]">
-                      Пока никто не покорил 1-й этаж — станьте первым!
+                    <div className="comic-inset rounded-xl p-5 text-center text-xs text-[#a9a2b8]">
+                      Пока никто не покорил 1-й этаж — выйдите на ринг первым!
                     </div>
                   ) : (
                     (tower?.leaderboard ?? []).map((entry) => (
                       <button
                         key={entry.telegram_id}
                         onClick={() => onInspectPlayer && onInspectPlayer(entry.telegram_id)}
-                        className="w-full rounded-xl lantern-inset hover:bg-white/[0.04] px-3 py-2 flex items-center justify-between text-left"
+                        className="comic-btn w-full rounded-xl bg-[#201c2e] px-3 py-2 flex items-center justify-between text-left"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-6 text-center text-xs font-mono-num font-black text-[#ffd27d] shrink-0">
-                            {entry.place === 1
-                              ? "🥇"
-                              : entry.place === 2
-                              ? "🥈"
-                              : entry.place === 3
-                              ? "🥉"
-                              : `#${entry.place}`}
+                          <span
+                            className={`comic-tag w-7 py-0.5 justify-center text-[10px] font-display shrink-0 ${
+                              entry.place === 1
+                                ? "bg-[#ffbe3b] text-[#07060b]"
+                                : entry.place === 2
+                                ? "bg-[#f5ebd4] text-[#07060b]"
+                                : entry.place === 3
+                                ? "bg-[#ef4459] text-[#fff8f0]"
+                                : "bg-[#2e2940] text-[#f5ebd4]"
+                            }`}
+                          >
+                            <span>#{entry.place}</span>
                           </span>
+                          <PlayerAvatar
+                            race={entry.race}
+                            displayEmoji={entry.display_emoji}
+                            photoFileId={entry.photo_file_id}
+                            telegramId={entry.telegram_id}
+                            alt={entry.nickname}
+                            sizeClass="h-8 w-8"
+                            roundedClass="rounded-lg"
+                            borderClass="border-2 border-[#07060b]"
+                          />
                           <div className="min-w-0">
-                            <div className="text-xs font-bold text-[#f4efe6] truncate">
-                              {entry.display_emoji} {entry.nickname}
+                            <div className="font-display text-xs text-[#f5ebd4] truncate">
+                              {entry.nickname}
                             </div>
-                            <div className="text-[10px] text-[#9aa0b4]">
+                            <div className="text-[10px] text-[#a9a2b8]">
                               Ур.{entry.level} · сейчас на {entry.tower_floor} эт.
                             </div>
                           </div>
                         </div>
-                        <span className="font-mono-num text-xs font-extrabold text-[#7ecba1] flex items-center gap-1 shrink-0">
-                          <Trophy className="w-3.5 h-3.5 text-[#efb15c]" />
-                          {entry.tower_best_floor} эт.
+                        <span className="font-display text-xs text-[#54e3a7] shrink-0">
+                          {entry.tower_best_floor} ЭТ.
                         </span>
                       </button>
                     ))

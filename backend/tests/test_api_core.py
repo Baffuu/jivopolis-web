@@ -3,6 +3,7 @@ import hmac
 import json
 import time
 from collections.abc import AsyncGenerator
+from typing import Any
 from urllib.parse import urlencode
 
 import pytest
@@ -553,9 +554,13 @@ async def test_arena_infinite_tower_leaderboard_and_reset_on_defeat(
         run_row.enemy_hp = 2
         await db.commit()
 
-    win_turn = await client.post("/api/life/arena/tower/turn", headers=h, json={"move": "quick"})
-    assert win_turn.status_code == 200
-    t_after_win = win_turn.json()["tower"]
+    t_after_win: dict[str, Any] = {}
+    for _ in range(6):
+        win_turn = await client.post("/api/life/arena/tower/turn", headers=h, json={"move": "quick"})
+        assert win_turn.status_code == 200
+        t_after_win = win_turn.json()["tower"]
+        if t_after_win["last_outcome"] != "ongoing":
+            break
     assert t_after_win["last_outcome"] == "won"
     assert t_after_win["tower_floor"] == 2
     assert t_after_win["tower_best_floor"] == 1

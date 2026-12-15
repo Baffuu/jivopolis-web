@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
+import { getGameIcon } from "../lib/art";
 import { InventoryEntry, Player, PublicPlayerCard } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { haptic } from "../lib/telegram";
@@ -109,13 +110,20 @@ export function PlayerProfileModal({
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
       <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <h2 className="font-display text-lg font-bold text-[#f4efe6]">
-            Паспорт жителя
-          </h2>
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+          <div className="flex items-center gap-2.5">
+            <img
+              src={getGameIcon("quest_board")}
+              alt=""
+              className="h-9 w-9 object-contain comic-sticker shrink-0"
+            />
+            <h2 className="font-display text-lg text-[#fff7e6] uppercase tracking-wide">
+              Личное дело
+            </h2>
+          </div>
           <button
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-[#9aa0b4]"
+            className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] shadow-[2px_2px_0_#07060b] hover:bg-[#312b47] flex items-center justify-center text-[#fff7e6]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -178,42 +186,42 @@ export function PlayerProfileModal({
                 </div>
               </div>
 
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2 text-xs">
-                <p className="text-[#d6d0c4] italic">«{card.bio}»</p>
-                <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#9aa0b4]">
+              <div className="rounded-2xl comic-paper p-3.5 space-y-2 text-xs">
+                <p className="text-[#1a1526] italic font-bold">«{card.bio}»</p>
+                <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-bold text-[#141020]">
                   {card.clan_name && (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1">
-                      <Users className="w-3 h-3 text-[#efb15c]" />
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff8ea] border border-[#07060b] px-2 py-0.5">
+                      <Users className="w-3 h-3 text-[#b45309]" />
                       {card.clan_name}
                     </span>
                   )}
                   {card.home_summary && (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1">
-                      <Home className="w-3 h-3 text-[#7ecba1]" />
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff8ea] border border-[#07060b] px-2 py-0.5">
+                      <Home className="w-3 h-3 text-[#1a8a52]" />
                       {card.home_summary}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1">
-                    <Shield className="w-3 h-3 text-sky-300" />
+                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff8ea] border border-[#07060b] px-2 py-0.5">
+                    <Shield className="w-3 h-3 text-[#2563eb]" />
                     {card.is_ready ? "Боевая готовность: ВКЛ" : "Мирный режим"}
                   </span>
                   {((card.duel_wins ?? 0) > 0 || (card.duel_losses ?? 0) > 0) && (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[#ffd27d]">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#ffbe3b] border border-[#07060b] px-2 py-0.5 text-[#120e1b]">
                       ⚔️ Дуэли: {card.duel_wins ?? 0}В / {card.duel_losses ?? 0}П
                     </span>
                   )}
                   {(card.tower_best_floor ?? 0) > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[#7ecba1]">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#4be39b] border border-[#07060b] px-2 py-0.5 text-[#091c12]">
                       🗼 Башня: {card.tower_best_floor} эт.
                     </span>
                   )}
                   {card.inviter_nickname && (
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[#d6d0c4]">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff8ea] border border-[#07060b] px-2 py-0.5">
                       🤝 Пригласил: {card.inviter_nickname}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-3 pt-1 text-[10px] text-[#9aa0b4]">
+                <div className="flex flex-wrap gap-3 pt-1 text-[10px] font-semibold text-[#5a506e]">
                   <span>
                     В городе с{" "}
                     {new Date(card.created_at).toLocaleDateString("ru-RU", {
@@ -238,20 +246,27 @@ export function PlayerProfileModal({
                 <div className="space-y-3">
                   {/* Tactical Same-Street PvP Duel Challenge */}
                   {onChallengeDuel && card.profile_type === "public" && !card.is_dead && (
-                    <div className="rounded-2xl bg-gradient-to-br from-amber-500/15 via-rose-500/10 to-black/30 border border-[#efb15c]/40 p-3.5 space-y-2.5">
+                    <div className="rounded-2xl comic-inset border-[2.5px] border-[#07060b] shadow-[4px_4px_0_#07060b] p-3.5 space-y-2.5 bg-gradient-to-br from-[#2a192c] via-[#1c162b] to-[#130f1e]">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-xs font-extrabold text-[#ffd27d] flex items-center gap-1.5">
-                          <Swords className="w-4 h-4 text-[#efb15c]" />
-                          <span>Уличная дуэль (пошаговый бой)</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <img
+                            src={getGameIcon("street_duel")}
+                            alt=""
+                            className="h-8 w-8 object-contain comic-sticker shrink-0"
+                          />
+                          <div className="text-xs font-extrabold text-[#ffbe3b] uppercase tracking-wide flex items-center gap-1.5">
+                            <Swords className="w-3.5 h-3.5 text-[#ff5a79]" />
+                            <span>Уличная дуэль</span>
+                          </div>
                         </div>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          className={`comic-tag px-2 py-0.5 text-[10px] ${
                             card.same_place
-                              ? "bg-[#7ecba1]/20 text-[#9ce6bd]"
-                              : "bg-white/5 text-[#9aa0b4]"
+                              ? "bg-[#4be39b] text-[#091c12]"
+                              : "bg-[#241f35] text-[#a69eb8]"
                           }`}
                         >
-                          {card.same_place ? "Рядом с вами" : "Другая остановка"}
+                          {card.same_place ? "РЯДОМ" : "ДРУГАЯ УЛИЦА"}
                         </span>
                       </div>
 
