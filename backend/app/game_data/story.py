@@ -1,13 +1,17 @@
-"""Campaign data for the 3-act main story: «Дело о Нулевой Ветке»."""
+"""Expanded 5-act graphic-novel campaign: «Дело о Нулевой Ветке» + 3 side cases."""
 
 from typing import Any
 
 STORY_ORDER: list[str] = [
     "act1_start",
     "act1_lead",
+    "act2_metro_ghost",
+    "act2_university_archive",
     "act2_semen",
     "act2_oscar",
     "act2_warden",
+    "act4_pier_drop",
+    "act4_arena_gauntlet",
     "act3_finale",
 ]
 
@@ -25,6 +29,13 @@ STORY_NPCS: dict[str, dict[str, str | None]] = {
         "race": "🐱",
         "mask": None,
         "sticker": "radio_fm",
+    },
+    "archivist": {
+        "name": "Архивариус Павел",
+        "role": "Тайный отдел Университета",
+        "race": "🦉",
+        "mask": "penguin",
+        "sticker": "quest_board",
     },
     "semen": {
         "name": "Мастер Семён",
@@ -46,6 +57,13 @@ STORY_NPCS: dict[str, dict[str, str | None]] = {
         "race": "🐸",
         "mask": "wolf",
         "sticker": "arena_tower",
+    },
+    "agent_fox": {
+        "name": "Агент Лиса",
+        "role": "Двойной связной 19:45",
+        "race": "🐱",
+        "mask": "fox",
+        "sticker": "sea_fishing",
     },
     "dispatcher": {
         "name": "«Диспетчер»",
@@ -96,11 +114,28 @@ STORY_ENDINGS: dict[str, dict[str, Any]] = {
         "items": {"silver_medal": 1, "lootbox": 3},
         "reward_label": "+$400, +35 XP, Серебряная медаль и 3 лутбокса",
     },
+    "secret": {
+        "title": "Союз 19:45",
+        "badge": "СЕКРЕТНЫЙ ФИНАЛ",
+        "summary": (
+            "Благодаря союзу с Агентом Лисой ты вскрыл истинную угрозу — подпольный Совет Котая. "
+            "Вместе с Диспетчером вы перевели пульт в тихий защитный режим и спасли КотоБит от обвала!"
+        ),
+        "chronicle": "🦊 {nick} раскрыл секретный финал «Союз 19:45» вместе с Агентом Лисой и Диспетчером!",
+        "money": 650,
+        "xp": 40,
+        "items": {"fox": 1, "lootbox": 2},
+        "reward_label": "+$650, +40 XP, маска Лиса и 2 лутбокса",
+    },
 }
 
 
-def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
-    """Return full localized comic chapter content tailored to the player's race."""
+def build_step_spec(
+    step_key: str, race: str, choices_made: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """Return localized comic chapter content tailored to player race and prior choices."""
+    prev = choices_made or {}
+
     if step_key == "act1_start":
         by_race: dict[str, dict[str, Any]] = {
             "🐱": {
@@ -290,8 +325,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
                     "царапину от чужих когтей и второй тёплый жетон."
                 ),
                 "dialogue": (
-                    "А, кот с Вокзальной? Шустрый! Слышал, тебя шеф прислал. Я как раз собирал второй "
-                    "обломок Нулевой ветки — держи, но сначала разберёмся, что тут за чертовщина!"
+                    "А, кот с Вокзальной? Шустрый! Вот второй обломок — только диктор 71.0 FM уже сходит "
+                    "с ума из-за помех в ТЦ Максимдом. Проверь!"
                 ),
                 "money": 95,
                 "xp": 8,
@@ -306,8 +341,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
                     "промасленный мешочек со вторым архивным жетоном."
                 ),
                 "dialogue": (
-                    "Ну и нюх у тебя, дружище! Этот жетон мы потеряли лет десять назад. Я сам приехал "
-                    "с Борисовского завода — давай-ка встретимся там у верстака!"
+                    "Ну и нюх у тебя, дружище! Этот жетон мы потеряли лет десять назад. Но сигнал от него "
+                    "ловит передатчик на Площади Максима — дуй к диктору!"
                 ),
                 "money": 95,
                 "xp": 8,
@@ -322,8 +357,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
                     "бросает мешочек со вторым жетоном и растворяется в толпе."
                 ),
                 "dialogue": (
-                    "Хе-хе, енот енота видит издалека! Ловко ты курьера прижал. Неси находку к моему "
-                    "товарищу Семёну на Борисовский завод — он проверит пробу!"
+                    "Хе-хе, енот енота видит издалека! Только слушай: эфир 71.0 FM поймал какой-то маячок "
+                    "в ТЦ Максимдом. Проверь на Площади Максима!"
                 ),
                 "money": 105,
                 "xp": 8,
@@ -338,8 +373,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
                     "сапожной сетке цепляется второй запечатанный жетон с номером 02."
                 ),
                 "dialogue": (
-                    "Ого, только жабы гуляют тут в такую сырость! Зауважал. Семён с Борисовского завода "
-                    "искал именно эту штуку — наведайся к нему!"
+                    "Ого, только жабы гуляют тут в такую сырость! Диктор 71.0 FM оставил тебе наводку — "
+                    "встреча на Площади Максима у Максимдома."
                 ),
                 "money": 95,
                 "xp": 8,
@@ -354,8 +389,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
                     "и спрятанный под стальной балкой второй жетон."
                 ),
                 "dialogue": (
-                    "Вот что значит сова в деле — всё по минутам! Встретимся прямо на заводе: "
-                    "я расшифрую штамп на этих железках."
+                    "Вот что значит сова в деле — всё по минутам! Теперь встречайся с диктором 71.0 FM "
+                    "на Площади Максима, он поймал живой радиомаяк."
                 ),
                 "money": 100,
                 "xp": 9,
@@ -378,15 +413,133 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
             "choices": [
                 {
                     "id": "take_token_2",
-                    "label": "Забрать 2-й жетон и выйти на след",
+                    "label": "Забрать 2-й жетон и мчать на частоту 71.0 FM",
                     "hint": f"+${r['money']}, +{r['xp']} XP, Жетон 2/5",
-                    "reply": "Отлично! Теперь дорога ведёт на Борисовский завод — к Мастеру Семёну.",
+                    "reply": "Следующий шаг — Площадь Максима (ТЦ Максимдом). Диктор уже ждёт у фудкорта!",
                     "money": r["money"],
                     "xp": r["xp"],
                 }
             ],
-            "next_step": "act2_semen",
+            "next_step": "act2_metro_ghost",
             "race_special": True,
+        }
+
+    if step_key == "act2_metro_ghost":
+        race_lines = {
+            "🐱": "Ты умеешь лазать за рекламные вывески! Там над фудкортом мигает чужая антенна.",
+            "🐶": "Постой у эскалатора — слышишь, пахнет паяным свинцом? Маячок прямо за автоматом!",
+            "🦝": "Охрана Максимдома смотрит в другую сторону, только намекни — я прикрою!",
+            "🐸": "Не волнуйся за мокрые следы — здесь и без тебя весь второй этаж в неоне и каплях.",
+            "🦉": "Слышишь морзянку на 71.0? Точка-тире-точка: 19:45! Расшифруешь быстрее меня?",
+        }
+        choices: list[dict[str, Any]] = [
+            {
+                "id": "disconnect_beacon",
+                "label": "Тихо снять передатчик и скопировать код",
+                "hint": "+$135, +12 XP",
+                "reply": "«Есть сигнал! Частота указывает на старый архив Университета — неси запись туда!»",
+                "money": 135,
+                "xp": 12,
+            },
+            {
+                "id": "broadcast_warning",
+                "label": "Дать предупреждение в живой эфир 71.0 FM",
+                "hint": "+$120, +15 XP",
+                "reply": "«Смело! Весь город теперь в курсе про 19:45. Бежим в Университет за старым планом.»",
+                "money": 120,
+                "xp": 15,
+            },
+        ]
+        if race == "🐱":
+            choices.append(
+                {
+                    "id": "cat_vent",
+                    "label": "Пролезть по балке над вывеской и сдёрнуть модуль",
+                    "race_tag": "КОТ",
+                    "hint": "+$170, +14 XP",
+                    "reply": "«Красота! Охрана даже мяукнуть не успела. Следующая точка — Университет!»",
+                    "money": 170,
+                    "xp": 14,
+                }
+            )
+        return {
+            "act": 2,
+            "act_label": "АКТ II · РАДИОШУМ (1/2)",
+            "title": "Призрак на 71.0 FM",
+            "npc_key": "radio_host",
+            "scene_place": "Площадь Максима",
+            "required_places": ["Площадь Максима"],
+            "required_place_label": "Площадь Максима",
+            "min_tower_best_floor": 0,
+            "tokens_awarded": 0,
+            "min_tokens": 2,
+            "narration": (
+                "Фудкорт ТЦ Максимдом гудит под неоновыми лампами. На карманном приёмнике Диктора "
+                "71.0 FM стрелка бьётся в красной зоне — прямо здесь спрятан ретранслятор 19:45."
+            ),
+            "dialogue": race_lines.get(race, race_lines["🐱"]),
+            "choices": choices,
+            "next_step": "act2_university_archive",
+            "race_special": race == "🐱",
+        }
+
+    if step_key == "act2_university_archive":
+        race_lines = {
+            "🐱": "Только не сбрасывай мне фолианты со стеллажа! И без того пыли до потолка.",
+            "🐶": "Осторожно, это бумага XIX века… Ладно, нюхай только корешки — запах чернил не врёт.",
+            "🦝": "Карту Нулевой ветки не продаю! Разве что… покажу копию ради науки.",
+            "🐸": "Фух, наконец кто-то не жалуется на сырость в подвале архива! Заходи смелее.",
+            "🦉": "Коллега! Сразу видно — знаешь, где искать сноски под чертежом 19:45.",
+        }
+        choices = [
+            {
+                "id": "copy_blueprint",
+                "label": "Переснять секретный план пяти основателей",
+                "hint": "+$150, +14 XP",
+                "reply": "«Вот и вся карта! Три оставшихся жетона — у Семёна, Оскара и на Стадионе в Башне.»",
+                "money": 150,
+                "xp": 14,
+            },
+            {
+                "id": "bribe_clerk",
+                "label": "Обменять старый черновик на подлинник",
+                "hint": "+$165, +12 XP",
+                "reply": "«Хитёр! Держи полный список станций Нулевой ветки — и шагай к Мастеру Семёну на завод.»",
+                "money": 165,
+                "xp": 12,
+            },
+        ]
+        if race == "🦉":
+            choices.append(
+                {
+                    "id": "owl_decode",
+                    "label": "Расшифровать водяной знак и формулу замка",
+                    "race_tag": "СОВА",
+                    "hint": "+$195, +18 XP",
+                    "reply": "«Невероятная точность! Заводской штамп — ключ к третьей части. Лети к Семёну!»",
+                    "money": 195,
+                    "xp": 18,
+                }
+            )
+        return {
+            "act": 2,
+            "act_label": "АКТ II · РАДИОШУМ (2/2)",
+            "title": "Секретный архив",
+            "npc_key": "archivist",
+            "scene_place": "Университет",
+            "required_places": ["Университет"],
+            "required_place_label": "Университет",
+            "min_tower_best_floor": 0,
+            "tokens_awarded": 0,
+            "min_tokens": 2,
+            "narration": (
+                "В подвале Университета пахнет старым клеем и тайнами. Архивариус Павел разворачивает "
+                "выцветшую схему: под Живбанком нарисовано кольцо, подписанное «ВЕТКА 0»."
+            ),
+            "dialogue": race_lines.get(race, race_lines["🐱"]),
+            "choices": choices,
+            "next_step": "act2_semen",
+            "race_special": race == "🦉",
         }
 
     if step_key == "act2_semen":
@@ -428,8 +581,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
                 }
             )
         return {
-            "act": 2,
-            "act_label": "АКТ II · ТРИ КЛЮЧА (1/3)",
+            "act": 3,
+            "act_label": "АКТ III · ТРИ КЛЮЧА (1/3)",
             "title": "Мастер Семён",
             "npc_key": "semen",
             "scene_place": "Борисовский завод",
@@ -503,8 +656,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
                 }
             )
         return {
-            "act": 2,
-            "act_label": "АКТ II · ТРИ КЛЮЧА (2/3)",
+            "act": 3,
+            "act_label": "АКТ III · ТРИ КЛЮЧА (2/3)",
             "title": "Дядя Оскар",
             "npc_key": "oscar",
             "scene_place": "Деревня Остинт",
@@ -532,8 +685,8 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
             "🦉": "Грамотно закрыл атаку блоком! С таким расчётом Диспетчер тебя точно запомнит.",
         }
         return {
-            "act": 2,
-            "act_label": "АКТ II · ТРИ КЛЮЧА (3/3)",
+            "act": 3,
+            "act_label": "АКТ III · ТРИ КЛЮЧА (3/3)",
             "title": "Смотритель Башни",
             "npc_key": "warden",
             "scene_place": "Стадион",
@@ -550,18 +703,106 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
             "choices": [
                 {
                     "id": "take_token_5",
-                    "label": "Забрать 5-й жетон и идти на встречу в Живбанк",
+                    "label": "Забрать 5-й жетон и проверить маячок на причале",
                     "hint": "+$220, +15 XP, Жетон 5/5",
-                    "reply": "«Все пять ключей у тебя! В 19:45 дверь под Живбанком откроется. Не опоздай.»",
+                    "reply": "«Пять из пяти! Но перед Живбанком загляни в Морской — тебя там ждёт связной в маске лисы!»",
                     "money": 220,
                     "xp": 15,
+                }
+            ],
+            "next_step": "act4_pier_drop",
+            "race_special": True,
+        }
+
+    if step_key == "act4_pier_drop":
+        race_lines = {
+            "🐱": "Держи когти при себе, братишка. Я не враг — я сбежала из подземелья, пока не стало поздно.",
+            "🐶": "Опусти нос, не рычи! Слушай правду: настоящий заговор не у Диспетчера, а в Совете Котая!",
+            "🦝": "Да, твой «Совет» замешан по уши! Кто, по-твоему, пытался уронить КотоБит в прошлую пятницу?",
+            "🐸": "Только на мокром причале можно говорить спокойно. Диспетчер прячет пульт от жадных боссов!",
+            "🦉": "Не верь расписанию на бумаге. Официальный город — лишь витрина; правда под Живбанком.",
+        }
+        return {
+            "act": 4,
+            "act_label": "АКТ IV · ПОВОРОТ (1/2)",
+            "title": "Ночная встреча в Морском",
+            "npc_key": "agent_fox",
+            "scene_place": "Морской",
+            "required_places": ["Морской"],
+            "required_place_label": "Морской",
+            "min_tower_best_floor": 0,
+            "tokens_awarded": 0,
+            "min_tokens": 5,
+            "narration": (
+                "Холодный прибой бьёт о сваи. Из тумана выходит фигура в маске лисы и шепчет: "
+                "«Диспетчер — не злодей. Он удерживает пульт от Совета Котая, который хочет подмять под себя весь город»."
+            ),
+            "dialogue": race_lines.get(race, race_lines["🐱"]),
+            "choices": [
+                {
+                    "id": "ally_fox",
+                    "label": "🦊 Поверить Агенту Лисе (откроет СЕКРЕТНЫЙ финал!)",
+                    "race_tag": "СОЮЗ",
+                    "hint": "+$260, +18 XP, Лутбокс + секретный вариант в финале",
+                    "reply": "«Умница! Вот мой пароль для Диспетчера. Осталось доказать силу на 2-м этаже Башни!»",
+                    "money": 260,
+                    "xp": 18,
+                    "items": {"lootbox": 1},
+                },
+                {
+                    "id": "take_flash",
+                    "label": "Забрать флешку и действовать в одиночку",
+                    "hint": "+$290, +16 XP, Лутбокс",
+                    "reply": "«Не доверяешь никому? Твоё право. Только выдержи 2-й этаж Башни на Стадионе!»",
+                    "money": 290,
+                    "xp": 16,
+                    "items": {"lootbox": 1},
+                },
+            ],
+            "next_step": "act4_arena_gauntlet",
+            "race_special": True,
+        }
+
+    if step_key == "act4_arena_gauntlet":
+        race_lines = {
+            "🐱": "Теневой двойник быстрый, как молния! Покажи свои крышные трюки на 2-м этаже.",
+            "🐶": "Запах железа на ринге! Раз одолел 2-й этаж — проход под Живбанк открыт!",
+            "🦝": "Даже судьи спорили, пройдёшь ли ты второй этаж. Признаю — умеешь выкрутиться!",
+            "🐸": "Два этажа подряд — это уже серьёзная заявка на чемпионство Живополиса!",
+            "🦉": "Грамотно выждал паузу и пробил защиту! Диспетчер ждёт тебя в Живбанке.",
+        }
+        return {
+            "act": 4,
+            "act_label": "АКТ IV · ЗАСАДА (2/2)",
+            "title": "Испытание двойника",
+            "npc_key": "warden",
+            "scene_place": "Стадион",
+            "required_places": ["Стадион"],
+            "required_place_label": "Стадион",
+            "min_tower_best_floor": 2,
+            "tokens_awarded": 0,
+            "min_tokens": 5,
+            "narration": (
+                "Диспетчер не пустит случайного прохожего к пульту города. Перед финальным спуском "
+                "придётся покорить как минимум 2-й этаж бесконечной Башни арены!"
+            ),
+            "dialogue": race_lines.get(race, race_lines["🐱"]),
+            "choices": [
+                {
+                    "id": "claim_pass",
+                    "label": "Взять пропуск в хранилище Живбанка (финал!)",
+                    "hint": "+$320, +22 XP, Бронзовая медаль",
+                    "reply": "«Дорога открыта! Отправляйся в Живбанк — часы почти на 19:45.»",
+                    "money": 320,
+                    "xp": 22,
+                    "items": {"bronze_medal": 1},
                 }
             ],
             "next_step": "act3_finale",
             "race_special": True,
         }
 
-    # act3_finale
+    # act3_finale (Act V!)
     dispatcher_taunts = {
         "🐱": "Любопытный кот забрался глубже, чем позволяли крыши Котая. Что ты выберешь, прыгун?",
         "🐶": "Верный пёс дошёл до конца следа. Только вот понравится ли тебе, что за дверью?",
@@ -569,9 +810,56 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
         "🐸": "Говорили, жабы здесь не выживают — а ты прошёл сквозь все грозы. Удивительно.",
         "🦉": "Ночной эрудит сверил часы! 19:45. Время переписать расписание Живополиса.",
     }
+    finale_choices: list[dict[str, Any]] = [
+        {
+            "id": "people",
+            "ending_key": "people",
+            "label": "⚖️ Сдать пульт народу (в эфир 71.0 FM)",
+            "hint": STORY_ENDINGS["people"]["reward_label"],
+            "reply": STORY_ENDINGS["people"]["summary"],
+            "money": STORY_ENDINGS["people"]["money"],
+            "xp": STORY_ENDINGS["people"]["xp"],
+            "items": STORY_ENDINGS["people"]["items"],
+        },
+        {
+            "id": "shadow",
+            "ending_key": "shadow",
+            "label": "🎭 Забрать контроль над пультом себе",
+            "hint": STORY_ENDINGS["shadow"]["reward_label"],
+            "reply": STORY_ENDINGS["shadow"]["summary"],
+            "money": STORY_ENDINGS["shadow"]["money"],
+            "xp": STORY_ENDINGS["shadow"]["xp"],
+            "items": STORY_ENDINGS["shadow"]["items"],
+        },
+        {
+            "id": "destroy",
+            "ending_key": "destroy",
+            "label": "💥 Уничтожить пульт Нулевой ветки",
+            "hint": STORY_ENDINGS["destroy"]["reward_label"],
+            "reply": STORY_ENDINGS["destroy"]["summary"],
+            "money": STORY_ENDINGS["destroy"]["money"],
+            "xp": STORY_ENDINGS["destroy"]["xp"],
+            "items": STORY_ENDINGS["destroy"]["items"],
+        },
+    ]
+    if prev.get("act4_pier_drop") == "ally_fox":
+        finale_choices.append(
+            {
+                "id": "secret",
+                "ending_key": "secret",
+                "race_tag": "СЕКРЕТ",
+                "label": "🦊 Союз с Агентом Лисой и Диспетчером",
+                "hint": STORY_ENDINGS["secret"]["reward_label"],
+                "reply": STORY_ENDINGS["secret"]["summary"],
+                "money": STORY_ENDINGS["secret"]["money"],
+                "xp": STORY_ENDINGS["secret"]["xp"],
+                "items": STORY_ENDINGS["secret"]["items"],
+            }
+        )
+
     return {
-        "act": 3,
-        "act_label": "АКТ III · 19:45",
+        "act": 5,
+        "act_label": "АКТ V · 19:45 ФИНАЛ",
         "title": "Нулевая ветка",
         "npc_key": "dispatcher",
         "scene_place": "Живбанк",
@@ -588,38 +876,101 @@ def build_step_spec(step_key: str, race: str) -> dict[str, Any]:
             f"{dispatcher_taunts.get(race, dispatcher_taunts['🐱'])} "
             "Без пульта погода, курсы и дефицит пойдут вразнос. Решай — кому принадлежит город!"
         ),
-        "choices": [
-            {
-                "id": "people",
-                "ending_key": "people",
-                "label": "⚖️ Сдать пульт народу (в эфир 71.0 FM)",
-                "hint": STORY_ENDINGS["people"]["reward_label"],
-                "reply": STORY_ENDINGS["people"]["summary"],
-                "money": STORY_ENDINGS["people"]["money"],
-                "xp": STORY_ENDINGS["people"]["xp"],
-                "items": STORY_ENDINGS["people"]["items"],
-            },
-            {
-                "id": "shadow",
-                "ending_key": "shadow",
-                "label": "🎭 Забрать контроль над пультом себе",
-                "hint": STORY_ENDINGS["shadow"]["reward_label"],
-                "reply": STORY_ENDINGS["shadow"]["summary"],
-                "money": STORY_ENDINGS["shadow"]["money"],
-                "xp": STORY_ENDINGS["shadow"]["xp"],
-                "items": STORY_ENDINGS["shadow"]["items"],
-            },
-            {
-                "id": "destroy",
-                "ending_key": "destroy",
-                "label": "💥 Уничтожить пульт Нулевой ветки",
-                "hint": STORY_ENDINGS["destroy"]["reward_label"],
-                "reply": STORY_ENDINGS["destroy"]["summary"],
-                "money": STORY_ENDINGS["destroy"]["money"],
-                "xp": STORY_ENDINGS["destroy"]["xp"],
-                "items": STORY_ENDINGS["destroy"]["items"],
-            },
-        ],
+        "choices": finale_choices,
         "next_step": "epilogue",
         "race_special": True,
     }
+
+
+def build_side_cases(race: str) -> list[dict[str, Any]]:
+    """Three replay-free side mysteries across Zhivopolis with race-specific reactions."""
+    owl_bonus = race == "🦉" or race == "🐱"
+    dog_bonus = race == "🐶"
+    raccoon_bonus = race == "🦝" or race == "🐸"
+    return [
+        {
+            "key": "side_pizza_case",
+            "title": "Пропавшая пицца судьи",
+            "npc_key": "kebab_chef",
+            "scene_place": "Вокзальная",
+            "required_places": ["Вокзальная", "Борисовский завод"],
+            "required_place_label": "Вокзальная или Борисовский завод",
+            "narration": (
+                "Из горячей печи Owlpizza исчезла элитная коробка для судьи Арены. "
+                "Следы сыра ведут прямо мимо стойки «Енот Кебаба»."
+            ),
+            "dialogue": (
+                "Ох, совы и коты в этом мастера — глянь на свежий чек, курьер точно оставил подсказку!"
+                if owl_bonus
+                else "Не знаю я ничего про чужую пиццу… Ну ладно, за небольшую помощь поделюсь догадкой."
+            ),
+            "choices": [
+                {
+                    "id": "return_pizza",
+                    "label": "Вернуть заказ судье и получить чаевые",
+                    "race_tag": "КОТ / СОВА" if owl_bonus else None,
+                    "hint": f"+${175 if owl_bonus else 140}, +10 XP",
+                    "reply": "«Судья доволен! Говорит, в следующий раз закроет глаза на опоздание.»",
+                    "money": 175 if owl_bonus else 140,
+                    "xp": 10,
+                }
+            ],
+        },
+        {
+            "key": "side_mine_echo",
+            "title": "Эхо на глубине",
+            "npc_key": "semen",
+            "scene_place": "Посёлок Горный",
+            "required_places": ["Посёлок Горный", "Уголь"],
+            "required_place_label": "Посёлок Горный или Уголь",
+            "narration": (
+                "В дальней штольне шахты по ночам раздаётся странный металлический стук — "
+                "рабочие боятся заходить туда за смену."
+            ),
+            "dialogue": (
+                "Собачий нюх сразу всё прояснит — там под завалом старая вагонетка с призами!"
+                if dog_bonus
+                else "Говорят, там застрял старый ящик ещё со времён основания города. Рискнёшь глянуть?"
+            ),
+            "choices": [
+                {
+                    "id": "check_shaft",
+                    "label": "Разобрать завал и достать старый ящик",
+                    "race_tag": "СОБАКА" if dog_bonus else None,
+                    "hint": f"+${220 if dog_bonus else 180}, +12 XP, Лутбокс",
+                    "reply": "«А это был всего лишь сквозняк и заначка старого бригадира! Забирай находку.»",
+                    "money": 220 if dog_bonus else 180,
+                    "xp": 12,
+                    "items": {"lootbox": 1},
+                }
+            ],
+        },
+        {
+            "key": "side_bazaar_ring",
+            "title": "Фальшивый лот на базаре",
+            "npc_key": "oscar",
+            "scene_place": "Рынок",
+            "required_places": ["Рынок", "Глинянка"],
+            "required_place_label": "Рынок или Глинянка",
+            "narration": (
+                "На Центральном рынке появился загадочный продавец крашеных камней под видом "
+                "редчайших топазов. Кто-то явно хочет обдурить новичков."
+            ),
+            "dialogue": (
+                "О, свои люди в деле! Ты раскусишь эту подделку с первого взгляда — выводи жулика на чистую воду."
+                if raccoon_bonus
+                else "Слушай, мне самому неудобно проверять соседа по прилавку. Выручишь город?"
+            ),
+            "choices": [
+                {
+                    "id": "expose_scam",
+                    "label": "Разоблачить афериста и забрать награду",
+                    "race_tag": "ЕНОТ / ЖАБА" if raccoon_bonus else None,
+                    "hint": f"+${240 if raccoon_bonus else 200}, +14 XP",
+                    "reply": "«Базар спасён! Держи премию за честный глаз — новички тебе ещё спасибо скажут.»",
+                    "money": 240 if raccoon_bonus else 200,
+                    "xp": 14,
+                }
+            ],
+        },
+    ]

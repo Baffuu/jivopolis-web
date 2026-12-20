@@ -740,7 +740,18 @@ async def test_story_campaign_all_races_and_full_ending(
     await _move("Рынок")
     s2 = await client.post("/api/story/advance", headers=h, json={"step_key": "act1_lead", "choice_id": "take_token_2"})
     assert s2.status_code == 200 and s2.json()["story"]["tokens_found"] == 2
+    assert s2.json()["story"]["current_chapter"]["step_key"] == "act2_metro_ghost"
 
+    # Act II: Площадь Максима + Университет
+    await _move("Площадь Максима")
+    s2b = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_metro_ghost", "choice_id": "disconnect_beacon"})
+    assert s2b.status_code == 200 and s2b.json()["story"]["current_chapter"]["step_key"] == "act2_university_archive"
+
+    await _move("Университет")
+    s2c = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_university_archive", "choice_id": "copy_blueprint"})
+    assert s2c.status_code == 200 and s2c.json()["story"]["current_chapter"]["step_key"] == "act2_semen"
+
+    # Act III: Three Keys
     await _move("Борисовский завод")
     s3 = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_semen", "choice_id": "clean_repair"})
     assert s3.status_code == 200 and s3.json()["story"]["tokens_found"] == 3
@@ -757,19 +768,41 @@ async def test_story_campaign_all_races_and_full_ending(
     s5 = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_warden", "choice_id": "take_token_5"})
     assert s5.status_code == 200 and s5.json()["story"]["tokens_found"] == 5
 
-    # Finale at Живбанк -> pick 'shadow'
+    # Act IV: Pier twist (ally with Agent Fox to unlock secret ending!) + Arena floor 2 check
+    await _move("Морской")
+    s6 = await client.post("/api/story/advance", headers=h, json={"step_key": "act4_pier_drop", "choice_id": "ally_fox"})
+    assert s6.status_code == 200 and s6.json()["story"]["current_chapter"]["step_key"] == "act4_arena_gauntlet"
+
+    await _move("Стадион", best_floor=1)
+    blocked_g = await client.post("/api/story/advance", headers=h, json={"step_key": "act4_arena_gauntlet", "choice_id": "claim_pass"})
+    assert blocked_g.status_code == 400
+    await _move("Стадион", best_floor=2)
+    s7 = await client.post("/api/story/advance", headers=h, json={"step_key": "act4_arena_gauntlet", "choice_id": "claim_pass"})
+    assert s7.status_code == 200 and s7.json()["story"]["current_chapter"]["step_key"] == "act3_finale"
+
+    # Act V: Finale at Живбанк -> secret 4th ending unlocked by ally_fox!
     await _move("Живбанк")
-    fin = await client.post("/api/story/advance", headers=h, json={"step_key": "act3_finale", "choice_id": "shadow"})
+    st_fin = await client.get("/api/story", headers=h)
+    assert any(c["id"] == "secret" for c in st_fin.json()["current_chapter"]["choices"])
+    fin = await client.post("/api/story/advance", headers=h, json={"step_key": "act3_finale", "choice_id": "secret"})
     assert fin.status_code == 200
     fin_body = fin.json()
     assert fin_body["story"]["is_finished"] is True
-    assert fin_body["story"]["ending"]["key"] == "shadow"
-    assert fin_body["story"]["completed_count"] == 6
+    assert fin_body["story"]["ending"]["key"] == "secret"
+    assert fin_body["story"]["completed_count"] == 10
 
     # Cannot advance again after epilogue
     again = await client.post("/api/story/advance", headers=h, json={"step_key": "act3_finale", "choice_id": "people"})
     assert again.status_code == 400
 
-    # Verify alien mask reward added to inventory
+    # Side case works even after epilogue & blocks double-claim
+    await _move("Рынок")
+    sc = await client.post("/api/story/side-case", headers=h, json={"case_key": "side_bazaar_ring", "choice_id": "expose_scam"})
+    assert sc.status_code == 200
+    assert any(c["key"] == "side_bazaar_ring" and c["completed"] for c in sc.json()["story"]["side_cases"])
+    sc_dup = await client.post("/api/story/side-case", headers=h, json={"case_key": "side_bazaar_ring", "choice_id": "expose_scam"})
+    assert sc_dup.status_code == 400
+
+    # Verify fox mask reward added to inventory
     inv = await client.get("/api/player/inventory", headers=h)
-    assert any(it["item_key"] == "alien" and it["quantity"] >= 1 for it in inv.json())
+    assert any(it["item_key"] == "fox" and it["quantity"] >= 1 for it in inv.json())

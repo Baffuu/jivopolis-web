@@ -12,6 +12,7 @@ interface Props {
   onClose: () => void;
   onOpenTransit: () => void;
   onAdvance: (stepKey: string, choiceId: string) => Promise<string | null>;
+  onCompleteSideCase?: (caseKey: string, choiceId: string) => Promise<string | null>;
 }
 
 export function StoryModal({
@@ -20,13 +21,16 @@ export function StoryModal({
   onClose,
   onOpenTransit,
   onAdvance,
+  onCompleteSideCase,
 }: Props) {
-  const [tab, setTab] = useState<"chapter" | "archive">("chapter");
+  const [tab, setTab] = useState<"chapter" | "side" | "archive">("chapter");
   const [busyChoice, setBusyChoice] = useState<string | null>(null);
   const [lastReply, setLastReply] = useState<{ text: string; npcName: string } | null>(null);
 
   const chapter = story.current_chapter;
   const ending = story.ending;
+  const sideCases = story.side_cases ?? [];
+  const sideDoneCount = sideCases.filter((s) => s.completed).length;
 
   const handleChoose = async (stepKey: string, choiceId: string, npcName: string, isEnding: boolean) => {
     setBusyChoice(choiceId);
@@ -100,25 +104,34 @@ export function StoryModal({
         </div>
 
         {/* Tab Bar */}
-        <div className="grid grid-cols-2 gap-2 px-4 py-2.5 bg-[#161224] border-b-[2.5px] border-[#07060b]">
+        <div className="grid grid-cols-3 gap-1.5 px-3 py-2 bg-[#161224] border-b-[2.5px] border-[#07060b]">
           <button
             type="button"
             onClick={() => setTab("chapter")}
-            className={`rounded-xl py-1.5 text-xs font-display uppercase ${
+            className={`rounded-xl py-1.5 text-[11px] font-display uppercase ${
               tab === "chapter" ? "comic-btn-gold" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
             }`}
           >
-            {story.is_finished ? "Финал" : "Активная глава"}
+            {story.is_finished ? "Финал" : "Глава"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("side")}
+            className={`rounded-xl py-1.5 text-[11px] font-display uppercase ${
+              tab === "side" ? "comic-btn-mint" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
+            }`}
+          >
+            Дела ({sideDoneCount}/{sideCases.length})
           </button>
           <button
             type="button"
             onClick={() => setTab("archive")}
-            className={`rounded-xl py-1.5 text-xs font-display uppercase flex items-center justify-center gap-1.5 ${
-              tab === "archive" ? "comic-btn-mint" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
+            className={`rounded-xl py-1.5 text-[11px] font-display uppercase flex items-center justify-center gap-1 ${
+              tab === "archive" ? "comic-btn-red" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Досье ({story.completed_count}/{story.total_chapters})</span>
+            <BookOpen className="w-3 h-3" />
+            <span>{story.completed_count}/{story.total_chapters}</span>
           </button>
         </div>
 
@@ -242,6 +255,8 @@ export function StoryModal({
                         ? "comic-btn-gold"
                         : ch.ending_key === "destroy"
                         ? "comic-btn-red"
+                        : ch.ending_key === "secret"
+                        ? "comic-btn bg-gradient-to-r from-[#5b21b6] via-[#7e22ce] to-[#0f766e] text-[#fff8f0] !border-[#ffbe3b]"
                         : ch.race_tag
                         ? "bg-gradient-to-r from-[#2c233f] to-[#1d2e28] text-[#f5ebd4] comic-btn !border-[#36c98e]"
                         : "bg-[#221d33] hover:bg-[#2d2642] text-[#f5ebd4] comic-btn";
@@ -298,6 +313,105 @@ export function StoryModal({
               >
                 Открыть полное досье ({story.completed_count}/{story.total_chapters})
               </button>
+            </div>
+          )}
+
+          {tab === "side" && (
+            <div className="space-y-2.5">
+              {lastReply && (
+                <div className="bubble-pop comic-paper rounded-xl p-3 border-l-[6px] border-l-[#ffbe3b] space-y-1">
+                  <div className="text-[10px] font-display text-[#b84c00] uppercase">
+                    Ответ · {lastReply.npcName}
+                  </div>
+                  <p className="text-xs font-bold text-[#141020] leading-snug">{lastReply.text}</p>
+                </div>
+              )}
+              {sideCases.map((sc) => (
+                <div
+                  key={sc.key}
+                  className={`rounded-2xl border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b] p-3 space-y-2 ${
+                    sc.completed ? "bg-[#152d25]" : "bg-[#1d182d]"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <PlayerAvatar
+                        race={sc.npc.race}
+                        maskItemKey={sc.npc.mask}
+                        alt={sc.npc.name}
+                        sizeClass="h-11 w-11"
+                        roundedClass="rounded-xl"
+                        borderClass="border-2 border-[#07060b]"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-display text-xs text-[#ffbe3b] leading-snug">
+                          {sc.title}
+                        </div>
+                        <div className="text-[10px] font-bold text-[#a9a2b8] truncate">
+                          {sc.npc.name} · {sc.required_place_label}
+                        </div>
+                      </div>
+                    </div>
+                    {sc.completed && (
+                      <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d] shrink-0">
+                        <span>ЗАКРЫТО</span>
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] font-medium text-[#d6d0c4] leading-snug">
+                    {sc.narration}
+                  </p>
+                  <div className="comic-inset rounded-lg px-2.5 py-2 text-[11px] italic text-[#f5ebd4]">
+                    «{sc.dialogue}»
+                  </div>
+                  {!sc.completed &&
+                    (sc.can_complete && onCompleteSideCase ? (
+                      sc.choices.map((ch) => (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          disabled={Boolean(busyChoice)}
+                          onClick={async () => {
+                            setBusyChoice(`${sc.key}:${ch.id}`);
+                            haptic("medium");
+                            try {
+                              const reply = await onCompleteSideCase(sc.key, ch.id);
+                              if (reply) {
+                                setLastReply({ text: reply, npcName: sc.npc.name });
+                                playSfx("event");
+                              }
+                            } finally {
+                              setBusyChoice(null);
+                            }
+                          }}
+                          className="comic-btn-gold w-full rounded-xl px-3 py-2 text-left space-y-0.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[11px]">{ch.label}</span>
+                            {ch.race_tag && (
+                              <span className="rounded bg-[#07060b] px-1.5 py-0.5 text-[8px] font-display text-[#54e3a7] shrink-0">
+                                {ch.race_tag}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] font-extrabold opacity-85">{ch.hint}</div>
+                        </button>
+                      ))
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onOpenTransit();
+                        }}
+                        className="comic-btn bg-[#241f35] hover:bg-[#312b47] text-[#f5ebd4] w-full rounded-xl py-2 text-[11px] font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <Compass className="w-3.5 h-3.5 text-[#54e3a7]" />
+                        <span>Нужно: {sc.required_place_label}</span>
+                      </button>
+                    ))}
+                </div>
+              ))}
             </div>
           )}
 

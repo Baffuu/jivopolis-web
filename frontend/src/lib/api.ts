@@ -558,4 +558,9 @@ export const api = {
       "/api/story/advance",
       { method: "POST", body: JSON.stringify({ step_key, choice_id }) }
     ),
+  completeSideCase: (case_key: string, choice_id: string) =>
+    request<{ player: Player; story: StoryState; events: string[]; npc_reply: string }>(
+      "/api/story/side-case",
+      { method: "POST", body: JSON.stringify({ case_key, choice_id }) }
+    ),
 };

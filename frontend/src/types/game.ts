@@ -747,7 +747,7 @@ export interface StoryChoice {
   label: string;
   hint: string;
   race_tag?: string | null;
-  ending_key?: "people" | "shadow" | "destroy" | null;
+  ending_key?: "people" | "shadow" | "destroy" | "secret" | null;
 }
 
 export interface StoryChapter {
@@ -768,11 +768,25 @@ export interface StoryChapter {
 }
 
 export interface StoryEnding {
-  key: "people" | "shadow" | "destroy";
+  key: "people" | "shadow" | "destroy" | "secret";
   title: string;
   badge: string;
   summary: string;
   reward_label: string;
+}
+
+export interface StorySideCase {
+  key: string;
+  title: string;
+  scene_place: string;
+  required_places: string[];
+  required_place_label: string;
+  narration: string;
+  dialogue: string;
+  npc: StoryNpc;
+  completed: boolean;
+  can_complete: boolean;
+  choices: StoryChoice[];
 }
 
 export interface StoryCompletedEntry {
@@ -795,4 +809,5 @@ export interface StoryState {
   current_chapter: StoryChapter | null;
   ending: StoryEnding | null;
   completed_log: StoryCompletedEntry[];
+  side_cases?: StorySideCase[];
 }

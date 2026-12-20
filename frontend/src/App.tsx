@@ -495,6 +495,20 @@ export function App() {
               return null;
             }
           }}
+          onCompleteSideCase={async (caseKey, choiceId) => {
+            try {
+              const res = await api.completeSideCase(caseKey, choiceId);
+              setPlayer(res.player);
+              setStory(res.story);
+              pushNotices(res.events);
+              await loadPlayerData(res.player.current_place);
+              return res.npc_reply;
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка побочного дела"]);
+              return null;
+            }
+          }}
         />
       )}
 

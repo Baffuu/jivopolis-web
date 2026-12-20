@@ -1,4 +1,4 @@
-"""Service managing per-player 3-act comic campaign state and rewards."""
+"""Service managing per-player 5-act comic campaign state, secret ending, and side cases."""
 
 from typing import Any
 
@@ -11,6 +11,7 @@ from ..game_data.story import (
     STORY_ENDINGS,
     STORY_NPCS,
     STORY_ORDER,
+    build_side_cases,
     build_step_spec,
 )
 from .user_service import add_inventory_item, award_xp
@@ -48,8 +49,42 @@ def _check_requirements(
     return True, None
 
 
+def _serialize_side_cases(player: User, state: UserStoryState) -> list[dict[str, Any]]:
+    choices_map = dict(state.choices_json or {})
+    out: list[dict[str, Any]] = []
+    for sc in build_side_cases(player.race):
+        npc = STORY_NPCS.get(sc["npc_key"], STORY_NPCS["kebab_chef"])
+        done = sc["key"] in choices_map
+        at_place = player.current_place in sc["required_places"]
+        out.append(
+            {
+                "key": sc["key"],
+                "title": sc["title"],
+                "scene_place": sc["scene_place"],
+                "required_places": sc["required_places"],
+                "required_place_label": sc["required_place_label"],
+                "narration": sc["narration"],
+                "dialogue": sc["dialogue"],
+                "npc": npc,
+                "completed": done,
+                "can_complete": not done and at_place,
+                "choices": [
+                    {
+                        "id": c["id"],
+                        "label": c["label"],
+                        "hint": c["hint"],
+                        "race_tag": c.get("race_tag"),
+                    }
+                    for c in sc["choices"]
+                ],
+            }
+        )
+    return out
+
+
 def _serialize_story(player: User, state: UserStoryState) -> dict[str, Any]:
     completed = list(state.completed_steps_json or [])
+    choices_made = dict(state.choices_json or {})
     is_finished = state.current_step_key == "epilogue" or state.ending_key is not None
     ending_info = (
         {"key": state.ending_key, **STORY_ENDINGS[state.ending_key]}
@@ -61,7 +96,7 @@ def _serialize_story(player: User, state: UserStoryState) -> dict[str, Any]:
     can_advance = False
     block_reason = None
     if not is_finished:
-        spec = build_step_spec(state.current_step_key, player.race)
+        spec = build_step_spec(state.current_step_key, player.race, choices_made)
         npc = STORY_NPCS.get(spec["npc_key"], STORY_NPCS["kebab_chef"])
         can_advance, block_reason = _check_requirements(player, state, spec)
         current_chapter = {
@@ -101,6 +136,7 @@ def _serialize_story(player: User, state: UserStoryState) -> dict[str, Any]:
         "current_chapter": current_chapter,
         "ending": ending_info,
         "completed_log": completed,
+        "side_cases": _serialize_side_cases(player, state),
     }
 
 
@@ -124,14 +160,21 @@ async def advance_story(
             detail="Эта глава уже завершена или ещё не открыта",
         )
 
-    spec = build_step_spec(state.current_step_key, player.race)
+    choices_made = dict(state.choices_json or {})
+    spec = build_step_spec(state.current_step_key, player.race, choices_made)
     ok, reason = _check_requirements(player, state, spec)
     if not ok:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=reason or "Условие не выполнено")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=reason or "Условие не выполнено",
+        )
 
     choice = next((c for c in spec["choices"] if c["id"] == choice_id), None)
     if choice is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Неизвестный вариант ответа")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Неизвестный вариант ответа",
+        )
 
     money = int(choice.get("money", 0))
     xp = int(choice.get("xp", 0))
@@ -146,9 +189,8 @@ async def advance_story(
     tokens_add = int(spec.get("tokens_awarded", 0))
     state.tokens_found = min(5, state.tokens_found + tokens_add)
 
-    choices = dict(state.choices_json or {})
-    choices[step_key] = choice_id
-    state.choices_json = choices
+    choices_made[step_key] = choice_id
+    state.choices_json = choices_made
     flag_modified(state, "choices_json")
 
     npc = STORY_NPCS.get(spec["npc_key"], STORY_NPCS["kebab_chef"])
@@ -200,3 +242,55 @@ async def advance_story(
     await db.refresh(player)
     await db.refresh(state)
     return player, _serialize_story(player, state), events, str(choice["reply"])
+
+
+async def complete_side_case(
+    db: AsyncSession, player: User, case_key: str, choice_id: str
+) -> tuple[User, dict[str, Any], list[str], str]:
+    state = await _ensure_story_row(db, player.telegram_id)
+    choices_made = dict(state.choices_json or {})
+    if case_key in choices_made:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Это побочное дело уже закрыто!",
+        )
+
+    sc = next((c for c in build_side_cases(player.race) if c["key"] == case_key), None)
+    if sc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Побочное дело не найдено",
+        )
+    if player.current_place not in sc["required_places"]:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Отправьтесь на остановку «{sc['required_place_label']}»",
+        )
+
+    choice = next((c for c in sc["choices"] if c["id"] == choice_id), None)
+    if choice is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Неизвестное действие",
+        )
+
+    money = int(choice.get("money", 0))
+    xp = int(choice.get("xp", 0))
+    items: dict[str, int] = dict(choice.get("items") or {})
+    if money > 0:
+        player.balance += money
+    if xp > 0:
+        await award_xp(db, player, xp)
+    for item_k, qty in items.items():
+        await add_inventory_item(db, player.telegram_id, item_k, int(qty))
+
+    choices_made[case_key] = choice_id
+    state.choices_json = choices_made
+    flag_modified(state, "choices_json")
+
+    ev = f"🕵️ Побочное дело «{sc['title']}» закрыто ({choice['hint']})"
+    db.add(LifeEvent(user_id=player.telegram_id, category="life", text=ev))
+    await db.commit()
+    await db.refresh(player)
+    await db.refresh(state)
+    return player, _serialize_story(player, state), [ev], str(choice["reply"])
