@@ -366,6 +366,24 @@ class BetaAllowlist(Base):
     )
 
 
+class UserStoryState(Base):
+    """Per-player main campaign progress ('Дело о Нулевой Ветке')."""
+
+    __tablename__ = "user_story_states"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), primary_key=True
+    )
+    current_step_key: Mapped[str] = mapped_column(String(64), default="act1_start")
+    tokens_found: Mapped[int] = mapped_column(Integer, default=0)
+    choices_json: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)
+    completed_steps_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    ending_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
 class BotCheque(Base):
     """Inline cash cheques created via @bot $<amount>."""
 

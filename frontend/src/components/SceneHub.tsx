@@ -16,6 +16,7 @@ import {
   NearbyPlayer,
   Player,
   ShopInfo,
+  StoryState,
   StreetDuel,
   WorldState,
 } from "../types/game";
@@ -30,6 +31,7 @@ interface Props {
   nearbyPlayers: NearbyPlayer[];
   activitiesStatus: ActivitiesStatus | null;
   lifeFeed: LifeFeedResponse | null;
+  story?: StoryState | null;
   activeDuel?: StreetDuel | null;
   onOpenLocation: (loc: LocationDef) => void;
   onOpenShop: (shopKey: string) => void;
@@ -38,6 +40,7 @@ interface Props {
   onOpenHome: () => void;
   onOpenClan: (clanId?: number) => void;
   onOpenRadio: () => void;
+  onOpenStory?: () => void;
   onOpenDuel?: () => void;
   onInspectPlayer: (targetId: number) => void;
   onExploreStreet: () => Promise<void>;
@@ -66,6 +69,7 @@ export function SceneHub({
   nearbyPlayers,
   activitiesStatus,
   lifeFeed,
+  story,
   activeDuel,
   onOpenLocation,
   onOpenShop,
@@ -74,6 +78,7 @@ export function SceneHub({
   onOpenHome,
   onOpenClan,
   onOpenRadio,
+  onOpenStory,
   onOpenDuel,
   onInspectPlayer,
   onExploreStreet,
@@ -338,6 +343,68 @@ export function SceneHub({
               </div>
             );
           })()}
+
+          {/* Main Comic Story Tracker Card */}
+          {story && onOpenStory && (
+            <button
+              type="button"
+              onClick={onOpenStory}
+              className={`w-full rounded-xl px-3 py-2.5 flex items-center gap-2.5 text-left border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b] transition ${
+                story.is_finished
+                  ? "bg-gradient-to-r from-[#231d36] to-[#172824]"
+                  : story.can_advance
+                  ? "comic-paper"
+                  : "bg-gradient-to-r from-[#2a1c36] to-[#191426]"
+              }`}
+            >
+              <img
+                src={getGameIcon(story.current_chapter ? "quest_board" : "arena_tower")}
+                alt=""
+                className="w-10 h-10 object-contain comic-sticker shrink-0 -rotate-3"
+              />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span
+                    className={`font-display text-xs uppercase truncate ${
+                      story.can_advance && !story.is_finished ? "text-[#07060b]" : "text-[#ffbe3b]"
+                    }`}
+                  >
+                    {story.is_finished
+                      ? `Финал: ${story.ending?.title ?? "Пройдено"}`
+                      : `Сюжет · ${story.current_chapter?.title ?? "Дело 19:45"}`}
+                  </span>
+                  <span
+                    className={`comic-tag px-1.5 py-0.5 text-[9px] font-display shrink-0 ${
+                      story.is_finished
+                        ? "bg-[#36c98e] text-[#07120d]"
+                        : story.can_advance
+                        ? "bg-[#ef4459] text-[#fff8f0]"
+                        : "bg-[#ffbe3b] text-[#07060b]"
+                    }`}
+                  >
+                    <span>
+                      {story.is_finished
+                        ? "ДОСЬЕ"
+                        : story.can_advance
+                        ? "ГОВОРИТЬ!"
+                        : `${story.tokens_found}/${story.tokens_total} ЖЕТ.`}
+                    </span>
+                  </span>
+                </div>
+                <div
+                  className={`text-[10px] font-bold leading-snug truncate ${
+                    story.can_advance && !story.is_finished ? "text-[#3b344b]" : "text-[#d6d0c4]"
+                  }`}
+                >
+                  {story.is_finished
+                    ? "Открой досье глав и принятых решений"
+                    : story.can_advance
+                    ? `${story.current_chapter?.act_label} · Нажми, чтобы продолжить`
+                    : story.block_reason ?? "Открой дело о Нулевой ветке"}
+                </div>
+              </div>
+            </button>
+          )}
 
           {weatherRisk.hint && (
             <div className="rounded-xl bg-[#4cb5f5]/15 border-2 border-[#07060b] shadow-[3px_3px_0_#07060b] px-3 py-2 text-[11px] font-bold text-[#d8f1ff] flex items-center justify-between gap-2">

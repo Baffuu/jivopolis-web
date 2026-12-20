@@ -1,6 +1,6 @@
 """API route modules."""
 
-from . import activities, auth, clans, economy, life, player, social, travel, world
+from . import activities, auth, clans, economy, life, player, social, story, travel, world
 
 __all__ = [
     "activities",
@@ -10,6 +10,7 @@ __all__ = [
     "life",
     "player",
     "social",
+    "story",
     "travel",
     "world",
 ]

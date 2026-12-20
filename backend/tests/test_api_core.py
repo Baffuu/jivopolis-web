@@ -695,3 +695,81 @@ async def test_tower_milestones_and_city_events_override(
         assert ws2.json()["active_event"]["is_override"] is False
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_story_campaign_all_races_and_full_ending(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    client, session_factory = api_client
+    from backend.app.db.models import User
+
+    # Verify all 5 races get distinct prologue titles & dialogues
+    titles_seen: set[str] = set()
+    for idx, race in enumerate(("🐱", "🐶", "🦝", "🐸", "🦉")):
+        rh = {"X-Dev-User-Id": str(710000 + idx)}
+        await client.post("/api/auth/register", headers=rh, json={"nickname": f"Герой{idx}", "race": race})
+        st = await client.get("/api/story", headers=rh)
+        assert st.status_code == 200
+        body = st.json()
+        assert body["current_chapter"]["step_key"] == "act1_start"
+        assert body["can_advance"] is True
+        titles_seen.add(body["current_chapter"]["title"])
+    assert len(titles_seen) == 5
+
+    # Play full campaign for Raccoon (hidden council_bluff & raccoon_haggle!) to 'shadow' ending
+    h = {"X-Dev-User-Id": "710002"}
+    s1 = await client.post("/api/story/advance", headers=h, json={"step_key": "act1_start", "choice_id": "council_bluff"})
+    assert s1.status_code == 200
+    assert s1.json()["story"]["tokens_found"] == 1
+    assert s1.json()["story"]["current_chapter"]["step_key"] == "act1_lead"
+    # Wrong location blocked cleanly
+    assert s1.json()["story"]["can_advance"] is False
+    bad = await client.post("/api/story/advance", headers=h, json={"step_key": "act1_lead", "choice_id": "take_token_2"})
+    assert bad.status_code == 400
+
+    async def _move(place: str, best_floor: int | None = None) -> None:
+        async with session_factory() as db:
+            u = await db.get(User, 710002)
+            assert u is not None
+            u.current_place = place
+            if best_floor is not None:
+                u.tower_best_floor = best_floor
+            await db.commit()
+
+    await _move("Рынок")
+    s2 = await client.post("/api/story/advance", headers=h, json={"step_key": "act1_lead", "choice_id": "take_token_2"})
+    assert s2.status_code == 200 and s2.json()["story"]["tokens_found"] == 2
+
+    await _move("Борисовский завод")
+    s3 = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_semen", "choice_id": "clean_repair"})
+    assert s3.status_code == 200 and s3.json()["story"]["tokens_found"] == 3
+
+    await _move("Деревня Остинт")
+    s4 = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_oscar", "choice_id": "raccoon_haggle"})
+    assert s4.status_code == 200 and s4.json()["story"]["tokens_found"] == 4
+
+    # Warden requires tower_best_floor >= 1
+    await _move("Стадион", best_floor=0)
+    blocked_w = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_warden", "choice_id": "take_token_5"})
+    assert blocked_w.status_code == 400
+    await _move("Стадион", best_floor=1)
+    s5 = await client.post("/api/story/advance", headers=h, json={"step_key": "act2_warden", "choice_id": "take_token_5"})
+    assert s5.status_code == 200 and s5.json()["story"]["tokens_found"] == 5
+
+    # Finale at Живбанк -> pick 'shadow'
+    await _move("Живбанк")
+    fin = await client.post("/api/story/advance", headers=h, json={"step_key": "act3_finale", "choice_id": "shadow"})
+    assert fin.status_code == 200
+    fin_body = fin.json()
+    assert fin_body["story"]["is_finished"] is True
+    assert fin_body["story"]["ending"]["key"] == "shadow"
+    assert fin_body["story"]["completed_count"] == 6
+
+    # Cannot advance again after epilogue
+    again = await client.post("/api/story/advance", headers=h, json={"step_key": "act3_finale", "choice_id": "people"})
+    assert again.status_code == 400
+
+    # Verify alien mask reward added to inventory
+    inv = await client.get("/api/player/inventory", headers=h)
+    assert any(it["item_key"] == "alien" and it["quantity"] >= 1 for it in inv.json())

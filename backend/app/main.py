@@ -24,6 +24,7 @@ from .api.routes import (
     life,
     player,
     social,
+    story,
     travel,
     world,
 )
@@ -148,6 +149,7 @@ def create_app() -> FastAPI:
     app.include_router(life.router, prefix="/api")
     app.include_router(social.router, prefix="/api")
     app.include_router(clans.router, prefix="/api")
+    app.include_router(story.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
 
     @app.get("/health")

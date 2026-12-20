@@ -733,3 +733,66 @@ export interface DuelsFeed {
   active: StreetDuel | null;
   recent: StreetDuel[];
 }
+
+export interface StoryNpc {
+  name: string;
+  role: string;
+  race: string;
+  mask: string | null;
+  sticker: string;
+}
+
+export interface StoryChoice {
+  id: string;
+  label: string;
+  hint: string;
+  race_tag?: string | null;
+  ending_key?: "people" | "shadow" | "destroy" | null;
+}
+
+export interface StoryChapter {
+  step_key: string;
+  act: number;
+  act_label: string;
+  title: string;
+  scene_place: string;
+  required_places: string[];
+  required_place_label: string;
+  min_tower_best_floor: number;
+  tokens_awarded: number;
+  narration: string;
+  dialogue: string;
+  race_special: boolean;
+  npc: StoryNpc;
+  choices: StoryChoice[];
+}
+
+export interface StoryEnding {
+  key: "people" | "shadow" | "destroy";
+  title: string;
+  badge: string;
+  summary: string;
+  reward_label: string;
+}
+
+export interface StoryCompletedEntry {
+  step_key: string;
+  act_label: string;
+  title: string;
+  npc_name: string;
+  choice_label: string;
+  reply: string;
+}
+
+export interface StoryState {
+  total_chapters: number;
+  completed_count: number;
+  tokens_found: number;
+  tokens_total: number;
+  is_finished: boolean;
+  can_advance: boolean;
+  block_reason: string | null;
+  current_chapter: StoryChapter | null;
+  ending: StoryEnding | null;
+  completed_log: StoryCompletedEntry[];
+}

@@ -18,6 +18,7 @@ import {
   OscarOverview,
   Player,
   ShopInfo,
+  StoryState,
   TravelOptionsResponse,
   WorldMeta,
   WorldState,
@@ -33,6 +34,7 @@ import { PhoneApp, ZhivophoneModal } from "./components/ZhivophoneModal";
 import { HomeModal } from "./components/HomeModal";
 import { PlayerProfileModal } from "./components/PlayerProfileModal";
 import { DuelModal } from "./components/DuelModal";
+import { StoryModal } from "./components/StoryModal";
 
 export function App() {
   const [loading, setLoading] = useState(true);
@@ -55,6 +57,8 @@ export function App() {
   const [localClans, setLocalClans] = useState<ClanSummary[]>([]);
   const [duelsFeed, setDuelsFeed] = useState<DuelsFeed>({ active: null, recent: [] });
   const [showDuelModal, setShowDuelModal] = useState(false);
+  const [story, setStory] = useState<StoryState | null>(null);
+  const [showStory, setShowStory] = useState(false);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
 
   const [showBackpack, setShowBackpack] = useState(false);
@@ -150,6 +154,7 @@ export function App() {
       feedData,
       clansHere,
       duelList,
+      storyData,
     ] = await Promise.all([
       api.getInventory(),
       api.getAchievements(),
@@ -165,6 +170,7 @@ export function App() {
       api.getLifeFeed(),
       api.listClans(placeHint, undefined, true),
       api.getDuels(),
+      api.getStory(),
     ]);
     setInventory(inv);
     setAchievements(ach);
@@ -180,6 +186,7 @@ export function App() {
     setLifeFeed(feedData);
     setLocalClans(clansHere.filter((c) => c.addon_location));
     setDuelsFeed(duelList);
+    setStory(storyData);
   }, []);
 
   useEffect(() => {
@@ -360,6 +367,7 @@ export function App() {
           nearbyPlayers={nearbyPlayers}
           activitiesStatus={activitiesStatus}
           lifeFeed={lifeFeed}
+          story={story}
           activeDuel={duelsFeed.active}
           onOpenLocation={(loc) => setLocalTarget({ kind: "location", loc })}
           onOpenShop={(shopKey) => setLocalTarget({ kind: "shop", shopKey })}
@@ -368,6 +376,7 @@ export function App() {
           onOpenHome={() => setShowHome(true)}
           onOpenClan={(clanId) => setPhoneState({ app: "clans", clanId })}
           onOpenRadio={() => setPhoneState({ app: "radio" })}
+          onOpenStory={() => setShowStory(true)}
           onOpenDuel={() => setShowDuelModal(true)}
           onInspectPlayer={(id) => setInspectTargetId(id)}
           onExploreStreet={async () => {
@@ -465,6 +474,29 @@ export function App() {
           </button>
         </div>
       </nav>
+
+      {showStory && story && (
+        <StoryModal
+          player={player}
+          story={story}
+          onClose={() => setShowStory(false)}
+          onOpenTransit={() => setShowTransit(true)}
+          onAdvance={async (stepKey, choiceId) => {
+            try {
+              const res = await api.advanceStory(stepKey, choiceId);
+              setPlayer(res.player);
+              setStory(res.story);
+              pushNotices(res.events);
+              await loadPlayerData(res.player.current_place);
+              return res.npc_reply;
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка сюжета"]);
+              return null;
+            }
+          }}
+        />
+      )}
 
       {showBackpack && (
         <BackpackModal
@@ -771,6 +803,8 @@ export function App() {
               await api.deleteAccount();
               setPhoneState(null);
               setIntroCutscene(null);
+              setShowStory(false);
+              setStory(null);
               setPlayer(null);
               setAuth((prev) => (prev ? { ...prev, registered: false, player: null } : prev));
               pushNotices(["Аккаунт удалён"]);

@@ -32,6 +32,7 @@ import {
   RadioBroadcast,
   ReferralsInfo,
   ShopInfo,
+  StoryState,
   StreetDuel,
   TowerLeaderEntry,
   TowerOverview,
@@ -550,4 +551,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  getStory: () => request<StoryState>("/api/story"),
+  advanceStory: (step_key: string, choice_id: string) =>
+    request<{ player: Player; story: StoryState; events: string[]; npc_reply: string }>(
+      "/api/story/advance",
+      { method: "POST", body: JSON.stringify({ step_key, choice_id }) }
+    ),
 };
