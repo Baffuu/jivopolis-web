@@ -24,6 +24,7 @@ import {
   WorldState,
 } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 
 export type LocalTarget =
@@ -66,7 +67,7 @@ function GearsDiagram({ question }: { question: string }) {
   const gearsCount = Math.max(2, Math.min(7, (question.match(/⚙/g) ?? []).length || 3));
 
   return (
-    <div className="rounded-xl bg-black/40 border border-white/10 p-3 flex items-center justify-center gap-1.5 overflow-x-auto">
+    <div className="rounded-xl bg-black/40 border border-[#07060b] p-3 flex items-center justify-center gap-1.5 overflow-x-auto">
       <span className="text-xs font-extrabold text-[#efb15c] mr-1">
         {firstDir === "cw" ? "↪" : "↩"}
       </span>
@@ -298,7 +299,7 @@ export function LocalActionModal({
                 return (
                   <div
                     key={item.key}
-                    className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3"
+                    className="rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-[#f4efe6] flex items-center gap-2">
@@ -353,7 +354,7 @@ export function LocalActionModal({
                           onClick={() =>
                             void run(() => onBuyShopItem(shop.key, item.key, 5))
                           }
-                          className="tactile-btn rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-30 text-[#f4efe6] font-extrabold px-2.5 py-2 text-xs font-mono-num"
+                          className="tactile-btn rounded-xl bg-[#262038] hover:bg-[#312b47] disabled:opacity-30 text-[#f4efe6] font-extrabold px-2.5 py-2 text-xs font-mono-num"
                         >
                           ×5
                         </button>
@@ -368,7 +369,7 @@ export function LocalActionModal({
           {/* ТЦ Максимдом: Interactive 3-Floor Elevator */}
           {loc?.key === "mall_maximdom" && (
             <div className="space-y-3">
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2.5">
                 <div className="text-xs font-bold text-[#efb15c] flex items-center gap-1.5">
                   <Building2 className="w-4 h-4" />
                   <span>🛗 Лифт ТЦ Максимдом · Этаж {mallFloor}</span>
@@ -388,7 +389,7 @@ export function LocalActionModal({
                       className={`tactile-btn rounded-xl py-2 text-xs font-bold border ${
                         mallFloor === x.f
                           ? "bg-[#efb15c] text-[#0e1017] border-[#efb15c]"
-                          : "bg-white/5 text-[#d6d0c4] border-white/10"
+                          : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
                       }`}
                     >
                       {x.label}
@@ -406,7 +407,7 @@ export function LocalActionModal({
                     <button
                       key={item.key}
                       onClick={() => onSwitchTarget({ kind: "shop", shopKey: item.key })}
-                      className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] p-3.5 flex items-center justify-between text-left"
+                      className="tactile-btn w-full rounded-2xl comic-inset hover:bg-[#2a243d] p-3.5 flex items-center justify-between text-left"
                     >
                       <div>
                         <div className="text-sm font-bold text-[#f4efe6]">{item.label}</div>
@@ -421,7 +422,7 @@ export function LocalActionModal({
               )}
 
               {mallFloor === 2 && (
-                <div className="rounded-2xl lantern-inset p-4 space-y-2 text-xs text-[#d6d0c4]">
+                <div className="rounded-2xl comic-inset p-4 space-y-2 text-xs text-[#d6d0c4]">
                   <div className="text-sm font-bold text-[#f4efe6]">
                     🏛 Историческая выставка Живополиса
                   </div>
@@ -443,7 +444,7 @@ export function LocalActionModal({
                     <button
                       key={item.key}
                       onClick={() => onSwitchTarget({ kind: "shop", shopKey: item.key })}
-                      className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] p-3.5 flex items-center justify-between text-left"
+                      className="tactile-btn w-full rounded-2xl comic-inset hover:bg-[#2a243d] p-3.5 flex items-center justify-between text-left"
                     >
                       <div>
                         <div className="text-sm font-bold text-[#f4efe6]">{item.label}</div>
@@ -462,12 +463,12 @@ export function LocalActionModal({
           {/* Uncle Oscar */}
           {loc?.key === "oscar_shop" && oscar && (
             <div className="space-y-3">
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-[#9aa0b4]">Доверие Оскара: <b className="text-[#efb15c]">{oscarLevelName}</b></span>
                   <span className="font-mono-num text-[#f4efe6] font-bold">{oscar.oscar_purchases} / 15</span>
                 </div>
-                <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div className="h-1.5 rounded-full bg-[#262038] overflow-hidden">
                   <div
                     className="h-full bg-[#efb15c]"
                     style={{ width: `${Math.min(100, (oscar.oscar_purchases / 15) * 100)}%` }}
@@ -475,7 +476,7 @@ export function LocalActionModal({
                 </div>
               </div>
               {oscar.tiers.map((tier) => (
-                <div key={tier.tier} className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                <div key={tier.tier} className="rounded-2xl comic-inset p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="text-[#f4efe6]">Отдел «{tier.ru_name}»</span>
                     <span className="text-[#9aa0b4]">
@@ -487,7 +488,7 @@ export function LocalActionModal({
                   {tier.items.map((item) => (
                     <div
                       key={item.key}
-                      className="flex items-center justify-between gap-2 pt-2 border-t border-white/5"
+                      className="flex items-center justify-between gap-2 pt-2 border-t-2 border-[#07060b]"
                     >
                       <span className="text-xs font-semibold text-[#d6d0c4]">
                         {item.emoji} {item.ru_name}
@@ -513,7 +514,7 @@ export function LocalActionModal({
           {/* Central Market or Resource Market */}
           {(loc?.key === "central_market" || loc?.key === "resource_market") &&
             (sellableItems.length === 0 ? (
-              <div className="rounded-2xl lantern-inset p-6 text-center space-y-1">
+              <div className="rounded-2xl comic-inset p-6 text-center space-y-1">
                 <div className="text-sm font-bold text-[#f4efe6]">
                   Нечего продать
                 </div>
@@ -537,7 +538,7 @@ export function LocalActionModal({
                   return (
                     <div
                       key={item.item_key}
-                      className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3"
+                      className="rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-3"
                     >
                       <span className="text-sm font-bold text-[#f4efe6] truncate">
                         {item.emoji} {item.ru_name} ×{item.quantity}
@@ -556,7 +557,7 @@ export function LocalActionModal({
                             onClick={() =>
                               void run(() => onSellState(item.item_key, item.quantity))
                             }
-                            className="tactile-btn rounded-xl bg-white/10 text-[#f4efe6] font-extrabold px-2.5 py-2 text-xs"
+                            className="tactile-btn rounded-xl bg-[#262038] text-[#f4efe6] font-extrabold px-2.5 py-2 text-xs"
                           >
                             Всё
                           </button>
@@ -610,6 +611,11 @@ export function LocalActionModal({
                             {tower.next_is_boss && (
                               <span className="comic-tag bg-[#ef4459] px-2 py-0.5 text-[9px] text-[#fff8f0]">
                                 <span>БОСС</span>
+                              </span>
+                            )}
+                            {tower.event_bonus_active && (
+                              <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] text-[#07120d]">
+                                <span>+35% ИВЕНТ</span>
                               </span>
                             )}
                           </div>
@@ -799,6 +805,13 @@ export function LocalActionModal({
                             disabled={busy || tower.active_run!.player_energy < mv.cost}
                             onClick={() =>
                               void run(async () => {
+                                playSfx(
+                                  mv.id === "guard"
+                                    ? "shield"
+                                    : mv.id === "heavy" || mv.id === "trick"
+                                    ? "combo"
+                                    : "tap"
+                                );
                                 const res = await api.playArenaTowerTurn(mv.id);
                                 setTower(res.tower);
                                 if (onSyncTowerResult && res.events.length > 0) {
@@ -832,6 +845,49 @@ export function LocalActionModal({
                             }`}
                           >
                             {line}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tower Milestone Trophies */}
+                  {(tower.milestones ?? []).length > 0 && (
+                    <div className="comic-inset rounded-xl p-3 space-y-2 border-[2px] border-[#07060b]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-display text-[11px] uppercase text-[#ffbe3b]">
+                          🏅 Трофеи и вехи Башни
+                        </span>
+                        <span className="text-[10px] font-mono-num font-bold text-[#a9a2b8]">
+                          {(tower.milestones ?? []).filter((m) => m.claimed).length}/
+                          {(tower.milestones ?? []).length}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(tower.milestones ?? []).map((ms) => (
+                          <div
+                            key={ms.floor}
+                            className={`rounded-lg border-2 border-[#07060b] px-2.5 py-2 space-y-0.5 ${
+                              ms.claimed
+                                ? "bg-[#163d30] text-[#e4fff4]"
+                                : "bg-[#1c182a] text-[#d6d0c4]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5 text-[10px] font-display">
+                              <span
+                                className={`shrink-0 whitespace-nowrap ${
+                                  ms.claimed ? "text-[#54e3a7]" : "text-[#ffbe3b]"
+                                }`}
+                              >
+                                {ms.floor} ЭТ.
+                              </span>
+                              <span className="text-[9px] font-extrabold truncate text-right">
+                                {ms.claimed ? "✓ ВЗЯТО" : ms.title}
+                              </span>
+                            </div>
+                            <div className="text-[10px] font-semibold opacity-90 leading-tight">
+                              {ms.reward_label}
+                            </div>
                           </div>
                         ))}
                       </div>
@@ -905,7 +961,7 @@ export function LocalActionModal({
               {/* TAB 3: CLASSIC SPARRING */}
               {arenaTab === "sparring" && (
                 <div className="space-y-3">
-                  <div className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3">
+                  <div className="rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-3">
                     <div className="text-xs">
                       <div className="font-bold text-[#f4efe6] flex items-center gap-1.5">
                         <Shield className="w-3.5 h-3.5 text-sky-300" />
@@ -921,14 +977,14 @@ export function LocalActionModal({
                       className={`tactile-btn shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold border ${
                         player.is_ready
                           ? "bg-[#7ecba1]/20 border-[#7ecba1]/40 text-[#7ecba1]"
-                          : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                          : "bg-[#1c182a] border-[#07060b] text-[#9aa0b4]"
                       }`}
                     >
                       {player.is_ready ? "ВКЛ" : "ВЫКЛ"}
                     </button>
                   </div>
 
-                  <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+                  <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                     <div className="text-xs font-bold text-[#efb15c]">Тактика спарринга</div>
                     <div className="grid grid-cols-3 gap-2">
                       {[
@@ -942,7 +998,7 @@ export function LocalActionModal({
                           className={`tactile-btn rounded-xl py-2 text-xs font-bold border ${
                             stance === s.id
                               ? "bg-[#f4efe6] text-[#0e1017] border-[#f4efe6]"
-                              : "bg-white/5 text-[#d6d0c4] border-white/10"
+                              : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
                           }`}
                         >
                           {s.label}
@@ -968,7 +1024,7 @@ export function LocalActionModal({
                   {(arena?.challengers ?? []).map((ch) => (
                     <div
                       key={ch.key}
-                      className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3"
+                      className="rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-[#f4efe6] truncate">
@@ -996,7 +1052,7 @@ export function LocalActionModal({
 
           {/* Mine */}
           {loc?.key === "mineshaft" && (
-            <div className="rounded-2xl lantern-inset p-4 space-y-3">
+            <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="text-xs text-[#9aa0b4]">
                 Кирок в рюкзаке:{" "}
                 <span className="text-[#f4efe6] font-bold">{counts.pickaxe ?? 0}</span>
@@ -1018,7 +1074,7 @@ export function LocalActionModal({
 
           {/* Resource Factory */}
           {loc?.key === "resource_factory" && (
-            <div className="rounded-2xl lantern-inset p-4 space-y-3">
+            <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="text-xs text-[#9aa0b4]">
                 Булыжника: {counts.cobble ?? 0}/100 · Стоимость запуска: $200
               </div>
@@ -1041,7 +1097,7 @@ export function LocalActionModal({
 
           {/* Interactive 2-Step QTE Fishing */}
           {loc?.key === "fishing" && (
-            <div className="rounded-2xl lantern-inset p-4 space-y-3">
+            <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="flex items-center justify-between text-xs text-[#9aa0b4]">
                 <span>
                   Удочек: <b className="text-[#f4efe6]">{counts.fishing_rod ?? 0}</b>
@@ -1110,7 +1166,7 @@ export function LocalActionModal({
                   >
                     🎣 КЛЮЁТ! ПОДСЕЧЬ ({(fishState.msLeft / 1000).toFixed(1)}с)!
                   </button>
-                  <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-[#262038] overflow-hidden">
                     <div
                       className="h-full bg-[#efb15c] transition-all duration-100"
                       style={{
@@ -1125,7 +1181,7 @@ export function LocalActionModal({
 
           {/* Persistent Cow Farm */}
           {loc?.key === "farm" && (
-            <div className="rounded-2xl lantern-inset p-4 space-y-3">
+            <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="text-xs text-[#9aa0b4] space-y-1">
                 <div>
                   Коров в хозяйстве: <b className="text-[#f4efe6]">{counts.cow ?? 0}</b>
@@ -1151,7 +1207,7 @@ export function LocalActionModal({
 
           {/* Owlpizza */}
           {loc?.key === "owlpizza" && (
-            <div className="rounded-2xl lantern-inset p-4 space-y-3">
+            <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="text-xs text-[#9aa0b4]">
                 Доставка по Борисовскому району за 7 минут ($150–$300{player.race === "🦉" ? " +$25 сове" : ""})
               </div>
@@ -1173,7 +1229,7 @@ export function LocalActionModal({
           {(loc?.key === "factory_electro" ||
             loc?.key === "factory_transit" ||
             loc?.key.startsWith("uni_")) && (
-            <div className="rounded-2xl lantern-inset p-4 space-y-4">
+            <div className="rounded-2xl comic-inset p-4 space-y-4">
               {quiz ? (
                 <>
                   <div className="flex items-center justify-between text-xs font-bold">
@@ -1247,7 +1303,7 @@ export function LocalActionModal({
           {/* Живбанк */}
           {loc?.key === "bank" && (
             <div className="space-y-3">
-              <div className="rounded-2xl lantern-inset p-4 space-y-3">
+              <div className="rounded-2xl comic-inset p-4 space-y-3">
                 <div className="text-sm font-bold text-[#f4efe6]">
                   Казна города:{" "}
                   <span className="text-[#efb15c] font-mono-num">
@@ -1273,7 +1329,7 @@ export function LocalActionModal({
                     max={1000000}
                     value={donateText}
                     onChange={(e) => setDonateText(e.target.value)}
-                    className="flex-1 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
+                    className="flex-1 rounded-xl bg-black/40 border border-[#07060b] px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
                     placeholder="Своя сумма"
                   />
                   <button
@@ -1281,7 +1337,7 @@ export function LocalActionModal({
                     onClick={() =>
                       void run(() => onDonateBank(Math.floor(Number(donateText) || 1)))
                     }
-                    className="tactile-btn rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-[#f4efe6] disabled:opacity-35"
+                    className="tactile-btn rounded-xl bg-[#262038] px-3 py-2 text-xs font-bold text-[#f4efe6] disabled:opacity-35"
                   >
                     Внести
                   </button>
@@ -1320,7 +1376,7 @@ export function LocalActionModal({
             ["exchange_center", "admin_street", "med_institute", "history_museum"].includes(
               loc.key
             ) && (
-              <div className="rounded-2xl lantern-inset p-4 space-y-3">
+              <div className="rounded-2xl comic-inset p-4 space-y-3">
                 <div className="text-sm font-bold text-[#f4efe6]">{loc.name}</div>
                 <p className="text-xs text-[#9aa0b4] leading-relaxed">
                   {loc.description}

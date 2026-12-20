@@ -594,3 +594,104 @@ async def test_arena_infinite_tower_leaderboard_and_reset_on_defeat(
     assert t_after_loss["tower_run_wins"] == 0
     assert t_after_loss["tower_best_floor"] == 1
     assert t_after_loss["active_run"] is None
+
+
+@pytest.mark.asyncio
+async def test_tower_milestones_and_city_events_override(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.app.core.config import get_settings
+
+    client, session_factory = api_client
+    monkeypatch.setenv("ADMIN_IDS", "888001")
+    monkeypatch.setenv("BETA_USER_IDS", "")
+    get_settings.cache_clear()
+    h = {"X-Dev-User-Id": "630001"}
+    admin_h = {"X-Dev-User-Id": "888001"}
+    try:
+        await client.post("/api/auth/register", headers=h, json={"nickname": "ТрофейныйПёс", "race": "🐶"})
+        from backend.app.db.models import ArenaTowerRun, User
+
+        # Move player to Стадион on Floor 3 and clear it -> must award Floor 3 milestone ONCE
+        async with session_factory() as db:
+            u = await db.get(User, 630001)
+            assert u is not None
+            u.current_place = "Стадион"
+            u.tower_floor = 3
+            await db.commit()
+
+        st = await client.post("/api/life/arena/tower/start", headers=h)
+        assert st.status_code == 200
+        async with session_factory() as db:
+            run_row = await db.get(ArenaTowerRun, 630001)
+            assert run_row is not None
+            run_row.enemy_hp = 2
+            await db.commit()
+
+        events_seen: list[str] = []
+        t_res: dict[str, Any] = {}
+        for _ in range(6):
+            turn = await client.post("/api/life/arena/tower/turn", headers=h, json={"move": "quick"})
+            assert turn.status_code == 200
+            data = turn.json()
+            events_seen.extend(data["events"])
+            t_res = data["tower"]
+            if t_res["last_outcome"] != "ongoing":
+                break
+        assert t_res["last_outcome"] == "won"
+        assert any("Разведчик арены" in e for e in events_seen)
+        ms3 = next(m for m in t_res["milestones"] if m["floor"] == 3)
+        assert ms3["claimed"] is True
+
+        # Reset back to floor 3 and beat again -> must NOT double-award milestone
+        async with session_factory() as db:
+            u = await db.get(User, 630001)
+            assert u is not None
+            u.tower_floor = 3
+            await db.commit()
+        await client.post("/api/life/arena/tower/start", headers=h)
+        async with session_factory() as db:
+            run_row = await db.get(ArenaTowerRun, 630001)
+            assert run_row is not None
+            run_row.enemy_hp = 2
+            await db.commit()
+        events_repeat: list[str] = []
+        for _ in range(6):
+            turn = await client.post("/api/life/arena/tower/turn", headers=h, json={"move": "quick"})
+            assert turn.status_code == 200
+            data = turn.json()
+            events_repeat.extend(data["events"])
+            if data["tower"]["last_outcome"] != "ongoing":
+                break
+        assert not any("Разведчик арены" in e for e in events_repeat)
+
+        # Admin city event override + auto rotation + world state exposure
+        ev_resp = await client.post(
+            "/api/admin/world/action",
+            headers=admin_h,
+            json={"action": "set_city_event", "event_key": "arena_hype", "amount": 90},
+        )
+        assert ev_resp.status_code == 200
+        ws = await client.get("/api/world/state")
+        assert ws.status_code == 200
+        active_ev = ws.json()["active_event"]
+        assert active_ev["key"] == "arena_hype"
+        assert active_ev["is_override"] is True
+
+        # Tower overview reflects active +35% bonus
+        tower_ov = await client.get("/api/life/arena/tower", headers=h)
+        assert tower_ov.status_code == 200
+        assert tower_ov.json()["event_bonus_active"] is True
+
+        # Switch back to auto rotation cleanly
+        auto_resp = await client.post(
+            "/api/admin/world/action",
+            headers=admin_h,
+            json={"action": "set_city_event", "event_key": "auto"},
+        )
+        assert auto_resp.status_code == 200
+        ws2 = await client.get("/api/world/state")
+        assert ws2.json()["active_event"]["is_override"] is False
+    finally:
+        get_settings.cache_clear()

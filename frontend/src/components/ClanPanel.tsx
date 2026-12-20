@@ -115,7 +115,7 @@ export function ClanPanel({
           className={`tactile-btn flex-1 rounded-xl py-2 text-xs font-bold border ${
             viewMode === "mine"
               ? "bg-[#efb15c] text-[#0e1017] border-[#efb15c]"
-              : "bg-white/5 text-[#d6d0c4] border-white/10"
+              : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
           }`}
         >
           {selectedClan ? `Штаб · ${selectedClan.name}` : "Мой клан"}
@@ -125,7 +125,7 @@ export function ClanPanel({
           className={`tactile-btn flex-1 rounded-xl py-2 text-xs font-bold border ${
             viewMode === "browse"
               ? "bg-[#7ecba1] text-[#0e1017] border-[#7ecba1]"
-              : "bg-white/5 text-[#d6d0c4] border-white/10"
+              : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
           }`}
         >
           Кланы города ({clans.length})
@@ -134,7 +134,7 @@ export function ClanPanel({
 
       {viewMode === "mine" && selectedClan && (
         <div className="space-y-3">
-          <div className="rounded-2xl lantern-inset p-4 space-y-2">
+          <div className="rounded-2xl comic-inset p-4 space-y-2">
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-start gap-3 min-w-0">
                 {selectedClan.photo_file_id && !clanPhotoFailed && (
@@ -198,7 +198,7 @@ export function ClanPanel({
                 <button
                   disabled={busy}
                   onClick={() => void run(() => api.leaveClan())}
-                  className="tactile-btn rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-[#d6d0c4]"
+                  className="tactile-btn rounded-xl bg-[#262038] px-3 py-2 text-xs font-bold text-[#d6d0c4]"
                 >
                   Покинуть клан
                 </button>
@@ -218,7 +218,7 @@ export function ClanPanel({
 
           {selectedClan.is_member && (
             <>
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                 <div className="text-xs font-bold text-[#f4efe6]">Пополнить казну клана</div>
                 <div className="flex gap-2">
                   <input
@@ -226,7 +226,7 @@ export function ClanPanel({
                     min={1}
                     value={donateAmt}
                     onChange={(e) => setDonateAmt(e.target.value)}
-                    className="w-24 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
+                    className="w-24 rounded-xl bg-black/40 border border-[#07060b] px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
                   />
                   <button
                     disabled={busy || player.balance < (Number(donateAmt) || 0) || (Number(donateAmt) || 0) < 1}
@@ -246,7 +246,7 @@ export function ClanPanel({
               </div>
 
               {selectedClan.addon_gameclub && (
-                <div className="rounded-2xl lantern-inset p-3.5 space-y-2 border border-[#efb15c]/25">
+                <div className="rounded-2xl comic-inset p-3.5 space-y-2 border border-[#efb15c]/25">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[#efb15c] flex items-center gap-1.5">
                       <Dices className="w-4 h-4" />
@@ -278,7 +278,7 @@ export function ClanPanel({
               )}
 
               {selectedClan.is_owner && (
-                <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+                <div className="rounded-2xl comic-inset p-3.5 space-y-2.5">
                   <div className="text-xs font-bold text-[#efb15c]">Управление главой</div>
 
                   {/* Withdraw Treasury */}
@@ -289,7 +289,7 @@ export function ClanPanel({
                       max={Math.max(1, Math.floor(selectedClan.balance / 2))}
                       value={withdrawAmt}
                       onChange={(e) => setWithdrawAmt(e.target.value)}
-                      className="w-24 rounded-xl bg-black/40 border border-white/10 px-3 py-1.5 text-xs font-mono-num text-[#f4efe6]"
+                      className="w-24 rounded-xl bg-black/40 border border-[#07060b] px-3 py-1.5 text-xs font-mono-num text-[#f4efe6]"
                     />
                     <button
                       disabled={
@@ -302,7 +302,7 @@ export function ClanPanel({
                       onClick={() =>
                         void run(() => api.withdrawClanMoney(Math.floor(Number(withdrawAmt) || 1)))
                       }
-                      className="tactile-btn flex-1 rounded-xl bg-white/10 disabled:opacity-35 py-1.5 px-2.5 text-[11px] font-bold text-[#f4efe6] flex items-center justify-center gap-1"
+                      className="tactile-btn flex-1 rounded-xl bg-[#262038] disabled:opacity-35 py-1.5 px-2.5 text-[11px] font-bold text-[#f4efe6] flex items-center justify-center gap-1"
                     >
                       <Coins className="w-3.5 h-3.5 text-[#efb15c]" />
                       <span>
@@ -317,7 +317,7 @@ export function ClanPanel({
                     <button
                       disabled={busy}
                       onClick={() => void run(() => api.relocateClan())}
-                      className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#f4efe6]"
+                      className="tactile-btn rounded-xl bg-[#262038] px-2.5 py-1.5 text-[11px] font-bold text-[#f4efe6]"
                     >
                       📍 Перенести штаб сюда
                     </button>
@@ -325,7 +325,7 @@ export function ClanPanel({
                       <button
                         disabled={busy}
                         onClick={() => void run(() => api.demolishClanHq())}
-                        className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#d6d0c4]"
+                        className="tactile-btn rounded-xl bg-[#262038] px-2.5 py-1.5 text-[11px] font-bold text-[#d6d0c4]"
                       >
                         🏚 Снести штаб
                       </button>
@@ -343,7 +343,7 @@ export function ClanPanel({
                         setShowEdit((v) => !v);
                         setShowFilters(false);
                       }}
-                      className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#efb15c] flex items-center gap-1"
+                      className="tactile-btn rounded-xl bg-[#262038] px-2.5 py-1.5 text-[11px] font-bold text-[#efb15c] flex items-center gap-1"
                     >
                       <Settings className="w-3 h-3" />
                       <span>Настройки</span>
@@ -353,7 +353,7 @@ export function ClanPanel({
                         setShowFilters((v) => !v);
                         setShowEdit(false);
                       }}
-                      className="tactile-btn rounded-xl bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-[#7ecba1] flex items-center gap-1"
+                      className="tactile-btn rounded-xl bg-[#262038] px-2.5 py-1.5 text-[11px] font-bold text-[#7ecba1] flex items-center gap-1"
                     >
                       <Filter className="w-3 h-3" />
                       <span>Фильтры чата</span>
@@ -373,7 +373,7 @@ export function ClanPanel({
                       <button
                         disabled={busy}
                         onClick={() => void run(() => api.sellClanAddon("addon_location"))}
-                        className="tactile-btn rounded-xl bg-white/5 border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
+                        className="tactile-btn rounded-xl bg-[#1c182a] border border-[#07060b] px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
                       >
                         💸 Продать локацию (+$600)
                       </button>
@@ -391,7 +391,7 @@ export function ClanPanel({
                       <button
                         disabled={busy}
                         onClick={() => void run(() => api.sellClanAddon("addon_gameclub"))}
-                        className="tactile-btn rounded-xl bg-white/5 border border-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
+                        className="tactile-btn rounded-xl bg-[#1c182a] border border-[#07060b] px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
                       >
                         💸 Продать клуб (+$350)
                       </button>
@@ -400,44 +400,44 @@ export function ClanPanel({
 
                   {/* Edit Clan Profile */}
                   {showEdit && (
-                    <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-2">
+                    <div className="rounded-xl bg-black/35 border border-[#07060b] p-3 space-y-2">
                       <input
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
                         placeholder="Название клана"
-                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                        className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs text-[#f4efe6]"
                       />
                       <input
                         value={editDesc}
                         onChange={(e) => setEditDesc(e.target.value)}
                         placeholder="Описание клана"
-                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                        className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs text-[#f4efe6]"
                       />
                       <input
                         value={editLink}
                         onChange={(e) => setEditLink(e.target.value)}
                         placeholder="Ссылка на чат (https://t.me/...)"
-                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                        className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs text-[#f4efe6]"
                       />
                       <input
                         value={editPhoto}
                         onChange={(e) => setEditPhoto(e.target.value)}
                         placeholder="URL фото или file_id (пусто или /clan_photo)"
-                        className="w-full rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                        className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs text-[#f4efe6]"
                       />
                       <div className="flex flex-wrap items-center gap-2 text-[11px]">
                         <button
                           onClick={() =>
                             setEditType((t) => (t === "public" ? "private" : "public"))
                           }
-                          className="rounded-lg bg-white/10 px-2.5 py-1 font-bold text-[#f4efe6]"
+                          className="rounded-lg bg-[#262038] px-2.5 py-1 font-bold text-[#f4efe6]"
                         >
                           Тип: {editType === "public" ? "Публичный" : "Приватный"}
                         </button>
                         <select
                           value={editTimeout}
                           onChange={(e) => setEditTimeout(Number(e.target.value))}
-                          className="rounded-lg bg-black/60 border border-white/10 px-2 py-1 text-[#f4efe6]"
+                          className="rounded-lg bg-black/60 border border-[#07060b] px-2 py-1 text-[#f4efe6]"
                         >
                           {[5, 10, 15, 20, 30, 45, 60, 90, 300].map((s) => (
                             <option key={s} value={s}>
@@ -472,7 +472,7 @@ export function ClanPanel({
 
                   {/* 11 Telegram Group Filters */}
                   {showFilters && selectedClan.filter_labels && (
-                    <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1.5">
+                    <div className="rounded-xl bg-black/35 border border-[#07060b] p-3 space-y-1.5">
                       <div className="text-[11px] font-bold text-[#7ecba1] mb-1">
                         Автомодерация привязанного Telegram-чата (11 фильтров):
                       </div>
@@ -489,7 +489,7 @@ export function ClanPanel({
                               className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[11px] border ${
                                 enabled
                                   ? "bg-rose-500/15 border-rose-400/35 text-rose-100"
-                                  : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                                  : "bg-[#1c182a] border-[#07060b] text-[#9aa0b4]"
                               }`}
                             >
                               <span>{label}</span>
@@ -504,7 +504,7 @@ export function ClanPanel({
                   )}
 
                   {/* Disband Clan */}
-                  <div className="pt-1 border-t border-white/5 flex justify-end">
+                  <div className="pt-1 border-t-2 border-[#07060b] flex justify-end">
                     {!confirmDisband ? (
                       <button
                         onClick={() => setConfirmDisband(true)}
@@ -543,7 +543,7 @@ export function ClanPanel({
                 {selectedClan.buildings.map((b) => (
                   <div
                     key={b.key}
-                    className="rounded-2xl lantern-inset p-3.5 space-y-2"
+                    className="rounded-2xl comic-inset p-3.5 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -570,7 +570,7 @@ export function ClanPanel({
                         <button
                           disabled={busy}
                           onClick={() => void run(() => api.sellClanBuilding(b.key))}
-                          className="tactile-btn shrink-0 rounded-lg bg-white/5 border border-white/10 px-2 py-1 text-[10px] text-[#9aa0b4] hover:text-rose-200"
+                          className="tactile-btn shrink-0 rounded-lg bg-[#1c182a] border border-[#07060b] px-2 py-1 text-[10px] text-[#9aa0b4] hover:text-rose-200"
                         >
                           Продать +${b.sell_refund ?? Math.floor(b.cost / 2)}
                         </button>
@@ -627,7 +627,7 @@ export function ClanPanel({
                         <button
                           disabled={busy}
                           onClick={() => void run(() => api.clanFarmAction("donate_cow"))}
-                          className="tactile-btn rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-[#f4efe6]"
+                          className="tactile-btn rounded-lg bg-[#262038] px-2.5 py-1 text-[11px] font-bold text-[#f4efe6]"
                         >
                           🐄 Подарить корову
                         </button>
@@ -655,10 +655,10 @@ export function ClanPanel({
               <button
                 key={m.telegram_id}
                 onClick={() => onInspectPlayer(m.telegram_id)}
-                className="tactile-btn w-full rounded-xl lantern-inset px-3 py-2 flex items-center justify-between text-xs hover:bg-white/[0.04]"
+                className="tactile-btn w-full rounded-xl comic-inset px-3 py-2 flex items-center justify-between text-xs hover:bg-[#2a243d]"
               >
                 <span className="font-bold text-[#f4efe6] flex items-center gap-2">
-                  <PlayerAvatar race={m.race} sizeClass="h-6 w-6" borderClass="border border-white/15" />
+                  <PlayerAvatar race={m.race} sizeClass="h-6 w-6" borderClass="border border-[#07060b]" />
                   <span>{m.nickname} · Ур.{m.level}</span>
                 </span>
                 {m.balance !== null && (
@@ -673,7 +673,7 @@ export function ClanPanel({
       )}
 
       {viewMode === "mine" && !selectedClan && (
-        <div className="rounded-2xl lantern-inset p-4 space-y-3">
+        <div className="rounded-2xl comic-inset p-4 space-y-3">
           <div className="text-sm font-bold text-[#f4efe6] flex items-center gap-1.5">
             <PlusCircle className="w-4 h-4 text-[#efb15c]" />
             <span>Создать свой клан</span>
@@ -687,7 +687,7 @@ export function ClanPanel({
             value={nameDraft}
             onChange={(e) => setNameDraft(e.target.value)}
             placeholder="Название клана"
-            className="w-full rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-[#f4efe6]"
+            className="w-full rounded-xl bg-black/40 border border-[#07060b] px-3 py-2 text-xs text-[#f4efe6]"
           />
           <input
             type="text"
@@ -695,7 +695,7 @@ export function ClanPanel({
             value={descDraft}
             onChange={(e) => setDescDraft(e.target.value)}
             placeholder="Девиз или описание"
-            className="w-full rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs text-[#f4efe6]"
+            className="w-full rounded-xl bg-black/40 border border-[#07060b] px-3 py-2 text-xs text-[#f4efe6]"
           />
           <div className="flex gap-2 text-[11px]">
             <button
@@ -703,7 +703,7 @@ export function ClanPanel({
               className={`flex-1 rounded-xl py-2 font-bold border ${
                 !isPublicCreate
                   ? "bg-[#7ecba1]/20 border-[#7ecba1]/40 text-[#7ecba1]"
-                  : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                  : "bg-[#1c182a] border-[#07060b] text-[#9aa0b4]"
               }`}
             >
               🔒 Приватный (с 0 ур.)
@@ -714,7 +714,7 @@ export function ClanPanel({
               className={`flex-1 rounded-xl py-2 font-bold border disabled:opacity-35 ${
                 isPublicCreate
                   ? "bg-[#efb15c]/20 border-[#efb15c]/40 text-[#efb15c]"
-                  : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                  : "bg-[#1c182a] border-[#07060b] text-[#9aa0b4]"
               }`}
             >
               🌐 Публичный (5+ ур.)
@@ -751,11 +751,11 @@ export function ClanPanel({
               value={searchAddr}
               onChange={(e) => setSearchAddr(e.target.value)}
               placeholder="Найти по номеру дома…"
-              className="flex-1 rounded-xl lantern-inset px-3 py-2 text-xs text-[#f4efe6]"
+              className="flex-1 rounded-xl comic-inset px-3 py-2 text-xs text-[#f4efe6]"
             />
             <button
               onClick={() => void loadData()}
-              className="tactile-btn rounded-xl bg-white/10 px-3 py-2 text-xs font-bold text-[#f4efe6]"
+              className="tactile-btn rounded-xl bg-[#262038] px-3 py-2 text-xs font-bold text-[#f4efe6]"
             >
               Найти
             </button>
@@ -772,7 +772,7 @@ export function ClanPanel({
                   void loadData(c.clan_id);
                   setViewMode("mine");
                 }}
-                className="tactile-btn w-full rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.04]"
+                className="tactile-btn w-full rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-2 text-left hover:bg-[#2a243d]"
               >
                 <div className="min-w-0">
                   <div className="text-sm font-bold text-[#f4efe6] flex items-center gap-1.5">

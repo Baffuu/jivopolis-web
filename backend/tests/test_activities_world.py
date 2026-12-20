@@ -84,6 +84,7 @@ async def test_farm_mine_process_fish_and_quizzes(
     mine = await client.post("/api/activities/mine", headers=h)
     assert mine.status_code == 200
     assert mine.json()["player"]["xp"] > 0
+    bal_after_mine = mine.json()["player"]["balance"]
 
     # Process resources in Уголь
     async with session_factory() as db:
@@ -95,7 +96,7 @@ async def test_farm_mine_process_fish_and_quizzes(
     proc = await client.post("/api/activities/process", headers=h)
     assert proc.status_code == 200
     proc_data = proc.json()
-    expected_bal = 1000 if any("Золото x1" in ev for ev in proc_data["events"]) else 800
+    expected_bal = bal_after_mine if any("Золото x1" in ev for ev in proc_data["events"]) else bal_after_mine - 200
     assert proc_data["player"]["balance"] == expected_bal
 
     # Fish in Морской

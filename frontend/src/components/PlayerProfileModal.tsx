@@ -109,7 +109,7 @@ export function PlayerProfileModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
           <div className="flex items-center gap-2.5">
             <img
@@ -290,7 +290,7 @@ export function PlayerProfileModal({
                                 className={`rounded-lg px-2 py-1 text-[10px] font-mono-num font-bold border ${
                                   duelStake === s
                                     ? "bg-[#efb15c] text-[#12100c] border-[#efb15c]"
-                                    : "bg-black/35 text-[#d6d0c4] border-white/10"
+                                    : "bg-black/35 text-[#d6d0c4] border-[#07060b]"
                                 }`}
                               >
                                 {s === 0 ? "Без ставки" : `$${s}`}
@@ -349,7 +349,7 @@ export function PlayerProfileModal({
                   )}
 
                   {/* Money Transfer */}
-                  <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+                  <div className="rounded-2xl comic-inset p-3.5 space-y-2.5">
                     <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
                       <Send className="w-3.5 h-3.5 text-[#efb15c]" />
                       <span>Передать деньги</span>
@@ -361,7 +361,7 @@ export function PlayerProfileModal({
                         max={1000000}
                         value={sendAmountText}
                         onChange={(e) => setSendAmountText(e.target.value)}
-                        className="w-24 rounded-xl bg-black/40 border border-white/10 px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
+                        className="w-24 rounded-xl bg-black/40 border border-[#07060b] px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
                       />
                       <button
                         disabled={busy || viewer.balance < parsedAmount}
@@ -377,7 +377,7 @@ export function PlayerProfileModal({
 
                   {/* Gift Item */}
                   {giftable.length > 0 && (
-                    <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+                    <div className="rounded-2xl comic-inset p-3.5 space-y-2.5">
                       <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
                         <Gift className="w-3.5 h-3.5 text-amber-300" />
                         <span>Подарить предмет из рюкзака</span>
@@ -389,7 +389,7 @@ export function PlayerProfileModal({
                             setGiftKey(e.target.value);
                             setGiftQtyText("1");
                           }}
-                          className="flex-1 min-w-0 rounded-xl bg-[#10131b] border border-white/10 px-2.5 py-2 text-xs text-[#f4efe6]"
+                          className="flex-1 min-w-0 rounded-xl bg-[#10131b] border border-[#07060b] px-2.5 py-2 text-xs text-[#f4efe6]"
                         >
                           {giftable.map((g) => (
                             <option key={g.item_key} value={g.item_key}>
@@ -403,14 +403,14 @@ export function PlayerProfileModal({
                           max={maxGiftQty}
                           value={giftQtyText}
                           onChange={(e) => setGiftQtyText(e.target.value)}
-                          className="w-16 rounded-xl bg-black/40 border border-white/10 px-2 py-2 text-xs font-mono-num text-[#f4efe6] text-center"
+                          className="w-16 rounded-xl bg-black/40 border border-[#07060b] px-2 py-2 text-xs font-mono-num text-[#f4efe6] text-center"
                         />
                         <button
                           disabled={busy || !activeGiftKey}
                           onClick={() =>
                             void run(() => onGiftItem(card.telegram_id, activeGiftKey, parsedGiftQty))
                           }
-                          className="tactile-btn shrink-0 rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-35 px-3 py-2 text-xs font-bold text-[#f4efe6]"
+                          className="tactile-btn shrink-0 rounded-xl bg-[#262038] hover:bg-[#312b47] disabled:opacity-35 px-3 py-2 text-xs font-bold text-[#f4efe6]"
                         >
                           Подарить ×{parsedGiftQty}
                         </button>

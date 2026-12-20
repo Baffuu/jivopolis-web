@@ -147,7 +147,7 @@ export function TransitModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -297,7 +297,7 @@ export function TransitModal({
                 )}
 
                 {(activeMode.current_line_name || (activeMode.route_stops?.length ?? 0) > 0) && (
-                  <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+                  <div className="rounded-2xl comic-inset p-3.5 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 flex-wrap">
                         {activeMode.current_line_name && (
@@ -319,7 +319,7 @@ export function TransitModal({
                         <button
                           key={tr.line_index}
                           onClick={() => void onSwitchMetroLine(tr.line_index)}
-                          className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 px-2.5 py-1 text-[11px] font-semibold text-[#efb15c]"
+                          className="tactile-btn inline-flex items-center gap-1 rounded-lg bg-[#1c182a] hover:bg-[#312b47] border border-[#07060b] px-2.5 py-1 text-[11px] font-semibold text-[#efb15c]"
                         >
                           <ArrowRightLeft className="w-3 h-3" />
                           <span>Пересадка: Л{tr.line_index + 1}</span>
@@ -335,7 +335,7 @@ export function TransitModal({
                             className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold border ${
                               isHere
                                 ? "bg-[#efb15c] text-[#0e1017] border-[#efb15c] font-extrabold"
-                                : "bg-black/35 text-[#9aa0b4] border-white/10"
+                                : "bg-black/35 text-[#9aa0b4] border-[#07060b]"
                             }`}
                           >
                             {isHere ? `🚏 ${st}` : st}
@@ -354,7 +354,7 @@ export function TransitModal({
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Поиск остановки или заведения (шахта, банк)…"
-                      className="w-full lantern-inset rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#f4efe6] focus:outline-none focus:border-[#efb15c]"
+                      className="w-full comic-inset rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#f4efe6] focus:outline-none focus:border-[#efb15c]"
                     />
                   </div>
                 )}
@@ -364,7 +364,7 @@ export function TransitModal({
                     {activeMode.locked_reason}
                   </div>
                 ) : filtered.length === 0 ? (
-                  <div className="rounded-2xl lantern-inset p-6 text-center space-y-1">
+                  <div className="rounded-2xl comic-inset p-6 text-center space-y-1">
                     <div className="text-xs font-bold text-[#f4efe6]">
                       Ничего не найдено
                     </div>
@@ -387,7 +387,7 @@ export function TransitModal({
                           key={d.place}
                           disabled={isDisabled}
                           onClick={() => void handleGo(activeMode.mode, d.place)}
-                          className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] disabled:opacity-45 px-4 py-3 flex items-center justify-between gap-3 text-left"
+                          className="tactile-btn w-full rounded-2xl comic-inset hover:bg-[#2a243d] disabled:opacity-45 px-4 py-3 flex items-center justify-between gap-3 text-left"
                         >
                           <div className="min-w-0">
                             <div className="text-sm font-bold text-[#f4efe6] truncate">
@@ -426,7 +426,7 @@ export function TransitModal({
                 value={gpsSearch}
                 onChange={(e) => setGpsSearch(e.target.value)}
                 placeholder="Найти место: Шахта, Оскар, Рынок, Арена…"
-                className="w-full lantern-inset rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#f4efe6] focus:outline-none focus:border-[#7ecba1]"
+                className="w-full comic-inset rounded-xl pl-10 pr-4 py-2.5 text-xs text-[#f4efe6] focus:outline-none focus:border-[#7ecba1]"
               />
             </div>
 
@@ -438,7 +438,7 @@ export function TransitModal({
                   className={`tactile-btn shrink-0 rounded-full px-3 py-1 text-[11px] font-bold ${
                     gpsCategory === cat
                       ? "bg-[#7ecba1] text-[#0e1017]"
-                      : "bg-white/5 text-[#9aa0b4]"
+                      : "bg-[#1c182a] text-[#9aa0b4]"
                   }`}
                 >
                   {cat}
@@ -453,7 +453,7 @@ export function TransitModal({
                 return (
                   <div
                     key={loc.key}
-                    className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3"
+                    className="rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0 space-y-0.5">
                       <div className="text-xs font-extrabold text-[#f4efe6] truncate">
@@ -497,7 +497,7 @@ export function TransitModal({
                           : "Поехать"}
                       </button>
                     ) : (
-                      <span className="shrink-0 rounded-lg bg-white/5 px-2.5 py-1 text-[10px] text-[#9aa0b4]">
+                      <span className="shrink-0 rounded-lg bg-[#1c182a] px-2.5 py-1 text-[10px] text-[#9aa0b4]">
                         С пересадкой
                       </span>
                     )}

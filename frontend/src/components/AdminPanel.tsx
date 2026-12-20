@@ -163,7 +163,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
               ]);
             })
           }
-          className="arcade-key h-8 w-8 rounded-xl bg-[#202638] border border-white/15 flex items-center justify-center text-[#f4efe6] shrink-0"
+          className="arcade-key h-8 w-8 rounded-xl bg-[#202638] border border-[#07060b] flex items-center justify-center text-[#f4efe6] shrink-0"
           title="Обновить всё"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${busy ? "animate-spin" : ""}`} />
@@ -187,7 +187,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
               className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-extrabold flex items-center gap-1 ${
                 active
                   ? "arcade-key-amber"
-                  : "arcade-key bg-[#1b2131] border border-white/10 text-[#d6d0c4]"
+                  : "arcade-key bg-[#1b2131] border border-[#07060b] text-[#d6d0c4]"
               }`}
             >
               <Icon className="w-3 h-3" />
@@ -201,19 +201,19 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
       {tab === "overview" && overview && (
         <div className="space-y-3">
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-xl lantern-inset p-2">
+            <div className="rounded-xl comic-inset p-2">
               <div className="text-sm font-mono-num font-black text-[#f4efe6]">
                 {overview.stats.total_users}
               </div>
               <div className="text-[10px] text-[#9aa0b4]">Игроков</div>
             </div>
-            <div className="rounded-xl lantern-inset p-2">
+            <div className="rounded-xl comic-inset p-2">
               <div className="text-sm font-mono-num font-black text-[#7ecba1]">
                 {overview.stats.total_clans}
               </div>
               <div className="text-[10px] text-[#9aa0b4]">Кланов</div>
             </div>
-            <div className="rounded-xl lantern-inset p-2">
+            <div className="rounded-xl comic-inset p-2">
               <div className="text-sm font-mono-num font-black text-[#ffd27d]">
                 ${overview.stats.treasury.toLocaleString("ru-RU")}
               </div>
@@ -221,7 +221,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
             </div>
           </div>
 
-          <div className="rounded-xl lantern-inset px-3 py-2 flex flex-wrap justify-between gap-2 text-[10px] text-[#9aa0b4]">
+          <div className="rounded-xl comic-inset px-3 py-2 flex flex-wrap justify-between gap-2 text-[10px] text-[#9aa0b4]">
             <span>Путь: {overview.stats.traveling_users}</span>
             <span>Тюрьма: {overview.stats.imprisoned_users}</span>
             <span>Бан: {overview.stats.banned_users}</span>
@@ -245,7 +245,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 await Promise.all([loadOverview(), onRefreshWorld()]);
               });
             }}
-            className="rounded-2xl lantern-inset p-3 space-y-2"
+            className="rounded-2xl comic-inset p-3 space-y-2"
           >
             <div className="text-xs font-bold text-[#ffd27d] flex items-center gap-1.5">
               <Megaphone className="w-3.5 h-3.5" />
@@ -257,7 +257,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 value={broadcastMsg}
                 onChange={(e) => setBroadcastMsg(e.target.value)}
                 placeholder="Новость от Мэрии…"
-                className="flex-1 min-w-0 rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                className="flex-1 min-w-0 rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs text-[#f4efe6]"
               />
               <button
                 type="submit"
@@ -270,7 +270,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
           </form>
 
           {/* Weather Picker */}
-          <div className="rounded-2xl lantern-inset p-3 space-y-2">
+          <div className="rounded-2xl comic-inset p-3 space-y-2">
             <div className="flex items-center justify-between text-xs font-bold text-[#f4efe6]">
               <span>Погода сейчас:</span>
               <span className="text-[#ffd27d]">
@@ -295,7 +295,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                   className={`arcade-key rounded-lg py-1.5 px-2 text-[11px] font-bold border ${
                     overview.world.weather_today.code === w.code
                       ? "bg-[#efb15c]/25 border-[#efb15c] text-[#ffd27d]"
-                      : "bg-black/30 border-white/10 text-[#d6d0c4]"
+                      : "bg-black/30 border-[#07060b] text-[#d6d0c4]"
                   }`}
                 >
                   {w.label}
@@ -304,15 +304,79 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
             </div>
           </div>
 
+          {/* City Event Override */}
+          <div className="rounded-2xl comic-inset p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-[#f4efe6]">⚡ Городской ивент</div>
+              {overview.world.active_event && (
+                <span className="comic-tag bg-[#ffbe3b] px-2 py-0.5 text-[9px] font-display text-[#07060b]">
+                  <span>{overview.world.active_event.bonus_tag}</span>
+                </span>
+              )}
+            </div>
+            {overview.world.active_event && (
+              <div className="text-[11px] font-semibold text-[#54e3a7]">
+                Сейчас: {overview.world.active_event.title}
+                {overview.world.active_event.is_override ? " (вручную)" : " (авторотация)"}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-1.5">
+              {(overview.world.available_events ?? []).map((ev) => {
+                const isActive = overview.world.active_event?.key === ev.key;
+                return (
+                  <button
+                    key={ev.key}
+                    disabled={busy}
+                    onClick={() =>
+                      void runTask(async () => {
+                        const res = await api.adminWorldAction({
+                          action: "set_city_event",
+                          event_key: ev.key,
+                          amount: 120,
+                        });
+                        onNotify(res.event);
+                        await Promise.all([loadOverview(), onRefreshWorld()]);
+                      })
+                    }
+                    className={`comic-btn rounded-lg py-1.5 px-2 text-left text-[10px] font-bold ${
+                      isActive
+                        ? "bg-[#ffbe3b] text-[#07060b]"
+                        : "bg-[#1c182a] text-[#d6d0c4] hover:bg-[#2a243d]"
+                    }`}
+                  >
+                    <div className="truncate">{ev.title}</div>
+                    <div className="text-[9px] opacity-80">{ev.bonus_tag}</div>
+                  </button>
+                );
+              })}
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void runTask(async () => {
+                    const res = await api.adminWorldAction({
+                      action: "set_city_event",
+                      event_key: "auto",
+                    });
+                    onNotify(res.event);
+                    await Promise.all([loadOverview(), onRefreshWorld()]);
+                  })
+                }
+                className="comic-btn col-span-2 rounded-lg py-1.5 px-2 text-[10px] font-bold bg-[#241f35] text-[#f5ebd4] hover:bg-[#312b47]"
+              >
+                🔄 Сбросить на авторотацию (каждые 2 часа)
+              </button>
+            </div>
+          </div>
+
           {/* Treasury, 24/7 Limited Stock & Crypto Control */}
-          <div className="rounded-2xl lantern-inset p-3 space-y-2.5">
+          <div className="rounded-2xl comic-inset p-3 space-y-2.5">
             <div className="text-xs font-bold text-[#f4efe6]">Экономика и склад 24/7</div>
             <div className="flex gap-1.5">
               <input
                 type="number"
                 value={treasuryDelta}
                 onChange={(e) => setTreasuryDelta(e.target.value)}
-                className="flex-1 min-w-0 rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs font-mono-num text-[#f4efe6]"
+                className="flex-1 min-w-0 rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs font-mono-num text-[#f4efe6]"
               />
               <button
                 disabled={busy}
@@ -337,7 +401,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 <select
                   value={stockItemKey}
                   onChange={(e) => setStockItemKey(e.target.value)}
-                  className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-white/15 px-2 py-1.5 text-[11px] text-[#f4efe6]"
+                  className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-[#07060b] px-2 py-1.5 text-[11px] text-[#f4efe6]"
                 >
                   {Object.entries(overview.world.limited_stock).map(([k, q]) => (
                     <option key={k} value={k}>
@@ -349,7 +413,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                   type="number"
                   value={stockQty}
                   onChange={(e) => setStockQty(e.target.value)}
-                  className="w-16 rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-xs font-mono-num text-[#f4efe6]"
+                  className="w-16 rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 text-xs font-mono-num text-[#f4efe6]"
                 />
                 <button
                   disabled={busy || !stockItemKey}
@@ -364,7 +428,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                       await Promise.all([loadOverview(), onRefreshWorld()]);
                     })
                   }
-                  className="arcade-key rounded-lg bg-[#202638] border border-white/15 px-2.5 py-1 text-[11px] font-bold text-[#7ecba1] shrink-0"
+                  className="arcade-key rounded-lg bg-[#202638] border border-[#07060b] px-2.5 py-1 text-[11px] font-bold text-[#7ecba1] shrink-0"
                 >
                   Склад
                 </button>
@@ -376,7 +440,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 <select
                   value={cryptoKey}
                   onChange={(e) => setCryptoKey(e.target.value)}
-                  className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-white/15 px-2 py-1.5 text-[11px] text-[#f4efe6]"
+                  className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-[#07060b] px-2 py-1.5 text-[11px] text-[#f4efe6]"
                 >
                   {overview.world.crypto_rates.map((r) => (
                     <option key={r.crypto_key} value={r.crypto_key}>
@@ -388,7 +452,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                   type="number"
                   value={cryptoPrice}
                   onChange={(e) => setCryptoPrice(e.target.value)}
-                  className="w-20 rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-xs font-mono-num text-[#f4efe6]"
+                  className="w-20 rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 text-xs font-mono-num text-[#f4efe6]"
                 />
                 <button
                   disabled={busy}
@@ -403,7 +467,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                       await Promise.all([loadOverview(), onRefreshWorld()]);
                     })
                   }
-                  className="arcade-key rounded-lg bg-[#202638] border border-white/15 px-2.5 py-1 text-[11px] font-bold text-sky-300 shrink-0"
+                  className="arcade-key rounded-lg bg-[#202638] border border-[#07060b] px-2.5 py-1 text-[11px] font-bold text-sky-300 shrink-0"
                 >
                   Курс
                 </button>
@@ -420,7 +484,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     await Promise.all([loadOverview(), onRefreshWorld()]);
                   })
                 }
-                className="arcade-key rounded-xl bg-[#202638] border border-white/12 py-2 text-[11px] font-bold text-[#7ecba1]"
+                className="arcade-key rounded-xl bg-[#202638] border border-[#07060b] py-2 text-[11px] font-bold text-[#7ecba1]"
               >
                 🚚 Завоз в 24/7
               </button>
@@ -433,7 +497,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     await Promise.all([loadOverview(), onRefreshWorld()]);
                   })
                 }
-                className="arcade-key rounded-xl bg-[#202638] border border-white/12 py-2 text-[11px] font-bold text-[#ffd27d]"
+                className="arcade-key rounded-xl bg-[#202638] border border-[#07060b] py-2 text-[11px] font-bold text-[#ffd27d]"
               >
                 ⚡ Тик мира
               </button>
@@ -441,7 +505,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
           </div>
 
           {overview.recent_events && overview.recent_events.length > 0 && (
-            <div className="rounded-2xl lantern-inset p-3 space-y-1.5">
+            <div className="rounded-2xl comic-inset p-3 space-y-1.5">
               <div className="text-[10px] font-bold uppercase text-[#9aa0b4]">
                 Последние события БД
               </div>
@@ -482,7 +546,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 className={`shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-bold border ${
                   playerFilter === f.id
                     ? "bg-[#efb15c]/20 border-[#efb15c] text-[#ffd27d]"
-                    : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                    : "bg-[#1c182a] border-[#07060b] text-[#9aa0b4]"
                 }`}
               >
                 {f.label}
@@ -504,7 +568,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Ник или Telegram ID..."
-                className="w-full lantern-inset rounded-xl pl-8 pr-3 py-2 text-xs text-[#f4efe6]"
+                className="w-full comic-inset rounded-xl pl-8 pr-3 py-2 text-xs text-[#f4efe6]"
               />
             </div>
             <button
@@ -523,7 +587,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
               value={prebanId}
               onChange={(e) => setPrebanId(e.target.value)}
               placeholder="Превентивный бан по ID..."
-              className="flex-1 min-w-0 rounded-xl bg-black/40 border border-white/10 px-2.5 py-1.5 text-[11px] font-mono-num text-[#f4efe6]"
+              className="flex-1 min-w-0 rounded-xl bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-[11px] font-mono-num text-[#f4efe6]"
             />
             <button
               disabled={busy || !prebanId.trim()}
@@ -554,7 +618,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                   className={`w-full rounded-xl px-3 py-2 text-left flex items-center justify-between gap-2 border transition ${
                     active
                       ? "bg-[#efb15c]/15 border-[#efb15c]/60"
-                      : "lantern-inset border-white/5 hover:bg-white/[0.04]"
+                      : "comic-inset border-[#07060b] hover:bg-[#2a243d]"
                   }`}
                 >
                   <div className="min-w-0">
@@ -576,7 +640,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
 
           {/* Selected Full Player Editor */}
           {selectedDetail && (
-            <div className="rounded-2xl lantern-inset p-3 space-y-3 border border-[#efb15c]/30">
+            <div className="rounded-2xl comic-inset p-3 space-y-3 border border-[#efb15c]/30">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-xs font-extrabold text-[#ffd27d] truncate">
@@ -617,7 +681,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                   <input
                     value={editNick}
                     onChange={(e) => setEditNick(e.target.value)}
-                    className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-[#f4efe6]"
+                    className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 text-[#f4efe6]"
                   />
                 </label>
                 <label className="space-y-0.5">
@@ -626,7 +690,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     type="number"
                     value={editBalance}
                     onChange={(e) => setEditBalance(e.target.value)}
-                    className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1 font-mono-num text-[#f4efe6]"
+                    className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 font-mono-num text-[#f4efe6]"
                   />
                 </label>
                 <label className="space-y-0.5">
@@ -635,7 +699,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     type="number"
                     value={editHealth}
                     onChange={(e) => setEditHealth(e.target.value)}
-                    className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1 font-mono-num text-[#f4efe6]"
+                    className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 font-mono-num text-[#f4efe6]"
                   />
                 </label>
                 <label className="space-y-0.5">
@@ -644,7 +708,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     type="number"
                     value={editXp}
                     onChange={(e) => setEditXp(e.target.value)}
-                    className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1 font-mono-num text-[#f4efe6]"
+                    className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 font-mono-num text-[#f4efe6]"
                   />
                 </label>
                 <label className="space-y-0.5">
@@ -655,7 +719,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     max={3}
                     value={editRank}
                     onChange={(e) => setEditRank(e.target.value)}
-                    className="w-full rounded-lg bg-black/40 border border-white/10 px-2 py-1 font-mono-num text-[#f4efe6]"
+                    className="w-full rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 font-mono-num text-[#f4efe6]"
                   />
                 </label>
                 <div className="flex items-end">
@@ -696,7 +760,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     <select
                       value={itemKey}
                       onChange={(e) => setItemKey(e.target.value)}
-                      className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-white/15 px-2 py-1.5 text-[11px] text-[#f4efe6]"
+                      className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-[#07060b] px-2 py-1.5 text-[11px] text-[#f4efe6]"
                     >
                       {overview.items_catalog.map((it) => (
                         <option key={it.key} value={it.key}>
@@ -708,7 +772,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                       type="number"
                       value={itemQty}
                       onChange={(e) => setItemQty(e.target.value)}
-                      className="w-14 rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-[11px] font-mono-num text-[#f4efe6]"
+                      className="w-14 rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 text-[11px] font-mono-num text-[#f4efe6]"
                     />
                     <button
                       disabled={busy || !itemKey}
@@ -763,7 +827,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                                 ]);
                               })
                             }
-                            className="rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/10 px-2 py-0.5 text-[10px] text-[#f4efe6]"
+                            className="rounded-lg bg-[#1c182a] hover:bg-rose-500/20 border border-[#07060b] px-2 py-0.5 text-[10px] text-[#f4efe6]"
                           >
                             {inv.emoji} {inv.ru_name} ×{inv.quantity} ✕
                           </button>
@@ -777,7 +841,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     <select
                       value={targetPlace}
                       onChange={(e) => setTargetPlace(e.target.value)}
-                      className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-white/15 px-2 py-1.5 text-[11px] text-[#f4efe6]"
+                      className="flex-1 min-w-0 rounded-lg bg-[#0d111b] border border-[#07060b] px-2 py-1.5 text-[11px] text-[#f4efe6]"
                     >
                       {overview.places.map((pl) => (
                         <option key={pl} value={pl}>
@@ -801,7 +865,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                           ]);
                         })
                       }
-                      className="arcade-key rounded-lg bg-[#202638] border border-white/15 px-2.5 py-1 text-[11px] font-bold text-[#f4efe6] flex items-center gap-1 shrink-0"
+                      className="arcade-key rounded-lg bg-[#202638] border border-[#07060b] px-2.5 py-1 text-[11px] font-bold text-[#f4efe6] flex items-center gap-1 shrink-0"
                     >
                       <MapPin className="w-3 h-3 text-[#7ecba1]" /> ТП
                     </button>
@@ -813,7 +877,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                         type="number"
                         value={prisonMins}
                         onChange={(e) => setPrisonMins(e.target.value)}
-                        className="w-12 rounded-lg bg-black/40 border border-white/10 px-1.5 py-1 text-[10px] font-mono-num text-[#f4efe6]"
+                        className="w-12 rounded-lg bg-black/40 border border-[#07060b] px-1.5 py-1 text-[10px] font-mono-num text-[#f4efe6]"
                       />
                       <button
                         disabled={busy}
@@ -851,7 +915,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                           ]);
                         })
                       }
-                      className="arcade-key rounded-lg bg-[#202638] border border-white/15 px-2 py-1 text-[10px] font-bold text-[#d6d0c4]"
+                      className="arcade-key rounded-lg bg-[#202638] border border-[#07060b] px-2 py-1 text-[10px] font-bold text-[#d6d0c4]"
                     >
                       Сброс Башни
                     </button>
@@ -917,12 +981,12 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
       {tab === "clans" && (
         <div className="space-y-2.5">
           {clans.length === 0 ? (
-            <div className="rounded-xl lantern-inset p-4 text-center text-xs text-[#9aa0b4]">
+            <div className="rounded-xl comic-inset p-4 text-center text-xs text-[#9aa0b4]">
               Кланов пока не создано
             </div>
           ) : (
             clans.map((c) => (
-              <div key={c.telegram_chat_id} className="rounded-2xl lantern-inset p-3 space-y-2">
+              <div key={c.telegram_chat_id} className="rounded-2xl comic-inset p-3 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="text-xs font-extrabold text-[#f4efe6] truncate">{c.name}</div>
@@ -945,7 +1009,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                     onChange={(e) =>
                       setClanMoneyMap((prev) => ({ ...prev, [c.telegram_chat_id]: e.target.value }))
                     }
-                    className="w-20 rounded-lg bg-black/40 border border-white/10 px-2 py-1 text-[11px] font-mono-num text-[#f4efe6]"
+                    className="w-20 rounded-lg bg-black/40 border border-[#07060b] px-2 py-1 text-[11px] font-mono-num text-[#f4efe6]"
                   />
                   <button
                     disabled={busy}
@@ -975,7 +1039,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                         await loadClansAndMarket();
                       })
                     }
-                    className="arcade-key rounded-lg bg-[#202638] border border-white/15 px-2 py-1 text-[10px] font-bold text-[#7ecba1]"
+                    className="arcade-key rounded-lg bg-[#202638] border border-[#07060b] px-2 py-1 text-[10px] font-bold text-[#7ecba1]"
                   >
                     +1 📦
                   </button>
@@ -990,7 +1054,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                         await loadClansAndMarket();
                       })
                     }
-                    className="arcade-key rounded-lg bg-[#202638] border border-white/15 px-2 py-1 text-[10px] font-bold text-[#d6d0c4]"
+                    className="arcade-key rounded-lg bg-[#202638] border border-[#07060b] px-2 py-1 text-[10px] font-bold text-[#d6d0c4]"
                   >
                     Тип
                   </button>
@@ -1020,14 +1084,14 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
       {tab === "market" && (
         <div className="space-y-2">
           {marketLots.length === 0 ? (
-            <div className="rounded-xl lantern-inset p-4 text-center text-xs text-[#9aa0b4]">
+            <div className="rounded-xl comic-inset p-4 text-center text-xs text-[#9aa0b4]">
               На «ЗверьАвито» активных лотов сейчас нет
             </div>
           ) : (
             marketLots.map((lot) => (
               <div
                 key={lot.id}
-                className="rounded-xl lantern-inset px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                className="rounded-xl comic-inset px-3 py-2 flex items-center justify-between gap-2 text-xs"
               >
                 <div className="min-w-0">
                   <div className="font-bold text-[#f4efe6] truncate">
@@ -1059,7 +1123,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
       {/* TAB 5: CLOSED BETA ALLOWLIST */}
       {tab === "beta" && overview && (
         <div className="space-y-3">
-          <div className="rounded-2xl lantern-inset p-3 space-y-1.5 text-[11px]">
+          <div className="rounded-2xl comic-inset p-3 space-y-1.5 text-[11px]">
             <div className="flex items-center justify-between">
               <span className="text-[#9aa0b4]">Режим входа:</span>
               <span
@@ -1104,7 +1168,7 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 setOverview((prev) => (prev ? { ...prev, beta: res.beta } : prev));
               });
             }}
-            className="rounded-2xl lantern-inset p-3 space-y-2"
+            className="rounded-2xl comic-inset p-3 space-y-2"
           >
             <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
               <UserPlus className="w-3.5 h-3.5 text-[#7ecba1]" />
@@ -1116,14 +1180,14 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
                 value={betaIdInput}
                 onChange={(e) => setBetaIdInput(e.target.value)}
                 placeholder="Telegram ID"
-                className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs font-mono-num text-[#f4efe6]"
+                className="rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs font-mono-num text-[#f4efe6]"
               />
               <input
                 type="text"
                 value={betaNoteInput}
                 onChange={(e) => setBetaNoteInput(e.target.value)}
                 placeholder="Ник / заметка"
-                className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-1.5 text-xs text-[#f4efe6]"
+                className="rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1.5 text-xs text-[#f4efe6]"
               />
             </div>
             <button
@@ -1140,14 +1204,14 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
               Список в базе ({overview.beta.db_entries.length})
             </div>
             {overview.beta.db_entries.length === 0 ? (
-              <div className="rounded-xl lantern-inset p-3 text-center text-[11px] text-[#9aa0b4]">
+              <div className="rounded-xl comic-inset p-3 text-center text-[11px] text-[#9aa0b4]">
                 В базе пока никого нет
               </div>
             ) : (
               overview.beta.db_entries.map((b) => (
                 <div
                   key={b.telegram_id}
-                  className="rounded-xl lantern-inset px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                  className="rounded-xl comic-inset px-3 py-2 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0">
                     <div className="font-mono-num font-bold text-[#f4efe6]">{b.telegram_id}</div>

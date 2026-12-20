@@ -17,6 +17,7 @@ from ..db.models import (
     WorldState,
 )
 from ..game_data import ACHIEVEMENTS, ITEMS, LEVEL_DESCRIPTIONS, LEVEL_THRESHOLDS, RACES
+from .city_events_service import get_active_event_key
 from .notify_service import notify_player_if_enabled, notify_user_dm, tglog
 
 
@@ -441,7 +442,10 @@ async def do_odd_job(db: AsyncSession, user: User) -> tuple[User, list[str]]:
                 ready_at=now + timedelta(minutes=5),
             )
         )
-    wage = 29 if user.race == "🐱" else 25
+    world = await ensure_world_initialized(db)
+    base_wage = 29 if user.race == "🐱" else 25
+    patrol_bonus = get_active_event_key(world) == "police_patrol"
+    wage = int(round(base_wage * 1.2)) if patrol_bonus else base_wage
     user.balance += wage
     msg = (
         f"🧹 Вы помогли навести порядок на улице и получили +${wage}!"

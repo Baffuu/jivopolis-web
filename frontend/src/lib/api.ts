@@ -537,11 +537,13 @@ export const api = {
       | "set_weather"
       | "set_limited_stock"
       | "set_crypto"
-      | "broadcast";
+      | "broadcast"
+      | "set_city_event";
     amount?: number;
     weather_code?: number;
     item_key?: string;
     crypto_key?: string;
+    event_key?: string | null;
     message?: string;
   }) =>
     request<{ event: string }>("/api/admin/world/action", {

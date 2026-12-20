@@ -1,4 +1,4 @@
-export type SfxKind = "tap" | "coin" | "travel" | "win" | "hit" | "error";
+export type SfxKind = "tap" | "coin" | "travel" | "win" | "hit" | "error" | "shield" | "combo" | "event";
 
 const STORAGE_KEY = "jivopolis_sfx";
 
@@ -82,6 +82,20 @@ export function playSfx(kind: SfxKind): void {
       case "error":
         tone(220, now, 0.11, "triangle", 0.04);
         tone(165, now + 0.08, 0.14, "triangle", 0.04);
+        break;
+      case "shield":
+        tone(330, now, 0.07, "square", 0.03);
+        tone(440, now + 0.06, 0.1, "triangle", 0.035);
+        break;
+      case "combo":
+        tone(440, now, 0.06, "sawtooth", 0.035);
+        tone(659.25, now + 0.055, 0.08, "sawtooth", 0.035);
+        tone(880, now + 0.11, 0.14, "triangle", 0.045);
+        break;
+      case "event":
+        tone(587.33, now, 0.09, "triangle", 0.045);
+        tone(783.99, now + 0.08, 0.09, "triangle", 0.045);
+        tone(1046.5, now + 0.16, 0.22, "triangle", 0.055);
         break;
     }
   } catch {

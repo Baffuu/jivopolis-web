@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, Lock, MapPin, Pizza, Radio } from "lucide-react";
 import {
+  GameIconKey,
   getGameIcon,
   getLocationSticker,
   getSceneArt,
@@ -283,6 +284,59 @@ export function SceneHub({
                 </span>
               </div>
             ) : null;
+          })()}
+
+          {worldState?.active_event && (() => {
+            const ev = worldState.active_event;
+            const secs = Math.max(0, ev.seconds_left ?? 0);
+            const hrs = Math.floor(secs / 3600);
+            const mins = Math.floor((secs % 3600) / 60);
+            const timeLabel = hrs > 0 ? `${hrs}ч ${mins}м` : `${mins}м`;
+            const accentMap = {
+              gold: "bg-gradient-to-r from-[#3a2a10] to-[#231926] border-[#ffbe3b]",
+              mint: "bg-gradient-to-r from-[#133328] to-[#1a1828] border-[#36c98e]",
+              sky: "bg-gradient-to-r from-[#152d44] to-[#1a1828] border-[#4cb5f5]",
+              red: "bg-gradient-to-r from-[#3d1725] to-[#1d1526] border-[#ef4459]",
+            };
+            const tagMap = {
+              gold: "bg-[#ffbe3b] text-[#07060b]",
+              mint: "bg-[#36c98e] text-[#07120d]",
+              sky: "bg-[#4cb5f5] text-[#07060b]",
+              red: "bg-[#ef4459] text-[#fff8f0]",
+            };
+            return (
+              <div
+                className={`rounded-xl border-[2.5px] shadow-[3px_3px_0_#07060b] px-3 py-2.5 flex items-center gap-2.5 ${
+                  accentMap[ev.accent] ?? accentMap.gold
+                }`}
+              >
+                <img
+                  src={getGameIcon(ev.icon_key as GameIconKey)}
+                  alt=""
+                  className="w-10 h-10 object-contain comic-sticker shrink-0"
+                />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-display text-xs text-[#f5ebd4] uppercase truncate">
+                      {ev.title}
+                    </span>
+                    <span
+                      className={`comic-tag px-1.5 py-0.5 text-[9px] font-display shrink-0 ${
+                        tagMap[ev.accent] ?? tagMap.gold
+                      }`}
+                    >
+                      <span>{ev.bonus_tag}</span>
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-semibold text-[#d6d0c4] leading-snug line-clamp-2">
+                    {ev.short_desc}
+                  </div>
+                </div>
+                <span className="shrink-0 font-mono-num text-[10px] font-extrabold text-[#ffbe3b] bg-[#07060b]/60 rounded-md px-1.5 py-1 border border-[#07060b]">
+                  {timeLabel}
+                </span>
+              </div>
+            );
           })()}
 
           {weatherRisk.hint && (
@@ -660,7 +714,7 @@ export function SceneHub({
                         {q.description}
                       </p>
                       <div className="flex items-center gap-2">
-                        <div className="flex-1 h-2 bg-[#07060b] border border-white/10 rounded-xs overflow-hidden">
+                        <div className="flex-1 h-2 bg-[#07060b] border border-[#07060b] rounded-xs overflow-hidden">
                           <div
                             className={`h-full ${
                               q.claimed || q.completed ? "bg-[#36c98e]" : "bg-[#ffbe3b]"

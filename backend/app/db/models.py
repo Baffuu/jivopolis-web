@@ -84,6 +84,7 @@ class User(Base):
     tower_best_floor: Mapped[int] = mapped_column(Integer, default=0)
     tower_hp: Mapped[int] = mapped_column(Integer, default=100)
     tower_run_wins: Mapped[int] = mapped_column(Integer, default=0)
+    tower_claimed_milestones: Mapped[list[int]] = mapped_column(JSON, default=list)
     duel_wins: Mapped[int] = mapped_column(Integer, default=0)
     duel_losses: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -269,6 +270,10 @@ class WorldState(Base):
     treasury: Mapped[int] = mapped_column(Integer, default=0)
     weather_code: Mapped[str] = mapped_column(String(16), default="0000000")
     limited_stock_json: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+    active_event_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    active_event_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     last_market_refill_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

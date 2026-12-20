@@ -16,6 +16,7 @@ from ..core.config import get_settings
 from ..db.models import ConsumedQuizNonce, CryptoRate, User, UserCooldown
 from ..game_data import ITEMS, RESOURCES, TRAM_ROUTE
 from ..game_data.quizzes import COUNTRIES_AND_CAPITALS
+from .city_events_service import get_active_event_key
 from .life_service import advance_daily_quest, record_life_event
 from .user_service import (
     add_inventory_item,
@@ -266,20 +267,28 @@ async def go_mining(db: AsyncSession, player: User) -> tuple[User, list[str]]:
     await add_inventory_item(db, player.telegram_id, "pickaxe", -1)
 
     loot: list[str] = []
+    world = await ensure_world_initialized(db)
+    gold_vein = get_active_event_key(world) == "gold_vein"
     dog_bonus = 1.2 if player.race == "🐶" else 1.0
+    event_bonus = 1.35 if gold_vein else 1.0
     for key, res in RESOURCES.items():
-        if res.chance > 0 and random.uniform(0, 1) < min(0.95, res.chance * dog_bonus):
+        if res.chance > 0 and random.uniform(0, 1) < min(0.95, res.chance * dog_bonus * event_bonus):
             amount = random.randint(1, res.maximum)
             await add_inventory_item(db, player.telegram_id, key, amount)
             loot.append(f"{res.ru_name} x{amount}")
 
     points = random.randint(2, 4)
     await award_xp(db, player, points)
+    vein_note = ""
+    if gold_vein:
+        vein_cash = random.randint(20, 45)
+        player.balance += vein_cash
+        vein_note = f" +${vein_cash} (Золотая жила!)"
 
     events = (
-        [f"⛏ Добыча в шахте: {', '.join(loot)} (+{points} XP)"]
+        [f"⛏ Добыча в шахте: {', '.join(loot)}{vein_note} (+{points} XP)"]
         if loot
-        else [f"😓 В этот раз в шахте ничего не нашлось (+{points} XP)"]
+        else [f"😓 В этот раз в шахте ничего не нашлось{vein_note} (+{points} XP)"]
     )
     await advance_daily_quest(db, player.telegram_id, "work_shift", 1)
     record_life_event(db, player.telegram_id, "life", events[0])
@@ -335,6 +344,7 @@ async def go_fishing(db: AsyncSession, player: User) -> tuple[User, list[str]]:
     await add_inventory_item(db, player.telegram_id, "fishing_rod", -1)
 
     world = await ensure_world_initialized(db)
+    fishing_boom = get_active_event_key(world) == "fishing_boom"
     weather = parse_weather(world.weather_code, 0)
     upper_bound = {
         Weather.SUNNY: 0.9,
@@ -342,6 +352,8 @@ async def go_fishing(db: AsyncSession, player: User) -> tuple[User, list[str]]:
         Weather.THUNDERSTORM: 0.6,
         Weather.HURRICANE: 0.5,
     }.get(weather, 1.0)
+    if fishing_boom:
+        upper_bound = max(0.35, upper_bound * 0.67)
 
     caught: list[str] = []
     events: list[str] = []
@@ -444,6 +456,7 @@ async def pull_fishing_qte(
         return player, False, events
 
     world = await ensure_world_initialized(db)
+    fishing_boom = get_active_event_key(world) == "fishing_boom"
     weather = parse_weather(world.weather_code, 0)
     upper_bound = {
         Weather.SUNNY: 0.85,
@@ -453,6 +466,8 @@ async def pull_fishing_qte(
     }.get(weather, 0.90)
     if player.race == "🐸":
         upper_bound = max(0.4, upper_bound - 0.1)
+    if fishing_boom:
+        upper_bound = max(0.35, upper_bound * 0.67)
 
     caught: list[str] = []
     events: list[str] = []

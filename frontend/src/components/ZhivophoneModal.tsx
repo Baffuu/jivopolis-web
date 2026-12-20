@@ -460,8 +460,8 @@ export function ZhivophoneModal({
               </div>
 
               {/* Dynamic Island Camera & Speaker Pill */}
-              <div className="h-[22px] w-[104px] rounded-full bg-black border border-white/10 shadow-inner flex items-center justify-between px-2.5">
-                <span className="h-1 w-7 rounded-full bg-white/10" />
+              <div className="h-[22px] w-[104px] rounded-full bg-black border border-[#07060b] shadow-inner flex items-center justify-between px-2.5">
+                <span className="h-1 w-7 rounded-full bg-[#262038]" />
                 <span className="h-2.5 w-2.5 rounded-full bg-[#13192b] ring-1 ring-sky-400/35 flex items-center justify-center">
                   <span className="h-1 w-1 rounded-full bg-sky-400/70" />
                 </span>
@@ -483,7 +483,7 @@ export function ZhivophoneModal({
                 </div>
                 <button
                   onClick={onClose}
-                  className="ml-0.5 h-5 w-5 rounded-full bg-white/10 hover:bg-rose-500/40 flex items-center justify-center text-[#f4efe6] transition"
+                  className="ml-0.5 h-5 w-5 rounded-full bg-[#262038] hover:bg-rose-500/40 flex items-center justify-center text-[#f4efe6] transition"
                   title="Убрать телефон"
                 >
                   <X className="w-3 h-3" />
@@ -653,7 +653,7 @@ export function ZhivophoneModal({
                         value={nickDraft}
                         maxLength={64}
                         onChange={(e) => setNickDraft(e.target.value)}
-                        className="flex-1 min-w-0 lantern-inset rounded-lg px-2.5 py-1 text-xs text-[#f4efe6]"
+                        className="flex-1 min-w-0 comic-inset rounded-lg px-2.5 py-1 text-xs text-[#f4efe6]"
                       />
                       <button
                         type="submit"
@@ -706,7 +706,7 @@ export function ZhivophoneModal({
                           value={bioDraft}
                           maxLength={500}
                           onChange={(e) => setBioDraft(e.target.value)}
-                          className="flex-1 min-w-0 lantern-inset rounded-lg px-2.5 py-1 text-xs text-[#f4efe6]"
+                          className="flex-1 min-w-0 comic-inset rounded-lg px-2.5 py-1 text-xs text-[#f4efe6]"
                         />
                         <button
                           type="submit"
@@ -745,7 +745,7 @@ export function ZhivophoneModal({
               </div>
 
               {/* Custom Photo Control */}
-              <div className="rounded-2xl lantern-inset px-3.5 py-2.5 space-y-2 text-xs">
+              <div className="rounded-2xl comic-inset px-3.5 py-2.5 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[#9aa0b4]">
                     📷 Фото профиля ({player.photo_file_id ? "установлено" : "по умолчанию — раса"})
@@ -776,7 +776,7 @@ export function ZhivophoneModal({
                       value={photoDraft}
                       onChange={(e) => setPhotoDraft(e.target.value)}
                       placeholder="HTTPS URL фото (или отправьте боту /photo)"
-                      className="flex-1 rounded-lg bg-black/40 border border-white/10 px-2.5 py-1 text-[11px] text-[#f4efe6]"
+                      className="flex-1 rounded-lg bg-black/40 border border-[#07060b] px-2.5 py-1 text-[11px] text-[#f4efe6]"
                     />
                     <button
                       disabled={busy || !photoDraft.trim()}
@@ -800,12 +800,12 @@ export function ZhivophoneModal({
                   <span className="text-xs font-bold uppercase tracking-wider text-[#9aa0b4]">
                     Раса и бонус вида
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] font-bold text-[#9aa0b4]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#1c182a] border border-[#07060b] px-2 py-0.5 text-[10px] font-bold text-[#9aa0b4]">
                     <Lock className="w-2.5 h-2.5 text-[#efb15c]" />
                     Закреплена навсегда
                   </span>
                 </div>
-                <div className="rounded-2xl lantern-inset p-3 flex items-center gap-3">
+                <div className="rounded-2xl comic-inset p-3 flex items-center gap-3">
                   <PlayerAvatar
                     race={player.race}
                     alt={activeRaceObj?.ru_name ?? player.race}
@@ -836,7 +836,7 @@ export function ZhivophoneModal({
 
               {/* Toggles */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                <div className="flex items-center justify-between rounded-2xl comic-inset px-4 py-3 text-xs">
                   <span className="font-semibold text-[#d6d0c4]">
                     Видимость в списке лидеров
                   </span>
@@ -848,13 +848,13 @@ export function ZhivophoneModal({
                         })
                       )
                     }
-                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                    className="rounded-lg bg-[#262038] px-3 py-1.5 font-bold text-[#f4efe6]"
                   >
                     {player.profile_type === "public" ? "Публичный" : "Скрытый"}
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                <div className="flex items-center justify-between rounded-2xl comic-inset px-4 py-3 text-xs">
                   <span className="font-semibold text-[#d6d0c4]">
                     Боевая готовность (PvP вызовы)
                   </span>
@@ -862,13 +862,13 @@ export function ZhivophoneModal({
                     onClick={() =>
                       void run(() => onUpdateProfile({ is_ready: !player.is_ready }))
                     }
-                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                    className="rounded-lg bg-[#262038] px-3 py-1.5 font-bold text-[#f4efe6]"
                   >
                     {player.is_ready ? "Готов" : "Мирный"}
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                <div className="flex items-center justify-between rounded-2xl comic-inset px-4 py-3 text-xs">
                   <span className="font-semibold text-[#d6d0c4]">
                     Уведомления от бота в ЛС
                   </span>
@@ -880,13 +880,13 @@ export function ZhivophoneModal({
                         })
                       )
                     }
-                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                    className="rounded-lg bg-[#262038] px-3 py-1.5 font-bold text-[#f4efe6]"
                   >
                     {(player.notifications_enabled ?? true) ? "Вкл" : "Выкл"}
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                <div className="flex items-center justify-between rounded-2xl comic-inset px-4 py-3 text-xs">
                   <span className="font-semibold text-[#d6d0c4]">
                     Команды в чатах без префикса
                   </span>
@@ -896,13 +896,13 @@ export function ZhivophoneModal({
                         onUpdateProfile({ nonick_cmds: !player.nonick_cmds })
                       )
                     }
-                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                    className="rounded-lg bg-[#262038] px-3 py-1.5 font-bold text-[#f4efe6]"
                   >
                     {player.nonick_cmds ? "Вкл" : "Выкл"}
                   </button>
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl lantern-inset px-4 py-3 text-xs">
+                <div className="flex items-center justify-between rounded-2xl comic-inset px-4 py-3 text-xs">
                   <span className="font-semibold text-[#d6d0c4]">
                     Звуки интерфейса (SFX)
                   </span>
@@ -913,7 +913,7 @@ export function ZhivophoneModal({
                       setSfxOn(next);
                       if (next) playSfx("coin");
                     }}
-                    className="rounded-lg bg-white/10 px-3 py-1.5 font-bold text-[#f4efe6]"
+                    className="rounded-lg bg-[#262038] px-3 py-1.5 font-bold text-[#f4efe6]"
                   >
                     {sfxOn ? "Вкл" : "Выкл"}
                   </button>
@@ -921,7 +921,7 @@ export function ZhivophoneModal({
               </div>
 
               {/* Progression Roadmap */}
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                 <div className="text-xs font-bold text-[#efb15c]">Открытия по уровням</div>
                 <div className="space-y-1.5 text-[11px]">
                   {Object.entries(worldMeta.level_descriptions ?? {}).map(([lvl, desc]) => {
@@ -941,7 +941,7 @@ export function ZhivophoneModal({
               </div>
 
               {/* Referrals */}
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold text-[#f4efe6] flex items-center gap-1.5">
                     <Gift className="w-3.5 h-3.5 text-[#7ecba1]" />
@@ -964,7 +964,7 @@ export function ZhivophoneModal({
                   </button>
                   <button
                     onClick={() => setShowQr((v) => !v)}
-                    className="tactile-btn rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-xs font-bold text-[#f4efe6] flex items-center gap-1"
+                    className="tactile-btn rounded-xl bg-[#262038] border border-[#07060b] px-3 py-2 text-xs font-bold text-[#f4efe6] flex items-center gap-1"
                   >
                     <QrCode className="w-3.5 h-3.5 text-[#efb15c]" />
                     <span>QR</span>
@@ -985,7 +985,7 @@ export function ZhivophoneModal({
                         <button
                           key={f.telegram_id}
                           onClick={() => onInspectPlayer(f.telegram_id)}
-                          className="rounded-lg bg-white/5 hover:bg-white/10 px-2 py-1 text-[11px] text-[#f4efe6]"
+                          className="rounded-lg bg-[#1c182a] hover:bg-[#312b47] px-2 py-1 text-[11px] text-[#f4efe6]"
                         >
                           {f.race} {f.nickname} (Ур.{f.level})
                         </button>
@@ -1040,7 +1040,7 @@ export function ZhivophoneModal({
               </div>
 
               {/* Support / Telegram Stars («Тюленям на чай») */}
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2.5 border border-[#efb15c]/20">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2.5 border border-[#efb15c]/20">
                 <div className="text-xs font-bold text-[#efb15c]">
                   ☕ Тюленям на чай (поддержка Живополиса)
                 </div>
@@ -1113,7 +1113,7 @@ export function ZhivophoneModal({
                       className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[11px] font-bold border ${
                         achCategory === cat
                           ? "bg-[#efb15c] text-[#0e1017] border-[#efb15c]"
-                          : "bg-white/5 text-[#d6d0c4] border-white/10"
+                          : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
                       }`}
                     >
                       {ACH_CATEGORY_LABELS[cat] ?? cat}
@@ -1126,7 +1126,7 @@ export function ZhivophoneModal({
                 .map((ach) => (
                 <div
                   key={ach.key}
-                  className={`rounded-2xl lantern-inset p-3.5 ${
+                  className={`rounded-2xl comic-inset p-3.5 ${
                     ach.unlocked ? "border-[#7ecba1]/45" : "opacity-80"
                   }`}
                 >
@@ -1196,7 +1196,7 @@ export function ZhivophoneModal({
                       if (!e.target.value.trim()) setSearchResults(null);
                     }}
                     placeholder="Найти жителя по нику или ID…"
-                    className="w-full lantern-inset rounded-xl pl-9 pr-3 py-2 text-xs text-[#f4efe6]"
+                    className="w-full comic-inset rounded-xl pl-9 pr-3 py-2 text-xs text-[#f4efe6]"
                   />
                 </div>
                 <button
@@ -1231,7 +1231,7 @@ export function ZhivophoneModal({
                       <button
                         key={hit.telegram_id}
                         onClick={() => onInspectPlayer(hit.telegram_id)}
-                        className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between text-left"
+                        className="tactile-btn w-full rounded-2xl comic-inset hover:bg-[#2a243d] px-3.5 py-2.5 flex items-center justify-between text-left"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <PlayerAvatar
@@ -1241,7 +1241,7 @@ export function ZhivophoneModal({
                             telegramId={hit.telegram_id}
                             alt={hit.nickname}
                             sizeClass="h-9 w-9"
-                            borderClass="border border-white/10"
+                            borderClass="border border-[#07060b]"
                           />
                           <div className="min-w-0">
                             <div className="text-sm font-bold text-[#f4efe6] truncate">
@@ -1265,7 +1265,7 @@ export function ZhivophoneModal({
                   <button
                     key={entry.telegram_id}
                     onClick={() => onInspectPlayer(entry.telegram_id)}
-                    className="tactile-btn w-full rounded-2xl lantern-inset hover:bg-white/[0.04] px-3.5 py-2.5 flex items-center justify-between text-left"
+                    className="tactile-btn w-full rounded-2xl comic-inset hover:bg-[#2a243d] px-3.5 py-2.5 flex items-center justify-between text-left"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="w-5 text-center text-xs font-mono-num font-bold text-[#9aa0b4] shrink-0">
@@ -1278,7 +1278,7 @@ export function ZhivophoneModal({
                         telegramId={entry.telegram_id}
                         alt={entry.nickname}
                         sizeClass="h-9 w-9"
-                        borderClass="border border-white/10"
+                        borderClass="border border-[#07060b]"
                       />
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-[#f4efe6] truncate">
@@ -1304,7 +1304,7 @@ export function ZhivophoneModal({
               {crypto.map((c) => {
                 const up = c.change_pct >= 0;
                 return (
-                  <div key={c.crypto_key} className="rounded-2xl lantern-inset p-3.5 space-y-3">
+                  <div key={c.crypto_key} className="rounded-2xl comic-inset p-3.5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-[#f4efe6] truncate">
@@ -1377,7 +1377,7 @@ export function ZhivophoneModal({
                     value={bazaarSearch}
                     onChange={(e) => setBazaarSearch(e.target.value)}
                     placeholder="Поиск лотов и продавцов…"
-                    className="w-full lantern-inset rounded-xl pl-9 pr-3 py-2 text-xs text-[#f4efe6]"
+                    className="w-full comic-inset rounded-xl pl-9 pr-3 py-2 text-xs text-[#f4efe6]"
                   />
                 </div>
               )}
@@ -1391,7 +1391,7 @@ export function ZhivophoneModal({
                   return (
                     <div
                       key={lot.id}
-                      className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-2"
+                      className="rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="text-sm font-bold text-[#f4efe6] truncate">
@@ -1447,7 +1447,7 @@ export function ZhivophoneModal({
                       return (
                         <div
                           key={item.key}
-                          className="rounded-xl lantern-inset px-3 py-2.5 flex items-center justify-between gap-2"
+                          className="rounded-xl comic-inset px-3 py-2.5 flex items-center justify-between gap-2"
                         >
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-[#f4efe6]">
@@ -1485,7 +1485,7 @@ export function ZhivophoneModal({
                               onClick={() =>
                                 void run(() => onBuyShopItem(shop.key, item.key, 5))
                               }
-                              className="tactile-btn rounded-lg bg-white/10 disabled:opacity-30 text-[#f4efe6] font-bold px-2 py-1 text-xs font-mono-num"
+                              className="tactile-btn rounded-lg bg-[#262038] disabled:opacity-30 text-[#f4efe6] font-bold px-2 py-1 text-xs font-mono-num"
                             >
                               ×5
                             </button>
@@ -1501,11 +1501,11 @@ export function ZhivophoneModal({
           {/* CASINO WITH ANIMATED REEL ROLL */}
           {app === "casino" && (
             <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-2.5 rounded-2xl lantern-inset p-4 text-center">
+              <div className="grid grid-cols-3 gap-2.5 rounded-2xl comic-inset p-4 text-center">
                 {reels.map((sym, i) => (
                   <div
                     key={i}
-                    className={`rounded-xl bg-white/[0.04] border border-white/10 py-4 font-mono-num text-2xl font-black text-[#efb15c] ${
+                    className={`rounded-xl bg-[#1c182a] border border-[#07060b] py-4 font-mono-num text-2xl font-black text-[#efb15c] ${
                       spinning ? "scale-105 border-[#efb15c]/50" : ""
                     }`}
                   >
@@ -1518,7 +1518,7 @@ export function ZhivophoneModal({
                   className={`rounded-xl px-3.5 py-2 text-xs font-bold text-center border ${
                     lastSpin.prize > 0
                       ? "bg-[#7ecba1]/15 border-[#7ecba1]/35 text-[#7ecba1]"
-                      : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                      : "bg-[#1c182a] border-[#07060b] text-[#9aa0b4]"
                   }`}
                 >
                   {lastSpin.jackpot
@@ -1566,7 +1566,7 @@ export function ZhivophoneModal({
           {/* WEATHER, TREASURY & ECONOMY */}
           {app === "weather" && worldState && (
             <div className="space-y-4">
-              <div className="rounded-2xl lantern-inset p-4 space-y-2">
+              <div className="rounded-2xl comic-inset p-4 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#9aa0b4]">
                     Государственная казна
@@ -1579,7 +1579,7 @@ export function ZhivophoneModal({
                   <span>Завоз в 24/7 через: {fmtTimer(worldState.next_restock_seconds)}</span>
                   <span>Крипта обновится: {fmtTimer(worldState.next_crypto_seconds)}</span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] pt-1 border-t border-white/5">
+                <div className="flex items-center justify-between text-[11px] pt-1 border-t-2 border-[#07060b]">
                   <span className="text-[#7ecba1]">
                     Скупка на Рынке: ÷{worldState.market_sell_coef ?? 1.5} (~67% цены)
                   </span>
@@ -1589,7 +1589,7 @@ export function ZhivophoneModal({
                 </div>
               </div>
 
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                 <div className="text-xs font-bold text-[#f4efe6]">Остатки дефицита в 24/7</div>
                 <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                   {Object.entries(worldState.limited_stock ?? {}).map(([k, qty]) => {
@@ -1621,7 +1621,7 @@ export function ZhivophoneModal({
                 {worldState.weather_forecast.map((d) => (
                   <div
                     key={d.day}
-                    className="rounded-xl lantern-inset px-3.5 py-2.5 flex items-center justify-between text-xs"
+                    className="rounded-xl comic-inset px-3.5 py-2.5 flex items-center justify-between text-xs"
                   >
                     <span className="text-[#9aa0b4] font-semibold">
                       {d.day === 0 ? "Сегодня" : `Через ${d.day} д.`}
@@ -1638,7 +1638,7 @@ export function ZhivophoneModal({
           {/* OFFICIAL CHATS & BOT DIRECTORY */}
           {app === "chats" && (
             <div className="space-y-3">
-              <div className="rounded-2xl lantern-inset p-4 space-y-2">
+              <div className="rounded-2xl comic-inset p-4 space-y-2">
                 <div className="text-sm font-bold text-[#efb15c]">
                   💬 Живополис в Telegram-группах
                 </div>
@@ -1657,7 +1657,7 @@ export function ZhivophoneModal({
                 )}
               </div>
 
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                 <div className="text-xs font-bold text-[#f4efe6]">🌐 Официальные чаты Живополиса</div>
                 <div className="grid grid-cols-1 gap-1.5">
                   {(() => {
@@ -1684,7 +1684,7 @@ export function ZhivophoneModal({
                         href={ch.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="tactile-btn rounded-xl bg-black/30 hover:bg-white/[0.06] border border-white/10 px-3 py-2 flex items-center justify-between text-xs text-[#f4efe6]"
+                        className="tactile-btn rounded-xl bg-black/30 hover:bg-[#2a243d] border border-[#07060b] px-3 py-2 flex items-center justify-between text-xs text-[#f4efe6]"
                       >
                         <span className="font-semibold">{ch.label}</span>
                         <span className="text-[11px] text-[#7ecba1]">Открыть →</span>
@@ -1694,7 +1694,7 @@ export function ZhivophoneModal({
                 </div>
               </div>
 
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2 text-xs">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2 text-xs">
                 <div className="font-bold text-[#f4efe6]">⚡ Команды и инлайн-фишки:</div>
                 <ul className="space-y-1 text-[11px] text-[#9aa0b4]">
                   <li>• <code>@{botUsername || "бот"} $100</code> — отправить денежный чек в любой чат</li>
@@ -1705,7 +1705,7 @@ export function ZhivophoneModal({
                 </ul>
               </div>
 
-              <div className="rounded-2xl lantern-inset p-3.5 space-y-2">
+              <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                 <div className="text-xs font-bold text-[#f4efe6]">🐾 Расы и характеры Живополиса:</div>
                 <div className="grid grid-cols-1 gap-1.5">
                   {races.map((r) => (
@@ -1730,7 +1730,7 @@ export function ZhivophoneModal({
                 }}
               />
             ) : (
-              <div className="rounded-2xl lantern-inset p-5 text-center space-y-2">
+              <div className="rounded-2xl comic-inset p-5 text-center space-y-2">
                 <Shield className="w-8 h-8 text-rose-400 mx-auto" />
                 <div className="text-sm font-bold text-[#f4efe6]">Доступ ограничен</div>
                 <div className="text-xs text-[#9aa0b4]">

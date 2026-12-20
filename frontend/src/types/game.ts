@@ -140,6 +140,17 @@ export interface WeatherDay {
   label: string;
 }
 
+export interface CityEventInfo {
+  key: string;
+  title: string;
+  short_desc: string;
+  bonus_tag: string;
+  icon_key: string;
+  accent: "sky" | "gold" | "mint" | "red";
+  seconds_left?: number;
+  is_override?: boolean;
+}
+
 export interface WorldState {
   treasury: number;
   weather_code: string;
@@ -150,6 +161,8 @@ export interface WorldState {
   next_crypto_seconds?: number;
   market_sell_coef?: number;
   seasonal_mode?: string;
+  active_event?: CityEventInfo;
+  available_events?: CityEventInfo[];
   crypto_rates: {
     crypto_key: string;
     current_value: number;
@@ -603,6 +616,8 @@ export interface AdminOverview {
     weather_today: { code: number; emoji: string; label: string };
     seasonal_mode: string;
     limited_stock: Record<string, number>;
+    active_event?: CityEventInfo;
+    available_events?: CityEventInfo[];
     crypto_rates?: {
       crypto_key: string;
       ru_name: string;
@@ -661,6 +676,16 @@ export interface TowerLeaderEntry {
   tower_floor: number;
 }
 
+export interface TowerMilestone {
+  floor: number;
+  title: string;
+  reward_label: string;
+  money: number;
+  items: Record<string, number>;
+  unlocked: boolean;
+  claimed: boolean;
+}
+
 export interface TowerOverview {
   at_arena: boolean;
   tower_floor: number;
@@ -671,7 +696,9 @@ export interface TowerOverview {
   next_reward_money: number;
   next_reward_xp: number;
   next_is_boss: boolean;
+  event_bonus_active?: boolean;
   badges: string[];
+  milestones?: TowerMilestone[];
   active_run: TowerActiveRun | null;
   leaderboard: TowerLeaderEntry[];
   last_outcome?: "ongoing" | "won" | "lost";

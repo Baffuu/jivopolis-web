@@ -9,8 +9,54 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from ..db.models import ArenaTowerRun, LifeEvent, StreetDuel, User
 from ..game_data import ITEMS
+from .city_events_service import get_active_event_key
 from .notify_service import notify_player_if_enabled
-from .user_service import add_inventory_item, award_xp, get_inventory_map
+from .user_service import add_inventory_item, award_xp, ensure_world_initialized, get_inventory_map
+
+TOWER_MILESTONES: list[dict[str, Any]] = [
+    {
+        "floor": 3,
+        "title": "Разведчик арены",
+        "money": 120,
+        "items": {"lootbox": 1},
+        "reward_label": "+$120 и 1 лутбокс",
+    },
+    {
+        "floor": 5,
+        "title": "Бронза Башни",
+        "money": 200,
+        "items": {"bronze_medal": 1},
+        "reward_label": "+$200 и Бронзовая медаль",
+    },
+    {
+        "floor": 10,
+        "title": "Хитрый претендент",
+        "money": 450,
+        "items": {"fox": 1},
+        "reward_label": "+$450 и маска Лиса",
+    },
+    {
+        "floor": 15,
+        "title": "Серебряный боец",
+        "money": 700,
+        "items": {"silver_medal": 1},
+        "reward_label": "+$700 и Серебряная медаль",
+    },
+    {
+        "floor": 25,
+        "title": "Вожак арены",
+        "money": 1200,
+        "items": {"gold_medal": 1, "wolf": 1},
+        "reward_label": "+$1200, Золотая медаль и маска Волка",
+    },
+    {
+        "floor": 50,
+        "title": "Легенда Живополиса",
+        "money": 3000,
+        "items": {"robot": 1, "lootbox": 2},
+        "reward_label": "+$3000, маска Робота и 2 лутбокса",
+    },
+]
 
 MoveType = Literal["quick", "heavy", "guard", "trick"]
 _VALID_MOVES: set[str] = {"quick", "heavy", "guard", "trick"}
@@ -388,8 +434,23 @@ async def get_tower_overview(db: AsyncSession, player: User) -> dict[str, Any]:
     inv = await get_inventory_map(db, player.telegram_id)
     prof = compute_fighter_profile(player.race, inv)
     leaderboard = await get_tower_leaderboard(db)
+    world = await ensure_world_initialized(db)
+    arena_bonus = 1.35 if get_active_event_key(world) == "arena_hype" else 1.0
     floor = max(1, player.tower_floor)
     is_boss = floor % 5 == 0
+    claimed_set = {int(x) for x in (player.tower_claimed_milestones or [])}
+    milestones = [
+        {
+            "floor": m["floor"],
+            "title": m["title"],
+            "reward_label": m["reward_label"],
+            "money": m["money"],
+            "items": m["items"],
+            "unlocked": player.tower_best_floor >= m["floor"],
+            "claimed": m["floor"] in claimed_set,
+        }
+        for m in TOWER_MILESTONES
+    ]
     return {
         "at_arena": player.current_place == "Стадион",
         "tower_floor": floor,
@@ -397,10 +458,12 @@ async def get_tower_overview(db: AsyncSession, player: User) -> dict[str, Any]:
         "tower_hp": max(20, min(prof["max_hp"], player.tower_hp)) if floor > 1 else prof["max_hp"],
         "tower_max_hp": prof["max_hp"],
         "tower_run_wins": player.tower_run_wins,
-        "next_reward_money": 35 + floor * 18 + (65 if is_boss else 0),
+        "next_reward_money": int(round((35 + floor * 18 + (65 if is_boss else 0)) * arena_bonus)),
         "next_reward_xp": 2 + (floor // 3) + (3 if is_boss else 0),
         "next_is_boss": is_boss,
+        "event_bonus_active": arena_bonus > 1.0,
         "badges": prof["badges"],
+        "milestones": milestones,
         "active_run": _serialize_tower_run(run, player),
         "leaderboard": leaderboard,
     }
@@ -511,7 +574,9 @@ async def play_tower_turn(
     if bot_defeated:
         outcome = "won"
         cleared = run.floor
-        reward = 35 + cleared * 18 + (65 if run.enemy_is_boss else 0)
+        world = await ensure_world_initialized(db)
+        arena_bonus = 1.35 if get_active_event_key(world) == "arena_hype" else 1.0
+        reward = int(round((35 + cleared * 18 + (65 if run.enemy_is_boss else 0)) * arena_bonus))
         xp_gain = 2 + (cleared // 3) + (3 if run.enemy_is_boss else 0)
         player.balance += reward
         await award_xp(db, player, xp_gain)
@@ -524,8 +589,9 @@ async def play_tower_turn(
         player.tower_hp = min(run.player_max_hp, max(25, run.player_hp + 35))
         player.last_fight_at = _utc_now()
 
+        bonus_note = " (🔥 ивент +35%!)" if arena_bonus > 1.0 else ""
         events.append(
-            f"🏆 Этаж {cleared} зачищен! Приз: +${reward}, +{xp_gain} XP. Доступен {player.tower_floor} этаж!"
+            f"🏆 Этаж {cleared} зачищен! Приз: +${reward}{bonus_note}, +{xp_gain} XP. Доступен {player.tower_floor} этаж!"
         )
         if run.enemy_is_boss:
             await add_inventory_item(db, player.telegram_id, "lootbox", 1)
@@ -540,6 +606,30 @@ async def play_tower_turn(
                 )
         elif cleared > prev_best and cleared in {1, 3, 7} or (cleared > prev_best and cleared % 10 == 0):
             events.append(f"⭐ Новый личный рекорд Башни: {cleared} этаж!")
+
+        # Grant one-time milestone trophies & masks cleanly
+        claimed_list = list(player.tower_claimed_milestones or [])
+        claimed_set = {int(x) for x in claimed_list}
+        for ms in TOWER_MILESTONES:
+            if cleared >= ms["floor"] and ms["floor"] not in claimed_set:
+                claimed_set.add(ms["floor"])
+                claimed_list.append(ms["floor"])
+                player.balance += int(ms["money"])
+                for item_k, qty in ms["items"].items():
+                    await add_inventory_item(db, player.telegram_id, item_k, int(qty))
+                events.append(
+                    f"🏅 Трофей Башни ({ms['floor']} эт.): «{ms['title']}» — {ms['reward_label']}!"
+                )
+                if ms["floor"] >= 10:
+                    db.add(
+                        LifeEvent(
+                            user_id=None,
+                            category="city",
+                            text=f"🏅 {player.nickname} взял трофей «{ms['title']}» ({ms['floor']} эт. Башни)!",
+                        )
+                    )
+        player.tower_claimed_milestones = sorted(claimed_set)
+        flag_modified(player, "tower_claimed_milestones")
 
         from .life_service import advance_daily_quest
 

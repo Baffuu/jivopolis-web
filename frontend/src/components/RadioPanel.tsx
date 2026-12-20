@@ -172,7 +172,7 @@ export function RadioPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-2xl lantern-inset p-4 space-y-3.5 border border-[#efb15c]/25">
+      <div className="rounded-2xl comic-inset p-4 space-y-3.5 border border-[#efb15c]/25">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="h-10 w-10 rounded-xl bg-[#efb15c]/15 border border-[#efb15c]/35 flex items-center justify-center text-[#efb15c]">
@@ -218,7 +218,7 @@ export function RadioPanel() {
         </div>
 
         {/* Announcer Voice & FM Effect Controls */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/30 px-3 py-2 border border-white/5">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-black/30 px-3 py-2 border border-[#07060b]">
           <div className="flex items-center gap-1.5 text-[11px]">
             <Mic2 className="w-3.5 h-3.5 text-[#efb15c]" />
             <span className="text-[#9aa0b4] mr-1">Диктор:</span>
@@ -237,7 +237,7 @@ export function RadioPanel() {
                 className={`rounded-lg px-2 py-1 font-bold transition ${
                   voice === v.key
                     ? "bg-[#efb15c] text-[#0e1017]"
-                    : "bg-white/5 text-[#d6d0c4]"
+                    : "bg-[#1c182a] text-[#d6d0c4]"
                 }`}
               >
                 {v.label}
@@ -250,7 +250,7 @@ export function RadioPanel() {
             className={`rounded-lg px-2 py-1 text-[10px] font-bold flex items-center gap-1 border ${
               fmFilter
                 ? "bg-[#7ecba1]/15 border-[#7ecba1]/35 text-[#7ecba1]"
-                : "bg-white/5 border-white/10 text-[#9aa0b4]"
+                : "bg-[#1c182a] border-[#07060b] text-[#9aa0b4]"
             }`}
             title="Тёплый тембр лампового радиоприёмника"
           >
@@ -269,7 +269,7 @@ export function RadioPanel() {
           {data.lines.map((line, i) => (
             <div
               key={i}
-              className="rounded-xl bg-black/35 border border-white/5 px-3 py-2 text-xs text-[#d6d0c4] leading-relaxed"
+              className="rounded-xl bg-black/35 border border-[#07060b] px-3 py-2 text-xs text-[#d6d0c4] leading-relaxed"
             >
               {line}
             </div>

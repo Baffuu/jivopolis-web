@@ -176,7 +176,7 @@ export function DuelModal({
                       {fighter.hp}/{fighter.max_hp}
                     </span>
                   </div>
-                  <div className="h-2.5 bg-[#07060b] border border-white/15 rounded-xs overflow-hidden">
+                  <div className="h-2.5 bg-[#07060b] border border-[#07060b] rounded-xs overflow-hidden">
                     <div
                       className={`h-full transition-all duration-300 ${
                         self ? "bg-[#36c98e]" : "bg-[#ef4459]"

@@ -83,15 +83,26 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [notices]);
 
-  // Poll duels lightly every 5s so incoming street challenges appear automatically
+  // Poll duels lightly every 5s so incoming street challenges appear automatically,
+  // and refresh world event / feed / nearby players every 30s when visible.
   const currentPid = player?.telegram_id ?? null;
+  const currentPlace = player?.current_place;
   useEffect(() => {
     if (!currentPid) return;
-    const id = window.setInterval(() => {
+    const duelId = window.setInterval(() => {
       void api.getDuels().then(setDuelsFeed).catch(() => {});
     }, 5000);
-    return () => window.clearInterval(id);
-  }, [currentPid]);
+    const pulseId = window.setInterval(() => {
+      if (document.hidden) return;
+      void api.getWorldState().then(setWorldState).catch(() => {});
+      void api.getLifeFeed().then(setLifeFeed).catch(() => {});
+      void api.getNearbyPlayers().then(setNearbyPlayers).catch(() => {});
+    }, 30000);
+    return () => {
+      window.clearInterval(duelId);
+      window.clearInterval(pulseId);
+    };
+  }, [currentPid, currentPlace]);
 
   // Live 1-second cooldown & prison timer tick so modal buttons never freeze
   useEffect(() => {
@@ -206,6 +217,8 @@ export function App() {
       const joined = res.events.join(" ").toLowerCase();
       if (/арест|сломал|промах|потерпел|потер|минус/.test(joined)) {
         playSfx("hit");
+      } else if (/трофей башни|городской ивент|ивент запущен/.test(joined)) {
+        playSfx("event");
       } else if (/отправил|прибыл/.test(joined)) {
         playSfx("travel");
       } else if (/достиж|выигр|побед|джекпот|лутбокс/.test(joined)) {
@@ -271,7 +284,7 @@ export function App() {
   if (error) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6 text-center">
-        <div className="max-w-sm lantern-panel rounded-3xl p-6 space-y-2 border-rose-500/40">
+        <div className="max-w-sm comic-panel rounded-2xl p-6 space-y-2 border-[#ef4459]">
           <div className="font-bold text-rose-200">Ошибка подключения</div>
           <p className="text-xs text-rose-300/80">{error}</p>
         </div>

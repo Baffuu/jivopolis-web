@@ -42,7 +42,7 @@ export function HomeModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -79,7 +79,7 @@ export function HomeModal({
               )}
 
               {/* Bed Rest */}
-              <div className="rounded-2xl lantern-inset p-4 flex items-center justify-between gap-3">
+              <div className="rounded-2xl comic-inset p-4 flex items-center justify-between gap-3">
                 <div>
                   <div className="text-sm font-bold text-[#f4efe6] flex items-center gap-1.5">
                     <BedDouble className="w-4 h-4 text-[#7ecba1]" />
@@ -111,7 +111,7 @@ export function HomeModal({
                 {home.recipes.map((r) => (
                   <div
                     key={r.key}
-                    className="rounded-2xl lantern-inset p-3.5 flex items-center justify-between gap-3"
+                    className="rounded-2xl comic-inset p-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-[#f4efe6]">

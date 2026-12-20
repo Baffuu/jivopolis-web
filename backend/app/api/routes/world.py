@@ -29,6 +29,7 @@ from ...game_data import (
     WALK_LINKS,
 )
 from ...game_data.world import METRO_LINE_NAMES
+from ...services.city_events_service import get_active_city_event, list_available_city_events
 from ...services.radio_service import build_radio_broadcast, synthesize_radio_mp3
 from ...services.user_service import ensure_world_initialized
 from ...services.weather_service import WEATHER_LABELS, parse_weather
@@ -103,6 +104,8 @@ async def get_world_state(db: AsyncSession = Depends(get_db)) -> dict:
         "limited_stock": world.limited_stock_json,
         "next_restock_seconds": _rem_until(world.last_market_refill_at, timedelta(hours=24)),
         "next_crypto_seconds": _rem_until(world.last_crypto_update_at, timedelta(hours=4)),
+        "active_event": get_active_city_event(world, now),
+        "available_events": list_available_city_events(),
         "crypto_rates": [
             {
                 "crypto_key": r.crypto_key,

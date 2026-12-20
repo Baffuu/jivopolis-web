@@ -89,7 +89,7 @@ export function BackpackModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] lantern-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -263,7 +263,7 @@ export function BackpackModal({
                     max={maxListQty}
                     value={listQtyText}
                     onChange={(e) => setListQtyText(e.target.value)}
-                    className="w-20 lantern-inset rounded-xl px-2.5 py-2 text-xs font-mono-num text-[#f4efe6]"
+                    className="w-20 comic-inset rounded-xl px-2.5 py-2 text-xs font-mono-num text-[#f4efe6]"
                     placeholder="Кол-во"
                   />
                   <span className="text-xs text-[#9aa0b4]">шт. за</span>
@@ -273,7 +273,7 @@ export function BackpackModal({
                     max={10000000}
                     value={listPriceText}
                     onChange={(e) => setListPriceText(e.target.value)}
-                    className="flex-1 lantern-inset rounded-xl px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
+                    className="flex-1 comic-inset rounded-xl px-3 py-2 text-xs font-mono-num text-[#f4efe6]"
                     placeholder="Цена $"
                   />
                 </div>
@@ -424,7 +424,7 @@ export function BackpackModal({
                     setListPriceText(String(Math.max(10, selected.cost)));
                     setShowListForm(true);
                   }}
-                  className="tactile-btn rounded-xl bg-white/10 hover:bg-white/15 disabled:opacity-40 px-3.5 py-2 text-xs font-bold text-[#f4efe6]"
+                  className="tactile-btn rounded-xl bg-[#262038] hover:bg-[#312b47] disabled:opacity-40 px-3.5 py-2 text-xs font-bold text-[#f4efe6]"
                 >
                   На барахолку
                 </button>

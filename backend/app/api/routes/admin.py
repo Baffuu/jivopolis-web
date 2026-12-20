@@ -34,6 +34,11 @@ from ...game_data import (
     VILLAGE_BUS_STATIONS,
 )
 from ...services.beta_service import add_beta_user, list_beta_entries, remove_beta_user
+from ...services.city_events_service import (
+    apply_city_event_override,
+    get_active_city_event,
+    list_available_city_events,
+)
 from ...services.notify_service import notify_player_if_enabled, tglog
 from ...services.user_service import (
     add_inventory_item,
@@ -161,11 +166,13 @@ class AdminWorldActionRequest(BaseModel):
         "set_limited_stock",
         "set_crypto",
         "broadcast",
+        "set_city_event",
     ]
     amount: int = Field(default=0, ge=-1_000_000_000, le=1_000_000_000)
     weather_code: int | None = Field(default=None, ge=0, le=5)
     item_key: str | None = Field(default=None, max_length=64)
     crypto_key: str | None = Field(default=None, max_length=32)
+    event_key: str | None = Field(default=None, max_length=64)
     message: str | None = Field(default=None, max_length=400)
 
 
@@ -230,6 +237,8 @@ async def get_admin_overview(
             "weather_today": {"code": int(w_today), "emoji": w_emoji, "label": w_label},
             "seasonal_mode": "winter" if now.month in (12, 1, 2) else "warm",
             "limited_stock": world.limited_stock_json,
+            "active_event": get_active_city_event(world, now),
+            "available_events": list_available_city_events(),
             "crypto_rates": [
                 {
                     "crypto_key": r.crypto_key,
@@ -759,6 +768,26 @@ async def admin_world_action(
         world.weather_code = str(int(w)) + code[1:].ljust(6, "0")[:6]
         w_emoji, w_label = WEATHER_LABELS[w]
         event = f"{w_emoji} Погода на сегодня изменена: {w_label}"
+    elif payload.action == "set_city_event":
+        try:
+            active_ev = apply_city_event_override(
+                world,
+                payload.event_key,
+                duration_minutes=payload.amount if payload.amount >= 10 else 120,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if payload.event_key and payload.event_key != "auto":
+            db.add(
+                LifeEvent(
+                    user_id=None,
+                    category="city",
+                    text=f"⚡ Городской ивент: {active_ev['title']} ({active_ev['bonus_tag']})!",
+                )
+            )
+            event = f"⚡ Ивент запущен: {active_ev['title']} ({active_ev['bonus_tag']})"
+        else:
+            event = f"🔄 Ивент переключён на авторотацию: сейчас «{active_ev['title']}»"
     else:
         raise HTTPException(status_code=400, detail="Неизвестное мировое действие")
 

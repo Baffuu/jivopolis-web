@@ -9,6 +9,7 @@ from sqlalchemy.orm.attributes import flag_modified
 
 from ..db.models import CryptoRate, MarketListing, User, UserCooldown, WorldState
 from ..game_data import ITEMS, LIMITED_ITEMS, OSCAR_TIERS, RESOURCES, SHOPS
+from .city_events_service import get_active_event_key
 from .life_service import advance_daily_quest, record_life_event
 from .notify_service import notify_player_if_enabled, tglog
 from .user_service import (
@@ -245,6 +246,8 @@ async def sell_to_state(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Некорректное количество")
 
     events: list[str] = []
+    world = await ensure_world_initialized(db)
+    bazaar_bonus = 1.25 if get_active_event_key(world) == "bazaar_fair" else 1.0
     if item_key in RESOURCES:
         if player.current_place != "Глинянка":
             raise HTTPException(
@@ -256,8 +259,11 @@ async def sell_to_state(
         earned = res.cost * quantity
         if player.race == "🦝":
             earned = int(round(earned * 1.10))
+        if bazaar_bonus > 1.0:
+            earned = int(round(earned * bazaar_bonus))
         player.balance += earned
-        events.append(f"💎 Продано {res.ru_name} x{quantity} за +${earned}")
+        fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
+        events.append(f"💎 Продано {res.ru_name} x{quantity} за +${earned}{fair_tag}")
     elif item_key in ITEMS:
         if player.current_place != "Рынок":
             raise HTTPException(
@@ -276,8 +282,11 @@ async def sell_to_state(
         earned = unit_price * quantity
         if player.race == "🦝":
             earned = int(round(earned * 1.10))
+        if bazaar_bonus > 1.0:
+            earned = int(round(earned * bazaar_bonus))
         player.balance += earned
-        events.append(f"🏣 Продано {item.emoji} {item.ru_name} x{quantity} за +${earned}")
+        fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
+        events.append(f"🏣 Продано {item.emoji} {item.ru_name} x{quantity} за +${earned}{fair_tag}")
         ach = await increment_achievement_progress(db, player, "sell_achieve", quantity)
         events.extend(format_achievement_events(ach))
     else:
@@ -532,6 +541,8 @@ async def rob_bank(db: AsyncSession, player: User) -> tuple[User, int, list[str]
         success_chance += 0.10
     if inv.get("ninja", 0) > 0:
         success_chance += 0.12
+    if get_active_event_key(world) == "police_patrol":
+        success_chance = max(0.25, success_chance - 0.12)
 
     if random.random() < min(0.85, success_chance):
         base_loot = min(1500, max(50, int(world.treasury * 0.15)))

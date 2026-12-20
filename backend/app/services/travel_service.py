@@ -23,6 +23,7 @@ from ..game_data import (
     VILLAGE_BUS_STATIONS,
     get_walk_neighbors,
 )
+from .city_events_service import get_active_event_key
 from .life_service import advance_daily_quest, record_life_event
 from .user_service import (
     add_inventory_item,
@@ -134,12 +135,15 @@ async def settle_player_travel(db: AsyncSession, player: User) -> list[str]:
     if player.delivery_place and player.delivery_deadline_at:
         deadline = _ensure_aware(player.delivery_deadline_at)
         if arrival_time <= deadline and player.delivery_place == destination:
-            wage = random.randint(150, 300) + (25 if player.race == "🦉" else 0)
+            world = await ensure_world_initialized(db)
+            rush_bonus = 45 if get_active_event_key(world) == "pizza_rush" else 0
+            wage = random.randint(150, 300) + (25 if player.race == "🦉" else 0) + rush_bonus
             player.balance += wage
             target = player.delivery_place
             player.delivery_place = None
             player.delivery_deadline_at = None
-            events.append(f"🍕 Заказ доставлен! Зарплата: +${wage}")
+            rush_note = " (🔥 Час пик +$45!)" if rush_bonus > 0 else ""
+            events.append(f"🍕 Заказ доставлен! Зарплата: +${wage}{rush_note}")
             if target == "Борисовский завод":
                 c_ach = await unlock_achievement(db, player, "courier_achieve")
                 events.extend(_format_ach_events(c_ach))
