@@ -83,6 +83,9 @@ class PlayerResponse(BaseModel):
     story_title: str | None = None
     story_perk_label: str | None = None
     showcase_items: list[str] = Field(default_factory=list)
+    title_key: str | None = None
+    frame_key: str | None = None
+    mood_status: str | None = None
     is_admin: bool = False
 
 

@@ -99,6 +99,9 @@ def to_player_response(player: User) -> PlayerResponse:
             else None
         ),
         showcase_items=list(getattr(player, "showcase_items_json", None) or [])[:4],
+        title_key=getattr(player, "title_key", None),
+        frame_key=getattr(player, "frame_key", None),
+        mood_status=getattr(player, "mood_status", None),
         is_admin=player.telegram_id in get_settings().admin_ids,
     )
 

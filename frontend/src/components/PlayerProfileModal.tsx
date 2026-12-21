@@ -228,6 +228,16 @@ export function PlayerProfileModal({
                       🗼 Башня: {card.tower_best_floor} эт.
                     </span>
                   )}
+                  {card.pet_summary && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff8ea] border border-[#07060b] px-2 py-0.5">
+                      🐾 {card.pet_summary}
+                    </span>
+                  )}
+                  {card.mood_status && (
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#241f35] border border-[#07060b] px-2 py-0.5 text-[#ffbe3b]">
+                      💬 {card.mood_status}
+                    </span>
+                  )}
                   {card.inviter_nickname && (
                     <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff8ea] border border-[#07060b] px-2 py-0.5">
                       🤝 Пригласил: {card.inviter_nickname}
@@ -278,6 +288,49 @@ export function PlayerProfileModal({
 
               {!isSelf && !viewer.is_dead && !viewer.is_imprisoned && (
                 <div className="space-y-3">
+                  {/* Add Friend & Quick Trade Offer */}
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          try {
+                            await api.addFriend(card.telegram_id);
+                          } catch {
+                            // ignore duplicate
+                          }
+                        })
+                      }
+                      className="comic-btn-mint flex-1 rounded-xl py-2 text-[11px] font-display uppercase"
+                    >
+                      🤝 В друзья
+                    </button>
+                    {giftable.length > 0 && (
+                      <button
+                        type="button"
+                        disabled={busy || !activeGiftKey}
+                        onClick={() =>
+                          void run(async () => {
+                            try {
+                              await api.offerTrade({
+                                target_id: card.telegram_id,
+                                offer_item_key: activeGiftKey,
+                                offer_item_qty: 1,
+                                request_cash: Math.max(10, parsedAmount),
+                              });
+                            } catch {
+                              // handled by parent or invalid input
+                            }
+                          })
+                        }
+                        className="comic-btn-gold flex-1 rounded-xl py-2 text-[11px] font-display uppercase"
+                      >
+                        🔄 Обмен (${parsedAmount})
+                      </button>
+                    )}
+                  </div>
+
                   {/* Tactical Same-Street PvP Duel Challenge */}
                   {onChallengeDuel && card.profile_type === "public" && !card.is_dead && (
                     <div className="rounded-2xl comic-inset border-[2.5px] border-[#07060b] shadow-[4px_4px_0_#07060b] p-3.5 space-y-2.5 bg-gradient-to-br from-[#2a192c] via-[#1c162b] to-[#130f1e]">

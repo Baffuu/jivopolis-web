@@ -1,0 +1,746 @@
+import { useEffect, useState } from "react";
+import {
+  Car,
+  Fish,
+  MessageCircle,
+  PawPrint,
+  Send,
+  Users,
+  X,
+} from "lucide-react";
+import { api } from "../lib/api";
+import { playSfx } from "../lib/sounds";
+import { haptic } from "../lib/telegram";
+import {
+  ChatMsg,
+  DirectTradeEntry,
+  FishJournalInfo,
+  FriendEntry,
+  GarageInfo,
+  InventoryEntry,
+  PetInfo,
+  Player,
+  TitlesOverview,
+} from "../types/game";
+
+export type PlusTab = "chat" | "friends" | "pet" | "garage" | "collection";
+
+interface Props {
+  initialTab?: PlusTab;
+  player: Player;
+  inventory: InventoryEntry[];
+  liveChatEvent?: ChatMsg | null;
+  onSync: (res: { player: Player; events: string[] }) => Promise<void>;
+  onInspectPlayer: (id: number) => void;
+  onNotify: (msg: string) => void;
+  onClose: () => void;
+}
+
+const PART_UI: Record<string, { emoji: string; label: string }> = {
+  gear: { emoji: "⚙️", label: "Шестерня" },
+  bolt: { emoji: "🔩", label: "Болт" },
+  spark: { emoji: "⚡", label: "Искра" },
+  battery: { emoji: "🔋", label: "Батарея" },
+};
+
+export function CityLifePlusModal({
+  initialTab = "chat",
+  player,
+  inventory,
+  liveChatEvent,
+  onSync,
+  onInspectPlayer,
+  onNotify,
+  onClose,
+}: Props) {
+  const [tab, setTab] = useState<PlusTab>(initialTab);
+  const [chatChannel, setChatChannel] = useState<"global" | "local">("global");
+  const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [draft, setDraft] = useState("");
+  const [friends, setFriends] = useState<FriendEntry[]>([]);
+  const [trades, setTrades] = useState<DirectTradeEntry[]>([]);
+  const [pet, setPet] = useState<PetInfo | null>(null);
+  const [petName, setPetName] = useState("");
+  const [garage, setGarage] = useState<GarageInfo | null>(null);
+  const [journal, setJournal] = useState<FishJournalInfo | null>(null);
+  const [titles, setTitles] = useState<TitlesOverview | null>(null);
+  const [moodDraft, setMoodDraft] = useState(player.mood_status ?? "");
+  const [conveyorSeq, setConveyorSeq] = useState<string[] | null>(null);
+  const [conveyorAns, setConveyorAns] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const loadChat = async (ch: "global" | "local") => {
+    const rows = await api.getChat(ch).catch(() => []);
+    setMessages(rows);
+  };
+
+  useEffect(() => {
+    if (tab === "chat") void loadChat(chatChannel);
+    if (tab === "friends") {
+      void api.getFriends().then(setFriends).catch(() => {});
+      void api.getTrades().then(setTrades).catch(() => {});
+    }
+    if (tab === "pet") void api.getPet().then(setPet).catch(() => {});
+    if (tab === "garage") void api.getGarage().then(setGarage).catch(() => {});
+    if (tab === "collection") {
+      void api.getFishJournal().then(setJournal).catch(() => {});
+      void api.getTitles().then((t) => {
+        setTitles(t);
+        setMoodDraft(t.mood_status);
+      }).catch(() => {});
+    }
+  }, [tab, chatChannel]);
+
+  useEffect(() => {
+    if (!liveChatEvent) return;
+    const expectedCh = chatChannel === "global" ? "global" : player.current_place;
+    if (liveChatEvent.channel === expectedCh) {
+      setMessages((prev) =>
+        prev.some((m) => m.id === liveChatEvent.id) ? prev : [...prev.slice(-39), liveChatEvent]
+      );
+    }
+  }, [liveChatEvent, chatChannel, player.current_place]);
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    haptic("light");
+    try {
+      await fn();
+    } catch (err) {
+      playSfx("error");
+      onNotify(err instanceof Error ? err.message : "Ошибка");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const foodItems = inventory.filter((i) => i.type === "food" && i.quantity > 0);
+
+  return (
+    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[90vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        <div className="px-4 py-3 bg-[#120f1c] border-b-[2.5px] border-[#07060b] flex items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display text-base text-[#ffbe3b] uppercase leading-tight">
+              Живополис+
+            </h2>
+            <p className="text-[10px] font-bold text-[#a9a2b8]">
+              ЖивЧат · Друзья · Питомец · Гараж · Коллекция
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] flex items-center justify-center text-[#fff7e6]"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-5 gap-1 px-2 py-2 bg-[#161224] border-b-[2.5px] border-[#07060b]">
+          {(
+            [
+              { id: "chat", label: "Чат", Icon: MessageCircle },
+              { id: "friends", label: "Друзья", Icon: Users },
+              { id: "pet", label: "Питомец", Icon: PawPrint },
+              { id: "garage", label: "Гараж", Icon: Car },
+              { id: "collection", label: "Архив", Icon: Fish },
+            ] as const
+          ).map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`rounded-xl py-1.5 text-[10px] font-display flex flex-col items-center gap-0.5 ${
+                tab === id ? "comic-btn-gold" : "bg-[#1c182a] text-[#a9a2b8] border border-[#07060b]"
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#14111e]">
+          {/* LIVE CHAT */}
+          {tab === "chat" && (
+            <div className="flex flex-col space-y-2.5 h-full">
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setChatChannel("global")}
+                  className={`rounded-xl py-1.5 text-[11px] font-bold border border-[#07060b] ${
+                    chatChannel === "global" ? "bg-[#ffbe3b] text-[#07060b]" : "bg-[#1c182a] text-[#a9a2b8]"
+                  }`}
+                >
+                  Весь город
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChatChannel("local")}
+                  className={`rounded-xl py-1.5 text-[11px] font-bold border border-[#07060b] truncate px-2 ${
+                    chatChannel === "local" ? "bg-[#36c98e] text-[#07120d]" : "bg-[#1c182a] text-[#a9a2b8]"
+                  }`}
+                >
+                  {player.current_place}
+                </button>
+              </div>
+              <div className="min-h-[220px] max-h-64 overflow-y-auto comic-inset rounded-2xl p-2.5 space-y-1.5">
+                {messages.length === 0 ? (
+                  <div className="text-center text-xs text-[#a9a2b8] py-8">
+                    Пока тихо — напиши первым!
+                  </div>
+                ) : (
+                  messages.map((m) => (
+                    <div key={m.id} className="rounded-xl bg-black/25 px-2.5 py-1.5 text-xs space-y-0.5">
+                      <div className="flex items-center justify-between gap-2 text-[10px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onInspectPlayer(m.user_id);
+                          }}
+                          className="font-bold text-[#ffbe3b] hover:underline truncate"
+                        >
+                          {m.race} {m.nickname}
+                          {m.title_label ? ` · ${m.title_label}` : ""}
+                        </button>
+                        <span className="text-[#8e86a0] font-mono-num shrink-0">
+                          {new Date(m.created_at).toLocaleTimeString("ru-RU", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
+                      </div>
+                      <div className="text-[#f5ebd4] break-words">{m.text}</div>
+                    </div>
+                  ))
+                )}
+              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const clean = draft.trim();
+                  if (!clean) return;
+                  void run(async () => {
+                    const sent = await api.sendChat(chatChannel, clean);
+                    setMessages((prev) =>
+                      prev.some((x) => x.id === sent.id) ? prev : [...prev.slice(-39), sent]
+                    );
+                    setDraft("");
+                  });
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  maxLength={240}
+                  placeholder="Написать в ЖивЧат…"
+                  className="flex-1 comic-inset rounded-xl px-3 py-2 text-xs text-[#f5ebd4] focus:outline-none focus:border-[#ffbe3b]"
+                />
+                <button
+                  type="submit"
+                  disabled={busy || !draft.trim()}
+                  className="comic-btn-gold rounded-xl px-3 py-2 disabled:opacity-35"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* FRIENDS & DIRECT TRADES */}
+          {tab === "friends" && (
+            <div className="space-y-3">
+              <div className="space-y-2">
+                <div className="text-xs font-display uppercase text-[#ffbe3b]">
+                  Друзья ({friends.length})
+                </div>
+                {friends.length === 0 ? (
+                  <div className="comic-inset rounded-xl p-3 text-[11px] text-[#a9a2b8]">
+                    Откройте профиль любого игрока на остановке или в чате, чтобы добавить в друзья или предложить обмен!
+                  </div>
+                ) : (
+                  friends.map((f) => (
+                    <div
+                      key={f.telegram_id}
+                      className="comic-inset rounded-xl px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onInspectPlayer(f.telegram_id);
+                        }}
+                        className="text-left min-w-0 flex-1"
+                      >
+                        <div className="text-xs font-bold text-[#f5ebd4] truncate">
+                          {f.race} {f.nickname} · Ур.{f.level}
+                        </div>
+                        <div className="text-[10px] text-[#7be4ba] truncate">
+                          {f.current_place ?? "Скрыт"}{f.mood_status ? ` · «${f.mood_status}»` : ""}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            const res = await api.removeFriend(f.telegram_id);
+                            setFriends(res.friends);
+                            onNotify(res.events[0] ?? "Удалён");
+                          })
+                        }
+                        className="text-[10px] text-rose-300 font-bold shrink-0"
+                      >
+                        Убрать
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="text-xs font-display uppercase text-[#54e3a7]">
+                  Прямые обмены 1-на-1 ({trades.filter((t) => t.status === "pending").length})
+                </div>
+                {trades.length === 0 ? (
+                  <div className="comic-inset rounded-xl p-3 text-[11px] text-[#a9a2b8]">
+                    Активных предложений обмена пока нет.
+                  </div>
+                ) : (
+                  trades.map((tr) => {
+                    const isIncoming = tr.receiver_id === player.telegram_id;
+                    return (
+                      <div key={tr.id} className="comic-inset rounded-xl p-2.5 space-y-1.5 text-[11px]">
+                        <div className="flex justify-between font-bold">
+                          <span className="text-[#f5ebd4]">
+                            {tr.sender_name} ↔ {tr.receiver_name}
+                          </span>
+                          <span className="text-[#ffbe3b] uppercase text-[9px]">{tr.status}</span>
+                        </div>
+                        <div className="text-[#d6d0c4]">
+                          Даёт: {tr.offer_item_name ? `${tr.offer_item_name}×${tr.offer_item_qty} ` : ""}${tr.offer_cash ? `$${tr.offer_cash}` : ""}
+                          {" · "}Просит: {tr.request_item_name ? `${tr.request_item_name}×${tr.request_item_qty} ` : ""}${tr.request_cash ? `$${tr.request_cash}` : ""}
+                        </div>
+                        {tr.status === "pending" && (
+                          <div className="flex gap-1.5">
+                            {isIncoming && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void run(async () => {
+                                    const res = await api.respondTrade(tr.id, true);
+                                    setTrades(res.trades);
+                                    await onSync({ player: res.player, events: res.events });
+                                  })
+                                }
+                                className="comic-btn-mint flex-1 rounded-lg py-1 text-[10px] font-display"
+                              >
+                                ПРИНЯТЬ
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void run(async () => {
+                                  const res = await api.respondTrade(tr.id, false);
+                                  setTrades(res.trades);
+                                  onNotify(res.events[0] ?? "Закрыто");
+                                })
+                              }
+                              className="comic-btn-red flex-1 rounded-lg py-1 text-[10px] font-display"
+                            >
+                              {isIncoming ? "ОТКАЗ" : "ОТМЕНА"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* COMPANION PET */}
+          {tab === "pet" && (
+            <div className="space-y-3">
+              {pet?.owned ? (
+                <div className="comic-inset rounded-2xl p-4 space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span className="h-14 w-14 rounded-2xl bg-[#241f35] border-2 border-[#ffbe3b] flex items-center justify-center text-3xl">
+                      {pet.emoji}
+                    </span>
+                    <div>
+                      <div className="font-display text-base text-[#ffbe3b]">{pet.name}</div>
+                      <div className="text-[11px] font-semibold text-[#54e3a7]">{pet.perk}</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-[10px] font-bold">
+                    <div className="rounded-lg bg-black/30 p-2">Сытость: {pet.hunger}%</div>
+                    <div className="rounded-lg bg-black/30 p-2">Радость: {pet.happiness}%</div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase text-[#a9a2b8]">Покормить из рюкзака:</div>
+                    {foodItems.length === 0 ? (
+                      <div className="text-xs text-[#a9a2b8]">Нет еды в рюкзаке — купите яблоко или кофе!</div>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {foodItems.slice(0, 8).map((f) => (
+                          <button
+                            key={f.item_key}
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                const res = await api.feedPet(f.item_key);
+                                setPet(res.pet);
+                                await onSync({ player: res.player, events: res.events });
+                              })
+                            }
+                            className="comic-btn rounded-lg bg-[#221d33] px-2.5 py-1.5 text-[11px] text-[#f5ebd4]"
+                          >
+                            {f.emoji} {f.ru_name} ({f.quantity})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <input
+                    value={petName}
+                    onChange={(e) => setPetName(e.target.value)}
+                    placeholder="Кличка питомца (необязательно)"
+                    maxLength={40}
+                    className="w-full comic-inset rounded-xl px-3 py-2 text-xs text-[#f5ebd4]"
+                  />
+                  {(pet?.catalog ?? []).map((p) => (
+                    <div key={p.key} className="comic-inset rounded-2xl p-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-display text-xs text-[#f5ebd4]">
+                          {p.emoji} {p.name}
+                        </div>
+                        <div className="text-[10px] text-[#54e3a7] font-semibold">{p.perk}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy || player.balance < p.cost}
+                        onClick={() =>
+                          void run(async () => {
+                            const res = await api.adoptPet(p.key, petName);
+                            setPet(res.pet);
+                            await onSync({ player: res.player, events: res.events });
+                          })
+                        }
+                        className="comic-btn-gold shrink-0 rounded-xl px-3 py-1.5 text-xs font-mono-num disabled:opacity-35"
+                      >
+                        ${p.cost}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* GARAGE & TAXI */}
+          {tab === "garage" && garage && (
+            <div className="space-y-3">
+              <div className="comic-paper rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-display text-xs text-[#07060b] uppercase">
+                    Гараж · Ур. {garage.level}/3
+                  </div>
+                  <div className="text-[11px] font-bold text-[#3f374f]">
+                    Рейсов выполнено: {garage.rides_done}
+                  </div>
+                </div>
+                {garage.upgrade_cost && (
+                  <button
+                    type="button"
+                    disabled={busy || player.balance < garage.upgrade_cost}
+                    onClick={() =>
+                      void run(async () => {
+                        const res = await api.garageAction("upgrade");
+                        setGarage(res.garage);
+                        await onSync({ player: res.player, events: res.events });
+                      })
+                    }
+                    className="comic-btn-gold rounded-xl px-3 py-1.5 text-[10px] font-display disabled:opacity-35"
+                  >
+                    АПГРЕЙД ${garage.upgrade_cost}
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={busy || garage.cooldown_seconds > 0}
+                onClick={() =>
+                  void run(async () => {
+                    const res = await api.runTaxiGig();
+                    setGarage(res.garage);
+                    await onSync({ player: res.player, events: res.events });
+                  })
+                }
+                className="comic-btn-mint w-full rounded-xl py-2.5 text-xs font-display uppercase disabled:opacity-40"
+              >
+                {garage.cooldown_seconds > 0
+                  ? `Следующий заказ через ${garage.cooldown_seconds}с`
+                  : "Выехать на заказ такси"}
+              </button>
+
+              <div className="space-y-2">
+                {garage.cars.map((c) => (
+                  <div key={c.key} className="comic-inset rounded-xl p-3 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-[#f5ebd4]">
+                        {c.emoji} {c.name}
+                      </div>
+                      <div className="text-[10px] text-[#54e3a7]">Базовая ставка: ${c.base_pay}/рейс</div>
+                    </div>
+                    {c.active ? (
+                      <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d]">
+                        <span>АКТИВЕН</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busy || !c.unlocked}
+                        onClick={() =>
+                          void run(async () => {
+                            const res = await api.garageAction("select", c.key);
+                            setGarage(res.garage);
+                            onNotify(res.events[0] ?? "Выбрано");
+                          })
+                        }
+                        className="comic-btn-gold rounded-lg px-2.5 py-1 text-[10px] font-display disabled:opacity-35"
+                      >
+                        {c.unlocked ? "ВЫБРАТЬ" : "ЗАКРЫТО"}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* FISH JOURNAL, FACTORY CONVEYOR & TITLES */}
+          {tab === "collection" && (
+            <div className="space-y-3">
+              {/* Factory Conveyor Mini-Game */}
+              <div className="comic-inset rounded-2xl p-3 space-y-2 border border-[#ffbe3b]/35">
+                <div className="flex items-center justify-between">
+                  <span className="font-display text-xs text-[#ffbe3b] uppercase">
+                    ⚙️ Конвейер Электрозавода
+                  </span>
+                  {conveyorSeq && (
+                    <span className="text-[10px] font-mono-num text-[#54e3a7]">
+                      {conveyorAns.length}/{conveyorSeq.length}
+                    </span>
+                  )}
+                </div>
+                {!conveyorSeq ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        const res = await api.startConveyor();
+                        setConveyorSeq(res.sequence);
+                        setConveyorAns([]);
+                      })
+                    }
+                    className="comic-btn-gold w-full rounded-xl py-2 text-xs font-display uppercase"
+                  >
+                    Начать смену (6 деталей)
+                  </button>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-center gap-1.5 text-xl bg-black/35 rounded-xl py-2">
+                      {conveyorSeq.map((p, i) => (
+                        <span
+                          key={i}
+                          className={`px-1.5 py-0.5 rounded-lg ${
+                            i === conveyorAns.length
+                              ? "bg-[#ffbe3b] scale-110"
+                              : i < conveyorAns.length
+                              ? "opacity-40"
+                              : ""
+                          }`}
+                        >
+                          {PART_UI[p]?.emoji}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {Object.entries(PART_UI).map(([k, info]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            const next = [...conveyorAns, k];
+                            setConveyorAns(next);
+                            if (next.length >= conveyorSeq.length) {
+                              void run(async () => {
+                                const res = await api.finishConveyor(next);
+                                setConveyorSeq(null);
+                                setConveyorAns([]);
+                                await onSync({ player: res.player, events: res.events });
+                              });
+                            }
+                          }}
+                          className="comic-btn rounded-xl bg-[#221d33] py-2 text-center"
+                        >
+                          <div className="text-lg">{info.emoji}</div>
+                          <div className="text-[9px] text-[#d6d0c4]">{info.label}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Fish Encyclopedia */}
+              {journal && (
+                <div className="comic-inset rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-display text-[#54e3a7]">
+                    <span>Энциклопедия рыбака</span>
+                    <span>{journal.unique_count}/{journal.total_species}</span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5 text-center">
+                    {journal.species.map((s) => (
+                      <div
+                        key={s.key}
+                        className={`rounded-xl p-1.5 border ${
+                          s.discovered
+                            ? "bg-[#162d26] border-[#36c98e]/60"
+                            : "bg-black/30 border-[#07060b] opacity-40"
+                        }`}
+                      >
+                        <div className="text-lg">{s.discovered ? s.emoji : "❔"}</div>
+                        <div className="text-[9px] font-mono-num text-[#f5ebd4]">{s.caught_count}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="space-y-1.5">
+                    {journal.milestones.map((m) => (
+                      <div key={m.count} className="flex items-center justify-between text-[11px] bg-black/25 rounded-lg px-2.5 py-1.5">
+                        <span className="text-[#f5ebd4]">
+                          {m.count} видов: {m.title} (+${m.money})
+                        </span>
+                        {m.claimed ? (
+                          <span className="text-[#54e3a7] font-bold">✓</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy || !m.unlocked}
+                            onClick={() =>
+                              void run(async () => {
+                                const res = await api.claimFishMilestone(m.count);
+                                setJournal(res.journal);
+                                await onSync({ player: res.player, events: res.events });
+                              })
+                            }
+                            className="comic-btn-gold rounded px-2 py-0.5 text-[10px] font-display disabled:opacity-30"
+                          >
+                            ЗАБРАТЬ
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Titles, Frames & Mood Status */}
+              {titles && (
+                <div className="comic-inset rounded-2xl p-3 space-y-2.5">
+                  <div className="text-xs font-display uppercase text-[#ffbe3b]">
+                    Титул, рамка и статус
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      value={moodDraft}
+                      onChange={(e) => setMoodDraft(e.target.value)}
+                      maxLength={80}
+                      placeholder="Статус: ищу дуэль / еду в Горный"
+                      className="flex-1 rounded-lg bg-black/35 border border-[#07060b] px-2.5 py-1.5 text-[11px] text-[#f5ebd4]"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const res = await api.setTitles({ mood_status: moodDraft });
+                          setTitles(res.titles);
+                          await onSync({ player: res.player, events: res.events });
+                        })
+                      }
+                      className="comic-btn-mint rounded-lg px-2.5 text-[10px] font-display"
+                    >
+                      OK
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {titles.titles.map((t) => (
+                      <button
+                        key={t.key}
+                        type="button"
+                        disabled={busy || !t.unlocked}
+                        onClick={() =>
+                          void run(async () => {
+                            const res = await api.setTitles({ title_key: t.key });
+                            setTitles(res.titles);
+                            await onSync({ player: res.player, events: res.events });
+                          })
+                        }
+                        className={`rounded-lg px-2 py-1 text-[10px] font-bold border disabled:opacity-30 ${
+                          titles.active_title === t.key
+                            ? "bg-[#ffbe3b] text-[#07060b] border-[#07060b]"
+                            : "bg-[#1a1626] text-[#d6d0c4] border-[#07060b]"
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {titles.frames.map((f) => (
+                      <button
+                        key={f.key}
+                        type="button"
+                        disabled={busy || !f.unlocked}
+                        onClick={() =>
+                          void run(async () => {
+                            const res = await api.setTitles({ frame_key: f.key });
+                            setTitles(res.titles);
+                            await onSync({ player: res.player, events: res.events });
+                          })
+                        }
+                        className={`rounded-lg px-2 py-1 text-[10px] font-bold border disabled:opacity-30 ${
+                          titles.active_frame === f.key
+                            ? "bg-[#36c98e] text-[#07120d] border-[#07060b]"
+                            : "bg-[#1a1626] text-[#d6d0c4] border-[#07060b]"
+                        }`}
+                      >
+                        Рамка: {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

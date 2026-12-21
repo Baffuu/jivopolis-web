@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, CheckCircle2, Compass, Lock, Sparkles, X } from "lucide-react";
+import { api } from "../lib/api";
 import { GameIconKey, getGameIcon, getNpcPortrait, getSceneArt } from "../lib/art";
 import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
-import { Player, StoryState } from "../types/game";
+import { Arc2State, Player, StoryState } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 
 interface Props {
@@ -60,9 +61,16 @@ export function StoryModal({
   onCompleteSideCase,
   onClaimContract,
 }: Props) {
-  const [tab, setTab] = useState<"chapter" | "side" | "archive">("chapter");
+  const [tab, setTab] = useState<"chapter" | "side" | "arc2" | "archive">("chapter");
+  const [arc2, setArc2] = useState<Arc2State | null>(null);
   const [busyChoice, setBusyChoice] = useState<string | null>(null);
   const [lastReply, setLastReply] = useState<{ text: string; npcName: string } | null>(null);
+
+  useEffect(() => {
+    if (tab === "arc2") {
+      void api.getArc2().then(setArc2).catch(() => {});
+    }
+  }, [tab]);
 
   const chapter = story.current_chapter;
   const ending = story.ending;
@@ -141,11 +149,11 @@ export function StoryModal({
         </div>
 
         {/* Tab Bar */}
-        <div className="grid grid-cols-3 gap-1.5 px-3 py-2 bg-[#161224] border-b-[2.5px] border-[#07060b]">
+        <div className="grid grid-cols-4 gap-1 px-3 py-2 bg-[#161224] border-b-[2.5px] border-[#07060b]">
           <button
             type="button"
             onClick={() => setTab("chapter")}
-            className={`rounded-xl py-1.5 text-[11px] font-display uppercase ${
+            className={`rounded-xl py-1.5 text-[10px] font-display uppercase ${
               tab === "chapter" ? "comic-btn-gold" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
             }`}
           >
@@ -154,16 +162,25 @@ export function StoryModal({
           <button
             type="button"
             onClick={() => setTab("side")}
-            className={`rounded-xl py-1.5 text-[11px] font-display uppercase ${
+            className={`rounded-xl py-1.5 text-[10px] font-display uppercase ${
               tab === "side" ? "comic-btn-mint" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
             }`}
           >
-            Дела ({sideDoneCount}/{sideCases.length})
+            Дела {sideDoneCount}/{sideCases.length}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("arc2")}
+            className={`rounded-xl py-1.5 text-[10px] font-display uppercase ${
+              tab === "arc2" ? "comic-btn-gold" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
+            }`}
+          >
+            Арка 2
           </button>
           <button
             type="button"
             onClick={() => setTab("archive")}
-            className={`rounded-xl py-1.5 text-[11px] font-display uppercase flex items-center justify-center gap-1 ${
+            className={`rounded-xl py-1.5 text-[10px] font-display uppercase flex items-center justify-center gap-1 ${
               tab === "archive" ? "comic-btn-red" : "comic-btn bg-[#1c182a] text-[#a9a2b8]"
             }`}
           >
@@ -524,6 +541,102 @@ export function StoryModal({
                     ))}
                 </div>
               ))}
+            </div>
+          )}
+
+          {tab === "arc2" && (
+            <div className="space-y-3">
+              {!arc2 ? (
+                <div className="comic-inset rounded-xl p-6 text-center text-xs text-[#a9a2b8]">
+                  Загружаем «Тайну Старого Порта»…
+                </div>
+              ) : arc2.is_finished ? (
+                <div className="comic-paper rounded-2xl p-4 text-center space-y-2">
+                  <span className="comic-tag inline-block bg-[#36c98e] px-3 py-1 text-[10px] font-display text-[#07120d]">
+                    <span>АРКА №2 ПРОЙДЕНА</span>
+                  </span>
+                  <h3 className="font-display text-lg text-[#07060b] uppercase">Капитан Причала</h3>
+                  <p className="text-xs font-bold text-[#3b344b]">
+                    Старый Порт открыт для всего Живополиса! Титул разблокирован в разделе «Живополис+ → Архив».
+                  </p>
+                </div>
+              ) : !arc2.unlocked ? (
+                <div className="comic-inset rounded-2xl p-4 text-center space-y-2">
+                  <Lock className="w-6 h-6 text-[#ffbe3b] mx-auto" />
+                  <div className="font-display text-sm text-[#ffbe3b]">Тайна Старого Порта</div>
+                  <p className="text-xs text-[#a9a2b8]">
+                    {arc2.block_reason ?? "Завершите основную кампанию, чтобы открыть продолжение!"}
+                  </p>
+                </div>
+              ) : arc2.current_chapter && (
+                <div className="space-y-3">
+                  {lastReply && (
+                    <div className="bubble-pop comic-paper rounded-xl p-3 border-l-[6px] border-l-[#36c98e] text-xs font-bold text-[#141020]">
+                      {lastReply.text}
+                    </div>
+                  )}
+                  <div className="relative h-40 rounded-2xl overflow-hidden border-[2.5px] border-[#07060b]">
+                    <img
+                      src={getSceneArt(arc2.current_chapter.scene_place)}
+                      alt={arc2.current_chapter.scene_place}
+                      className="h-full w-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#0e0c15] via-[#0e0c15]/35 to-transparent" />
+                    <div className="absolute bottom-2.5 left-3 right-3 flex items-end gap-2.5">
+                      <NpcPortrait npc={arc2.current_chapter.npc} sizeClass="h-14 w-14" />
+                      <div className="min-w-0">
+                        <div className="font-display text-sm text-[#f5ebd4] leading-tight">
+                          {arc2.current_chapter.title}
+                        </div>
+                        <div className="text-[11px] font-bold text-[#ffbe3b]">
+                          {arc2.current_chapter.npc.name} · Глава {arc2.completed_count + 1}/{arc2.total_chapters}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="comic-paper rounded-xl p-3 text-xs font-bold text-[#1a1526]">
+                    {arc2.current_chapter.narration}
+                  </div>
+                  <div className="comic-inset rounded-xl p-3 italic text-xs text-[#f5ebd4]">
+                    «{arc2.current_chapter.dialogue}»
+                  </div>
+                  {!arc2.can_advance ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenTransit();
+                      }}
+                      className="comic-btn-mint w-full rounded-xl py-2.5 text-xs font-display uppercase"
+                    >
+                      {arc2.block_reason ?? `Ехать: ${arc2.current_chapter.required_place_label}`}
+                    </button>
+                  ) : (
+                    arc2.current_chapter.choices.map((ch) => (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        disabled={Boolean(busyChoice)}
+                        onClick={async () => {
+                          setBusyChoice(`a2:${ch.id}`);
+                          try {
+                            const res = await api.advanceArc2(arc2.current_chapter!.step_key, ch.id);
+                            setArc2(res.arc2);
+                            setLastReply({ text: res.npc_reply, npcName: arc2.current_chapter!.npc.name });
+                            playSfx("win");
+                          } finally {
+                            setBusyChoice(null);
+                          }
+                        }}
+                        className="comic-btn-gold w-full rounded-xl p-3 text-left space-y-0.5"
+                      >
+                        <div className="font-display text-xs">{ch.label}</div>
+                        <div className="text-[10px] font-bold opacity-85">{ch.hint}</div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           )}
 

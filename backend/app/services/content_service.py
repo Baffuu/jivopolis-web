@@ -16,6 +16,7 @@ from .city_events_service import get_active_event_key
 from .life_service import advance_daily_quest, record_life_event
 from .pass_service import advance_weekly_pass
 from .user_service import add_inventory_item, award_xp, ensure_world_initialized, get_inventory_map
+from .weather_service import parse_weather
 
 BUSINESS_CATALOG: dict[str, dict[str, Any]] = {
     "shawarma_cart": {
@@ -127,7 +128,21 @@ async def start_encounter(db: AsyncSession, player: User) -> dict[str, Any]:
             status_code=400, detail=f"Новая встреча на улице через {rem} сек."
         )
 
-    enc = random.choice(STREET_ENCOUNTERS)
+    world = await ensure_world_initialized(db)
+    wcode = int(parse_weather(world.weather_code, 0))
+    pool = []
+    for e in STREET_ENCOUNTERS:
+        places = e.get("places")
+        wcodes = e.get("weather_codes")
+        if places and player.current_place not in places:
+            continue
+        if wcodes and wcode not in wcodes:
+            continue
+        pool.append(e)
+    # Double weight for specialized district/weather scenes so they feel memorable!
+    special = [e for e in pool if e.get("places") or e.get("weather_codes")]
+    weighted = pool + special if special else pool
+    enc = random.choice(weighted or STREET_ENCOUNTERS)
     await _set_session(
         db, player.telegram_id, "encounter", {"key": enc["key"], "place": player.current_place}
     )
@@ -299,7 +314,7 @@ async def resolve_encounter(
             player.balance += 15
             await award_xp(db, player, 3)
             outcome_text = "Душевная беседа о старых кварталах (+$15, +3 XP)."
-    else:  # pizza_shortcut
+    elif ek == "pizza_shortcut":
         if choice_id == "guide":
             player.balance += 32
             await award_xp(db, player, 3)
@@ -314,6 +329,29 @@ async def resolve_encounter(
             player.balance += 18
             await award_xp(db, player, 2)
             outcome_text = "Курьер просигналил на прощание (+$18, +2 XP)."
+    else:
+        # Weather & district specialized encounters (10 new scenes)
+        bonus_hit = choice.get("race_bonus") == r
+        cash = random.randint(24, 48) + (18 if bonus_hit else 0)
+        xp_gain = random.randint(3, 5)
+        player.balance += cash
+        if choice_id in {"share_tea", "step_back", "skip_stone", "rest_tunnel", "listen_warm", "tune_back", "taste_both"}:
+            player.health = min(100, player.health + 9)
+        if choice_id in {"grab_tin", "open_bottle", "bribe_bread"} and random.random() < (0.65 if bonus_hit else 0.4):
+            loot = "lootbox" if choice_id == "grab_tin" else "seashell"
+            await add_inventory_item(db, player.telegram_id, loot, 1)
+            extra = " и находка в рюкзак!"
+        elif choice_id == "dig_cart":
+            ore = "gold" if (r == "🐶" or random.random() < 0.35) else "iron"
+            await add_inventory_item(db, player.telegram_id, ore, 1)
+            extra = f" и руда ({ore})!"
+        elif choice_id == "help_find_track":
+            await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
+            extra = " и жетон метро!"
+        else:
+            extra = "!"
+        await award_xp(db, player, xp_gain)
+        outcome_text = f"+${cash}, +{xp_gain} XP{extra}"
 
     now = _utc_now()
     cd = (

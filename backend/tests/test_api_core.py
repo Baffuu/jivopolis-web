@@ -1112,3 +1112,106 @@ async def test_encounters_dice_mine_grid_kiosk_clan_finish_and_economy_cap(
         assert battle.json()["history"][0]["winners"][0]["name"] == "Гроза Района"
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_plus_expansion_chat_friends_trade_pet_garage_conveyor_fish_and_arc2(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from backend.app.db.models import User, UserStoryState
+    from backend.app.game_data.encounters import STREET_ENCOUNTERS
+    from backend.app.services.expansion_service import record_fish_catch
+    from backend.app.services.user_service import add_inventory_item
+
+    client, session_factory = api_client
+    h1 = {"X-Dev-User-Id": "750001"}
+    h2 = {"X-Dev-User-Id": "750002"}
+    await client.post("/api/auth/register", headers=h1, json={"nickname": "Капитан", "race": "🐱"})
+    await client.post("/api/auth/register", headers=h2, json={"nickname": "Боцман", "race": "🐶"})
+    assert len(STREET_ENCOUNTERS) == 18
+
+    async with session_factory() as db:
+        u1 = await db.get(User, 750001)
+        u2 = await db.get(User, 750002)
+        assert u1 is not None and u2 is not None
+        u1.balance = 2000
+        u2.balance = 500
+        u1.story_ending_key = "people"
+        u1.current_place = "Морской"
+        db.add(UserStoryState(user_id=750001, current_step_key="epilogue", tokens_found=5, ending_key="people"))
+        await add_inventory_item(db, 750001, "apple", 3)
+        for sp in ("seashell", "blue_fish"):
+            await record_fish_catch(db, 750001, sp)
+        await db.commit()
+
+    # 1. Live chat global & local
+    m1 = await client.post("/api/plus/chat", headers=h1, json={"channel": "global", "text": "Привет всем!"})
+    assert m1.status_code == 200
+    cl = await client.get("/api/plus/chat?channel=global", headers=h2)
+    assert cl.status_code == 200 and cl.json()[0]["text"] == "Привет всем!"
+
+    # 2. Friends & Direct 1-on-1 Trade (apple for $40)
+    af = await client.post("/api/plus/friends", headers=h1, json={"target_id": 750002})
+    assert af.status_code == 200 and len(af.json()["friends"]) == 1
+    tr = await client.post(
+        "/api/plus/trades",
+        headers=h1,
+        json={"target_id": 750002, "offer_item_key": "apple", "offer_item_qty": 1, "request_cash": 40},
+    )
+    assert tr.status_code == 200
+    tid = tr.json()["trades"][0]["id"]
+    acc = await client.post(f"/api/plus/trades/{tid}/respond", headers=h2, json={"accept": True})
+    assert acc.status_code == 200
+    assert acc.json()["player"]["balance"] == 460
+
+    # 3. Companion Pet adopt & feed
+    ad = await client.post("/api/plus/pet/adopt", headers=h1, json={"pet_key": "corgi", "custom_name": "Барсик"})
+    assert ad.status_code == 200 and ad.json()["pet"]["owned"] is True
+    fd = await client.post("/api/plus/pet/feed", headers=h1, json={"item_key": "apple"})
+    assert fd.status_code == 200 and fd.json()["pet"]["hunger"] >= 95
+
+    # 4. Garage upgrade & taxi gig
+    gr = await client.get("/api/plus/garage", headers=h1)
+    assert gr.status_code == 200
+    up = await client.post("/api/plus/garage/action", headers=h1, json={"action": "upgrade"})
+    assert up.status_code == 200 and up.json()["garage"]["level"] == 2
+    ride = await client.post("/api/plus/garage/ride", headers=h1)
+    assert ride.status_code == 200 and ride.json()["garage"]["rides_done"] == 1
+
+    # 5. Factory Conveyor mini-game
+    cs = await client.post("/api/plus/conveyor/start", headers=h1)
+    assert cs.status_code == 200
+    seq = cs.json()["sequence"]
+    cf = await client.post("/api/plus/conveyor/finish", headers=h1, json={"answers": seq})
+    assert cf.status_code == 200 and cf.json()["result"]["correct"] == 6
+
+    # 6. Fish Encyclopedia & milestone claim
+    fj = await client.get("/api/plus/fish-journal", headers=h1)
+    assert fj.status_code == 200 and fj.json()["unique_count"] == 2
+    fc = await client.post("/api/plus/fish-journal/claim/2", headers=h1)
+    assert fc.status_code == 200
+
+    # 7. Titles, frames & mood status
+    tt = await client.post("/api/plus/titles", headers=h1, json={"title_key": "story_hero", "frame_key": "gold", "mood_status": "В порту"})
+    assert tt.status_code == 200 and tt.json()["player"]["title_key"] == "story_hero"
+
+    # 8. Story Arc 2 («Тайна Старого Порта», 5 chapters!)
+    async def _mv(place: str) -> None:
+        async with session_factory() as db:
+            u = await db.get(User, 750001)
+            assert u is not None
+            u.current_place = place
+            await db.commit()
+
+    for place, step, ch in (
+        ("Морской", "port_1_whisper", "trace_wake"),
+        ("Деревня Остинт", "port_2_ledger", "pay_map"),
+        ("Борисовский завод", "port_3_boiler", "help_weld"),
+        ("Стадион", "port_4_arena_debt", "spar_show"),
+        ("Первоапрельская", "port_5_beacon", "open_port"),
+    ):
+        await _mv(place)
+        resp = await client.post("/api/plus/arc2/advance", headers=h1, json={"step_key": step, "choice_id": ch})
+        assert resp.status_code == 200
+    assert resp.json()["arc2"]["is_finished"] is True
+    assert resp.json()["player"]["title_key"] == "port_captain"

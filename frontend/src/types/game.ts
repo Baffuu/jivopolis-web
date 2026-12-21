@@ -45,6 +45,9 @@ export interface Player {
   story_title?: string | null;
   story_perk_label?: string | null;
   showcase_items?: string[];
+  title_key?: string | null;
+  frame_key?: string | null;
+  mood_status?: string | null;
   is_admin?: boolean;
 }
 
@@ -468,6 +471,10 @@ export interface PublicPlayerCard {
     emoji: string;
     type: string | null;
   }[];
+  title_key?: string | null;
+  frame_key?: string | null;
+  mood_status?: string | null;
+  pet_summary?: string | null;
 }
 
 export interface ReferralsInfo {
@@ -998,4 +1005,96 @@ export interface BusinessInfo {
     hourly_income: number;
     bonus_desc: string;
   }[];
+}
+
+export interface ChatMsg {
+  id: number;
+  channel: string;
+  user_id: number;
+  nickname: string;
+  race: string;
+  title_label: string | null;
+  text: string;
+  created_at: string;
+}
+
+export interface FriendEntry {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  level: number;
+  current_place: string | null;
+  mood_status: string;
+}
+
+export interface DirectTradeEntry {
+  id: number;
+  sender_id: number;
+  sender_name: string;
+  receiver_id: number;
+  receiver_name: string;
+  offer_item_key: string | null;
+  offer_item_name: string | null;
+  offer_item_qty: number;
+  offer_cash: number;
+  request_item_key: string | null;
+  request_item_name: string | null;
+  request_item_qty: number;
+  request_cash: number;
+  status: string;
+}
+
+export interface PetInfo {
+  owned: boolean;
+  pet_key?: string;
+  name?: string;
+  emoji?: string;
+  perk?: string;
+  hunger?: number;
+  happiness?: number;
+  catalog: { key: string; name: string; emoji: string; cost: number; perk: string }[];
+}
+
+export interface GarageInfo {
+  active_car: string;
+  level: number;
+  upgrade_cost: number | null;
+  rides_done: number;
+  cooldown_seconds: number;
+  cars: { key: string; name: string; emoji: string; base_pay: number; unlocked: boolean; active: boolean }[];
+}
+
+export interface FishJournalInfo {
+  unique_count: number;
+  total_species: number;
+  species: { key: string; name: string; emoji: string; caught_count: number; discovered: boolean }[];
+  milestones: { count: number; title: string; money: number; xp: number; unlocked: boolean; claimed: boolean }[];
+}
+
+export interface TitlesOverview {
+  active_title: string;
+  active_frame: string;
+  mood_status: string;
+  titles: { key: string; label: string; desc: string; unlocked: boolean }[];
+  frames: { key: string; label: string; css: string; unlocked: boolean }[];
+}
+
+export interface Arc2State {
+  unlocked: boolean;
+  is_finished: boolean;
+  total_chapters: number;
+  completed_count: number;
+  can_advance: boolean;
+  block_reason: string | null;
+  current_chapter: {
+    step_key: string;
+    title: string;
+    scene_place: string;
+    required_places: string[];
+    required_place_label: string;
+    narration: string;
+    dialogue: string;
+    npc: StoryNpc;
+    choices: { id: string; label: string; hint: string; reply?: string }[];
+  } | null;
 }

@@ -366,6 +366,9 @@ async def go_fishing(db: AsyncSession, player: User) -> tuple[User, list[str]]:
         chance = float(chance_tag.replace("CHANCE_", "")) / 100.0
         if random.uniform(0, upper_bound) < chance and random.randint(0, 1) == 1:
             await add_inventory_item(db, player.telegram_id, key, 1)
+            from .expansion_service import record_fish_catch
+
+            await record_fish_catch(db, player.telegram_id, key)
             caught.append(f"{item.emoji} {item.ru_name}")
             if key == "seashell":
                 events.extend(
@@ -480,6 +483,9 @@ async def pull_fishing_qte(
         chance = float(chance_tag.replace("CHANCE_", "")) / 100.0
         if random.uniform(0, upper_bound) < chance:
             await add_inventory_item(db, player.telegram_id, key, 1)
+            from .expansion_service import record_fish_catch
+
+            await record_fish_catch(db, player.telegram_id, key)
             caught.append(f"{item.emoji} {item.ru_name}")
             if key == "seashell":
                 events.extend(

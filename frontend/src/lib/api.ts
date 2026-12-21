@@ -7,19 +7,25 @@ import {
   AdminOverview,
   AdminPlayerDetail,
   AdminPlayerRow,
+  Arc2State,
   ArenaStatus,
   AuthMeResponse,
   BusinessInfo,
   CasinoSpinResponse,
+  ChatMsg,
   ClanBattleStandings,
   ClanDetail,
   ClanSummary,
   CombatMove,
   CryptoOverviewEntry,
   DiceGameState,
+  DirectTradeEntry,
   DuelsFeed,
   FishCastResponse,
+  FishJournalInfo,
   FishPullResponse,
+  FriendEntry,
+  GarageInfo,
   HomeInfo,
   InventoryEntry,
   LeaderboardEntry,
@@ -29,6 +35,7 @@ import {
   MineGridState,
   NearbyPlayer,
   OscarOverview,
+  PetInfo,
   Player,
   PlayerSearchHit,
   PublicPlayerCard,
@@ -40,6 +47,7 @@ import {
   StoryState,
   StreetDuel,
   StreetEncounter,
+  TitlesOverview,
   TowerLeaderEntry,
   TowerOverview,
   TowerSeasonHistoryEntry,
@@ -656,5 +664,92 @@ export const api = {
     request<{ player: Player; business: BusinessInfo; events: string[] }>(
       "/api/content/business/collect",
       { method: "POST" }
+    ),
+
+  // Live Chat, Friends, Direct Trade, Titles, Pets, Garage, Conveyor, Fish Journal & Arc 2
+  getChat: (channel: "global" | "local") =>
+    request<ChatMsg[]>(`/api/plus/chat?channel=${channel}`),
+  sendChat: (channel: "global" | "local", text: string) =>
+    request<ChatMsg>("/api/plus/chat", {
+      method: "POST",
+      body: JSON.stringify({ channel, text }),
+    }),
+  getTitles: () => request<TitlesOverview>("/api/plus/titles"),
+  setTitles: (payload: { title_key?: string; frame_key?: string; mood_status?: string }) =>
+    request<{ player: Player; titles: TitlesOverview; events: string[] }>("/api/plus/titles", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getFriends: () => request<FriendEntry[]>("/api/plus/friends"),
+  addFriend: (target_id: number) =>
+    request<{ friends: FriendEntry[]; events: string[] }>("/api/plus/friends", {
+      method: "POST",
+      body: JSON.stringify({ target_id }),
+    }),
+  removeFriend: (target_id: number) =>
+    request<{ friends: FriendEntry[]; events: string[] }>(`/api/plus/friends/${target_id}`, {
+      method: "DELETE",
+    }),
+  getTrades: () => request<DirectTradeEntry[]>("/api/plus/trades"),
+  offerTrade: (payload: {
+    target_id: number;
+    offer_item_key?: string;
+    offer_item_qty?: number;
+    offer_cash?: number;
+    request_item_key?: string;
+    request_item_qty?: number;
+    request_cash?: number;
+  }) =>
+    request<{ trades: DirectTradeEntry[]; events: string[] }>("/api/plus/trades", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  respondTrade: (trade_id: number, accept: boolean) =>
+    request<{ player: Player; trades: DirectTradeEntry[]; events: string[] }>(
+      `/api/plus/trades/${trade_id}/respond`,
+      { method: "POST", body: JSON.stringify({ accept }) }
+    ),
+  getPet: () => request<PetInfo>("/api/plus/pet"),
+  adoptPet: (pet_key: string, custom_name = "") =>
+    request<{ player: Player; pet: PetInfo; events: string[] }>("/api/plus/pet/adopt", {
+      method: "POST",
+      body: JSON.stringify({ pet_key, custom_name }),
+    }),
+  feedPet: (item_key: string) =>
+    request<{ player: Player; pet: PetInfo; events: string[] }>("/api/plus/pet/feed", {
+      method: "POST",
+      body: JSON.stringify({ item_key }),
+    }),
+  getGarage: () => request<GarageInfo>("/api/plus/garage"),
+  garageAction: (action: "select" | "upgrade", car_key?: string) =>
+    request<{ player: Player; garage: GarageInfo; events: string[] }>("/api/plus/garage/action", {
+      method: "POST",
+      body: JSON.stringify({ action, car_key }),
+    }),
+  runTaxiGig: () =>
+    request<{ player: Player; garage: GarageInfo; events: string[] }>("/api/plus/garage/ride", {
+      method: "POST",
+    }),
+  startConveyor: () =>
+    request<{ sequence: string[]; parts: string[]; time_limit_sec: number }>(
+      "/api/plus/conveyor/start",
+      { method: "POST" }
+    ),
+  finishConveyor: (answers: string[]) =>
+    request<{ player: Player; result: { correct: number; total: number; payout: number }; events: string[] }>(
+      "/api/plus/conveyor/finish",
+      { method: "POST", body: JSON.stringify({ answers }) }
+    ),
+  getFishJournal: () => request<FishJournalInfo>("/api/plus/fish-journal"),
+  claimFishMilestone: (count_req: number) =>
+    request<{ player: Player; journal: FishJournalInfo; events: string[] }>(
+      `/api/plus/fish-journal/claim/${count_req}`,
+      { method: "POST" }
+    ),
+  getArc2: () => request<Arc2State>("/api/plus/arc2"),
+  advanceArc2: (step_key: string, choice_id: string) =>
+    request<{ player: Player; arc2: Arc2State; events: string[]; npc_reply: string }>(
+      "/api/plus/arc2/advance",
+      { method: "POST", body: JSON.stringify({ step_key, choice_id }) }
     ),
 };

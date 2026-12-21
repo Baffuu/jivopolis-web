@@ -46,6 +46,7 @@ interface Props {
   onOpenDuel?: () => void;
   onOpenEncounter?: () => void;
   onOpenMiniGames?: (tab: "dice" | "mine" | "kiosk") => void;
+  onOpenPlus?: (tab?: "chat" | "friends" | "pet" | "garage" | "collection") => void;
   onInspectPlayer: (targetId: number) => void;
   onExploreStreet: () => Promise<void>;
   onClaimQuest: (questKey: string) => Promise<void>;
@@ -88,6 +89,7 @@ export function SceneHub({
   onOpenDuel,
   onOpenEncounter,
   onOpenMiniGames,
+  onOpenPlus,
   onInspectPlayer,
   onExploreStreet,
   onClaimQuest,
@@ -537,6 +539,26 @@ export function SceneHub({
                 </>
               )}
             </div>
+          )}
+
+          {!player.is_dead && onOpenPlus && (
+            <button
+              type="button"
+              onClick={() => onOpenPlus("chat")}
+              className="comic-btn w-full rounded-xl bg-gradient-to-r from-[#231a3a] via-[#1c2838] to-[#163029] px-3 py-2 flex items-center justify-between gap-2 text-left"
+            >
+              <div className="min-w-0">
+                <div className="font-display text-xs text-[#ffbe3b] uppercase">
+                  Живополис+ · Чат и жизнь
+                </div>
+                <div className="text-[10px] font-bold text-[#a9a2b8] truncate">
+                  ЖивЧат · Друзья · Обмен · Питомец · Гараж · Рыбак
+                </div>
+              </div>
+              <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d] shrink-0">
+                <span>ОТКРЫТЬ</span>
+              </span>
+            </button>
           )}
 
           {!player.is_dead && player.balance < 25 && (

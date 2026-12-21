@@ -69,6 +69,9 @@ async def init_db() -> None:
                 ("tower_claimed_milestones", "ALTER TABLE users ADD COLUMN tower_claimed_milestones TEXT NOT NULL DEFAULT '[]'"),
                 ("story_ending_key", "ALTER TABLE users ADD COLUMN story_ending_key VARCHAR(32)"),
                 ("showcase_items_json", "ALTER TABLE users ADD COLUMN showcase_items_json TEXT NOT NULL DEFAULT '[]'"),
+                ("title_key", "ALTER TABLE users ADD COLUMN title_key VARCHAR(32)"),
+                ("frame_key", "ALTER TABLE users ADD COLUMN frame_key VARCHAR(32)"),
+                ("mood_status", "ALTER TABLE users ADD COLUMN mood_status VARCHAR(80)"),
                 ("duel_wins", "ALTER TABLE users ADD COLUMN duel_wins INTEGER NOT NULL DEFAULT 0"),
                 ("duel_losses", "ALTER TABLE users ADD COLUMN duel_losses INTEGER NOT NULL DEFAULT 0"),
             ):

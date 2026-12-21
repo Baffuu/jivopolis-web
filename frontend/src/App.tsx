@@ -8,6 +8,7 @@ import {
   AchievementEntry,
   ActivitiesStatus,
   AuthMeResponse,
+  ChatMsg,
   ClanSummary,
   CryptoOverviewEntry,
   DuelsFeed,
@@ -63,6 +64,9 @@ const EncounterModal = lazy(() =>
 const MiniGamesModal = lazy(() =>
   import("./components/MiniGamesDrawer").then((m) => ({ default: m.MiniGamesModal }))
 );
+const CityLifePlusModal = lazy(() =>
+  import("./components/CityLifePlusModal").then((m) => ({ default: m.CityLifePlusModal }))
+);
 
 export function App() {
   const [loading, setLoading] = useState(true);
@@ -90,6 +94,8 @@ export function App() {
   const [weeklyPass, setWeeklyPass] = useState<WeeklyPassOverview | null>(null);
   const [activeEncounter, setActiveEncounter] = useState<StreetEncounter | null>(null);
   const [miniGamesTab, setMiniGamesTab] = useState<"dice" | "mine" | "kiosk" | null>(null);
+  const [plusTab, setPlusTab] = useState<"chat" | "friends" | "pet" | "garage" | "collection" | null>(null);
+  const [lastChatMsg, setLastChatMsg] = useState<ChatMsg | null>(null);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
 
   const [showBackpack, setShowBackpack] = useState(false);
@@ -130,6 +136,8 @@ export function App() {
     }
     if (ev.type === "duel_update") {
       void api.getDuels().then(setDuelsFeed).catch(() => {});
+    } else if (ev.type === "chat_message" && ev.data?.message) {
+      setLastChatMsg(ev.data.message as unknown as ChatMsg);
     } else if (ev.type === "social_update") {
       void api.getProfile().then(setPlayer).catch(() => {});
       void api.getLifeFeed().then(setLifeFeed).catch(() => {});
@@ -437,6 +445,7 @@ export function App() {
             }
           }}
           onOpenMiniGames={(tab) => setMiniGamesTab(tab)}
+          onOpenPlus={(tab) => setPlusTab(tab ?? "chat")}
           onInspectPlayer={(id) => setInspectTargetId(id)}
           onExploreStreet={async () => {
             await withAction(() => api.exploreStreet());
@@ -572,6 +581,22 @@ export function App() {
           onSync={syncActionResult}
           onNotify={(msg) => pushNotices([msg])}
           onClose={() => setMiniGamesTab(null)}
+        />
+      )}
+
+      {plusTab && (
+        <CityLifePlusModal
+          initialTab={plusTab}
+          player={player}
+          inventory={inventory}
+          liveChatEvent={lastChatMsg}
+          onSync={syncActionResult}
+          onInspectPlayer={(id) => {
+            setPlusTab(null);
+            setInspectTargetId(id);
+          }}
+          onNotify={(msg) => pushNotices([msg])}
+          onClose={() => setPlusTab(null)}
         />
       )}
 

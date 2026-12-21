@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import Clan, User, UserCooldown, UserHome
+from ..db.models import Clan, User, UserCooldown, UserHome, UserPet
 from ..game_data import ITEMS
 from ..game_data.story import STORY_ENDINGS
 from .life_service import advance_daily_quest, record_life_event
@@ -133,6 +133,14 @@ async def get_player_card(
             for k in (getattr(target, "showcase_items_json", None) or [])[:4]
             if k in ITEMS
         ],
+        "title_key": getattr(target, "title_key", None),
+        "frame_key": getattr(target, "frame_key", None),
+        "mood_status": getattr(target, "mood_status", None),
+        "pet_summary": (
+            f"{(await db.get(UserPet, target.telegram_id)).name}"
+            if await db.get(UserPet, target.telegram_id)
+            else None
+        ),
     }
 
 
