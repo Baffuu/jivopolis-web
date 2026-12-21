@@ -261,3 +261,34 @@ export function getNpcPortrait(npcKey?: string | null): string | null {
   if (!npcKey || !NPC_PORTRAIT_SET.has(npcKey)) return null;
   return `/art/npc/${npcKey}.webp`;
 }
+
+const FRAME_CLASS_MAP: Record<string, string> = {
+  gold: "border-[2.5px] border-[#ffbe3b] shadow-[0_0_12px_rgba(255,190,59,0.55)]",
+  mint: "border-[2.5px] border-[#36c98e] shadow-[0_0_12px_rgba(54,201,142,0.55)]",
+  crimson: "border-[2.5px] border-[#ef4459] shadow-[0_0_12px_rgba(239,68,89,0.6)]",
+};
+
+export function getAvatarFrameClass(
+  frameKey?: string | null,
+  isClub?: boolean,
+  fallback = "border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b]"
+): string {
+  if (isClub) {
+    return "border-[2.5px] border-[#ffcf56] shadow-[0_0_14px_rgba(255,207,86,0.7),0_0_4px_rgba(255,120,71,0.85)]";
+  }
+  return (frameKey && FRAME_CLASS_MAP[frameKey]) || fallback;
+}
+
+const TITLE_LABELS: Record<string, string> = {
+  novice: "Житель Вокзальной",
+  tower_5: "Боец Башни",
+  duelist: "Мастер Дуэлей",
+  fish_master: "Король Морского",
+  story_hero: "Герой 19:45",
+  port_captain: "Капитан Причала",
+};
+
+export function getTitleLabel(titleKey?: string | null): string | null {
+  if (!titleKey || titleKey === "novice") return null;
+  return TITLE_LABELS[titleKey] ?? null;
+}

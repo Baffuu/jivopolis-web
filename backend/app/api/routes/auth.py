@@ -102,6 +102,17 @@ def to_player_response(player: User) -> PlayerResponse:
         title_key=getattr(player, "title_key", None),
         frame_key=getattr(player, "frame_key", None),
         mood_status=getattr(player, "mood_status", None),
+        pass_1945_active=bool(
+            getattr(player, "pass_1945_until", None)
+            and (
+                player.pass_1945_until
+                if player.pass_1945_until.tzinfo is not None
+                else player.pass_1945_until.replace(tzinfo=timezone.utc)
+            )
+            > now
+        ),
+        pass_1945_until=getattr(player, "pass_1945_until", None),
+        login_streak=int(getattr(player, "login_streak", 0) or 0),
         is_admin=player.telegram_id in get_settings().admin_ids,
     )
 

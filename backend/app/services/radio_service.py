@@ -8,7 +8,7 @@ import edge_tts
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..db.models import LifeEvent, User, WorldState
+from ..db.models import ClanBattleHistory, LifeEvent, User, UserPet, WorldState
 from ..game_data import RANDOM_TEXTS
 from ..game_data.story import STORY_ENDINGS
 from .city_events_service import get_active_city_event
@@ -70,12 +70,29 @@ async def build_radio_broadcast(db: AsyncSession, player: User) -> dict[str, Any
         if getattr(player, "story_ending_key", None) in STORY_ENDINGS
         else None
     )
+    extra_lines: list[str] = []
+    if getattr(player, "title_key", None) == "port_captain":
+        extra_lines.append("Отдельный привет Капитану Причала — зелёный маяк Старого Порта виден даже с крыши студии!")
+    pet = await db.get(UserPet, player.telegram_id)
+    if pet is not None:
+        extra_lines.append(f"Передаём привет вашему верному спутнику по кличке {pet.name}!")
+    from .club_service import has_pass_1945
+
+    if has_pass_1945(player):
+        extra_lines.append("Обладателям Золотого билета 19:45 — зелёный свет на всех линиях метро этой ночью!")
+    last_battle = (
+        await db.execute(select(ClanBattleHistory).order_by(desc(ClanBattleHistory.id)).limit(1))
+    ).scalar_one_or_none()
+    if last_battle and (last_battle.winners_json or []):
+        champ = last_battle.winners_json[0]
+        extra_lines.append(f"Напоминаем: в Битве районов лидировал клан «{champ.get('name', '')}»!")
 
     lines = [
         f"Слушайте Голос Котая, частота 71.0! В Живополисе {now.hour:02d}:{now.minute:02d} UTC.",
         f"Погода за окном: {label_today}. На завтра синоптики обещают: {label_tomorrow}.",
         f"Событие в городе: {active_ev['title']} ({active_ev['bonus_tag']}).",
-        *( [ending_line] if ending_line else [] ),
+        *([ending_line] if ending_line else []),
+        *extra_lines,
         f"В городской казне сейчас ${world.treasury:,}.",
         *(n.text for n in news_rows),
         f"Цитата часа: {satire}",
@@ -86,7 +103,8 @@ async def build_radio_broadcast(db: AsyncSession, player: User) -> dict[str, Any
         f"В Живополисе сейчас {now.hour} часов и {now.minute} минут.",
         f"Погода в округе, {label_today.lower()}. Завтра ожидается {label_tomorrow.lower()}.",
         f"Сейчас в городе идёт событие: {_clean_for_speech(active_ev['title'])}.",
-        *( [_clean_for_speech(ending_line)] if ending_line else [] ),
+        *([_clean_for_speech(ending_line)] if ending_line else []),
+        *(_clean_for_speech(x) for x in extra_lines),
         f"В казне города находится {world.treasury} долларов.",
         *(_clean_for_speech(n.text) for n in news_rows),
         f"А теперь рубрика мысли вслух: {_clean_for_speech(satire)}",

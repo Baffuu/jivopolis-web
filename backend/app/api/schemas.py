@@ -86,6 +86,9 @@ class PlayerResponse(BaseModel):
     title_key: str | None = None
     frame_key: str | None = None
     mood_status: str | None = None
+    pass_1945_active: bool = False
+    pass_1945_until: datetime | None = None
+    login_streak: int = 0
     is_admin: bool = False
 
 

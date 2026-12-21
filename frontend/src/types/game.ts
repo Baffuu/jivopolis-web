@@ -48,6 +48,9 @@ export interface Player {
   title_key?: string | null;
   frame_key?: string | null;
   mood_status?: string | null;
+  pass_1945_active?: boolean;
+  pass_1945_until?: string | null;
+  login_streak?: number;
   is_admin?: boolean;
 }
 
@@ -475,6 +478,7 @@ export interface PublicPlayerCard {
   frame_key?: string | null;
   mood_status?: string | null;
   pet_summary?: string | null;
+  pass_1945_active?: boolean;
 }
 
 export interface ReferralsInfo {
@@ -1014,6 +1018,7 @@ export interface ChatMsg {
   nickname: string;
   race: string;
   title_label: string | null;
+  is_club?: boolean;
   text: string;
   created_at: string;
 }
@@ -1097,4 +1102,64 @@ export interface Arc2State {
     npc: StoryNpc;
     choices: { id: string; label: string; hint: string; reply?: string }[];
   } | null;
+}
+
+export interface Pass1945Info {
+  name: string;
+  active: boolean;
+  until: string | null;
+  seconds_left: number;
+  days_left: number;
+  price_cash: number;
+  duration_days: number;
+  perks: string[];
+}
+
+export interface DailyStreakInfo {
+  claimed_today: boolean;
+  streak: number;
+  next_day: number;
+  rewards: {
+    day: number;
+    money: number;
+    xp: number;
+    items: Record<string, number>;
+    label: string;
+  }[];
+}
+
+export interface OnboardingGuide {
+  steps: { key: string; title: string; done: boolean }[];
+  done_count: number;
+  total: number;
+  all_done: boolean;
+  claimed: boolean;
+  reward_label: string;
+  day_key: string;
+}
+
+export interface CityOrderItem {
+  key: string;
+  npc: string;
+  item_key: string;
+  item_name: string;
+  emoji: string;
+  qty: number;
+  have: number;
+  money: number;
+  xp: number;
+  completed: boolean;
+  can_claim: boolean;
+}
+
+export type LeaderboardCategory = "balance" | "tower" | "duels" | "fish" | "taxi";
+
+export interface MultiLeaderRow {
+  telegram_id: number;
+  nickname: string;
+  race: string;
+  level: number;
+  is_club: boolean;
+  metric_label: string;
+  value: number;
 }

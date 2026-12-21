@@ -11,9 +11,11 @@ import {
 import {
   ActivitiesStatus,
   ClanSummary,
+  DailyStreakInfo,
   LifeFeedResponse,
   LocationDef,
   NearbyPlayer,
+  OnboardingGuide,
   Player,
   ShopInfo,
   StoryState,
@@ -35,6 +37,9 @@ interface Props {
   story?: StoryState | null;
   activeDuel?: StreetDuel | null;
   weeklyPass?: WeeklyPassOverview | null;
+  onboarding?: OnboardingGuide | null;
+  streak?: DailyStreakInfo | null;
+  plusBadgeCount?: number;
   onOpenLocation: (loc: LocationDef) => void;
   onOpenShop: (shopKey: string) => void;
   onOpenMailbox: () => void;
@@ -46,11 +51,13 @@ interface Props {
   onOpenDuel?: () => void;
   onOpenEncounter?: () => void;
   onOpenMiniGames?: (tab: "dice" | "mine" | "kiosk") => void;
-  onOpenPlus?: (tab?: "chat" | "friends" | "pet" | "garage" | "collection") => void;
+  onOpenPlus?: (tab?: "chat" | "friends" | "pet" | "garage" | "collection" | "club") => void;
   onInspectPlayer: (targetId: number) => void;
   onExploreStreet: () => Promise<void>;
   onClaimQuest: (questKey: string) => Promise<void>;
   onClaimPassTier?: (tier: number) => Promise<void>;
+  onClaimOnboarding?: () => Promise<void>;
+  onClaimStreak?: () => Promise<void>;
   onRespawn: () => Promise<void>;
   onDoOddJob: () => Promise<void>;
 }
@@ -78,6 +85,9 @@ export function SceneHub({
   story,
   activeDuel,
   weeklyPass,
+  onboarding,
+  streak,
+  plusBadgeCount = 0,
   onOpenLocation,
   onOpenShop,
   onOpenMailbox,
@@ -94,6 +104,8 @@ export function SceneHub({
   onExploreStreet,
   onClaimQuest,
   onClaimPassTier,
+  onClaimOnboarding,
+  onClaimStreak,
   onRespawn,
   onDoOddJob,
 }: Props) {
@@ -549,16 +561,85 @@ export function SceneHub({
             >
               <div className="min-w-0">
                 <div className="font-display text-xs text-[#ffbe3b] uppercase">
-                  Живополис+ · Чат и жизнь
+                  Живополис+ · Чат и клуб 19:45
                 </div>
                 <div className="text-[10px] font-bold text-[#a9a2b8] truncate">
-                  ЖивЧат · Друзья · Обмен · Питомец · Гараж · Рыбак
+                  ЖивЧат · Друзья · Питомец · Гараж · Заказы · 19:45
                 </div>
               </div>
-              <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d] shrink-0">
-                <span>ОТКРЫТЬ</span>
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {plusBadgeCount > 0 && (
+                  <span className="min-w-[20px] h-5 rounded-md bg-[#ef4459] border-2 border-[#07060b] px-1 flex items-center justify-center text-[10px] font-mono-num font-black text-[#fff8f0]">
+                    {plusBadgeCount > 99 ? "99+" : plusBadgeCount}
+                  </span>
+                )}
+                <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d]">
+                  <span>ОТКРЫТЬ</span>
+                </span>
+              </div>
             </button>
+          )}
+
+          {!player.is_dead && streak && !streak.claimed_today && onClaimStreak && (() => {
+            const reward = streak.rewards.find((r) => r.day === streak.next_day);
+            return (
+              <div className="rounded-xl bg-gradient-to-r from-[#2e2311] to-[#1c1626] border-2 border-[#ffcf56]/70 px-3 py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-display text-[11px] text-[#ffcf56] uppercase truncate">
+                    📅 День {streak.next_day} подряд
+                  </div>
+                  <div className="text-[10px] font-bold text-[#f5ebd4]/85 truncate">
+                    {reward?.label ?? "+$60"}
+                    {player.pass_1945_active ? " · ✦ +10% 19:45" : ""}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busyKey === "streak"}
+                  onClick={() => void handleAction("streak", onClaimStreak)}
+                  className="comic-btn-gold shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-display disabled:opacity-40"
+                >
+                  ЗАБРАТЬ
+                </button>
+              </div>
+            );
+          })()}
+
+          {!player.is_dead && onboarding && !onboarding.claimed && onClaimOnboarding && (
+            <div className="rounded-xl comic-inset border-2 border-[#36c98e]/45 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-[11px] text-[#54e3a7] uppercase">
+                  Первые шаги ({onboarding.done_count}/{onboarding.total})
+                </span>
+                {onboarding.all_done ? (
+                  <button
+                    type="button"
+                    disabled={busyKey === "onboard"}
+                    onClick={() => void handleAction("onboard", onClaimOnboarding)}
+                    className="comic-btn-mint rounded-lg px-2.5 py-1 text-[10px] font-display"
+                  >
+                    ЗАБРАТЬ
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-bold text-[#ffbe3b]">
+                    {onboarding.reward_label}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 text-[10px]">
+                {onboarding.steps.map((s) => (
+                  <div
+                    key={s.key}
+                    className={`flex items-center gap-1.5 ${
+                      s.done ? "text-[#54e3a7] font-bold" : "text-[#a9a2b8]"
+                    }`}
+                  >
+                    <span>{s.done ? "✓" : "○"}</span>
+                    <span className="truncate">{s.title}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
 
           {!player.is_dead && player.balance < 25 && (

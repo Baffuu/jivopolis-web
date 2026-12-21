@@ -18,14 +18,16 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { formatFoodEffect, getGameIcon } from "../lib/art";
+import { formatFoodEffect, getAvatarFrameClass, getGameIcon } from "../lib/art";
 import {
   AchievementEntry,
   ActivitiesStatus,
   CryptoOverviewEntry,
   InventoryEntry,
+  LeaderboardCategory,
   LeaderboardEntry,
   MarketListingEntry,
+  MultiLeaderRow,
   Player,
   PlayerSearchHit,
   RaceDef,
@@ -208,6 +210,8 @@ export function ZhivophoneModal({
   const [photoDraft, setPhotoDraft] = useState(player.photo_file_id ?? "");
   const [referrals, setReferrals] = useState<ReferralsInfo | null>(null);
   const [seasonHistory, setSeasonHistory] = useState<TowerSeasonHistoryEntry[]>([]);
+  const [leaderCat, setLeaderCat] = useState<LeaderboardCategory>("balance");
+  const [multiLeaders, setMultiLeaders] = useState<MultiLeaderRow[] | null>(null);
   const [showQr, setShowQr] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [achCategory, setAchCategory] = useState("all");
@@ -236,8 +240,10 @@ export function ZhivophoneModal({
       void api.getReferrals().then(setReferrals).catch(() => {});
     } else if (app === "achievements") {
       void api.getArenaTowerSeasons().then(setSeasonHistory).catch(() => {});
+    } else if (app === "leaders") {
+      void api.getMultiLeaderboard(leaderCat).then(setMultiLeaders).catch(() => {});
     }
-  }, [app]);
+  }, [app, leaderCat]);
 
   const inviteUrl = botUsername
     ? `https://t.me/${botUsername}?startapp=${referrals?.start_param ?? `ref_${player.telegram_id}`}`
@@ -644,7 +650,11 @@ export function ZhivophoneModal({
                   alt={player.nickname}
                   sizeClass="h-24 w-24"
                   roundedClass="rounded-2xl"
-                  borderClass="border border-[#efb15c]/40"
+                  borderClass={getAvatarFrameClass(
+                    player.frame_key,
+                    player.pass_1945_active,
+                    "border border-[#efb15c]/40"
+                  )}
                   showEffectRing
                 />
                 <div className="min-w-0 flex-1 space-y-1">
@@ -670,10 +680,15 @@ export function ZhivophoneModal({
                       </button>
                     </form>
                   ) : (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <div className="font-display text-xl font-bold text-[#f4efe6] truncate">
                         {player.nickname}
                       </div>
+                      {player.pass_1945_active && (
+                        <span className="rounded bg-[#ffcf56] border border-[#07060b] px-1.5 py-0.5 text-[9px] font-display font-black text-[#07060b]">
+                          ✦ 19:45
+                        </span>
+                      )}
                       <button
                         onClick={() => {
                           setNickDraft(player.nickname);
@@ -1376,39 +1391,99 @@ export function ZhivophoneModal({
                   )}
                 </div>
               ) : (
-                leaderboard.map((entry, idx) => (
-                  <button
-                    key={entry.telegram_id}
-                    onClick={() => onInspectPlayer(entry.telegram_id)}
-                    className="tactile-btn w-full rounded-2xl comic-inset hover:bg-[#2a243d] px-3.5 py-2.5 flex items-center justify-between text-left"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-5 text-center text-xs font-mono-num font-bold text-[#9aa0b4] shrink-0">
-                        {idx + 1}
-                      </span>
-                      <PlayerAvatar
-                        race={entry.race}
-                        displayEmoji={entry.display_emoji}
-                        photoFileId={entry.photo_file_id}
-                        telegramId={entry.telegram_id}
-                        alt={entry.nickname}
-                        sizeClass="h-9 w-9"
-                        borderClass="border border-[#07060b]"
-                      />
-                      <div className="min-w-0">
-                        <div className="text-sm font-bold text-[#f4efe6] truncate">
-                          {entry.nickname}
-                        </div>
-                        <div className="text-[11px] text-[#9aa0b4]">
-                          Уровень {entry.level} · нажми для паспорта
-                        </div>
-                      </div>
+                <div className="space-y-2.5">
+                  <div className="flex gap-1 overflow-x-auto pb-1 no-scrollbar">
+                    {(
+                      [
+                        { id: "balance", label: "Богатство" },
+                        { id: "tower", label: "Башня" },
+                        { id: "duels", label: "Дуэли" },
+                        { id: "fish", label: "Рыбак" },
+                        { id: "taxi", label: "Такси" },
+                      ] as const
+                    ).map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setMultiLeaders(null);
+                          setLeaderCat(cat.id);
+                        }}
+                        className={`shrink-0 rounded-xl px-2.5 py-1.5 text-[10px] font-display border ${
+                          leaderCat === cat.id
+                            ? "bg-[#efb15c] text-[#0e1017] border-[#07060b]"
+                            : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                  {(multiLeaders ?? (leaderCat === "balance"
+                    ? leaderboard.map((e) => ({
+                        telegram_id: e.telegram_id,
+                        nickname: e.nickname,
+                        race: e.race,
+                        level: e.level,
+                        is_club: false,
+                        metric_label: `$${e.balance.toLocaleString("ru-RU")}`,
+                        value: e.balance,
+                      }))
+                    : [])).length === 0 ? (
+                    <div className="py-6 text-center text-xs text-[#9aa0b4]">
+                      Пока нет участников в этой номинации
                     </div>
-                    <span className="font-mono-num font-bold text-sm text-[#efb15c] shrink-0">
-                      ${entry.balance.toLocaleString("ru-RU")}
-                    </span>
-                  </button>
-                ))
+                  ) : (
+                    (multiLeaders ?? (leaderCat === "balance"
+                      ? leaderboard.map((e) => ({
+                          telegram_id: e.telegram_id,
+                          nickname: e.nickname,
+                          race: e.race,
+                          level: e.level,
+                          is_club: false,
+                          metric_label: `$${e.balance.toLocaleString("ru-RU")}`,
+                          value: e.balance,
+                        }))
+                      : [])).map((entry, idx) => (
+                      <button
+                        key={entry.telegram_id}
+                        onClick={() => onInspectPlayer(entry.telegram_id)}
+                        className={`tactile-btn w-full rounded-2xl comic-inset hover:bg-[#2a243d] px-3.5 py-2.5 flex items-center justify-between text-left ${
+                          entry.is_club ? "border-[#ffcf56]/70" : ""
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="w-5 text-center text-xs font-mono-num font-bold text-[#9aa0b4] shrink-0">
+                            {idx + 1}
+                          </span>
+                          <PlayerAvatar
+                            race={entry.race}
+                            telegramId={entry.telegram_id}
+                            alt={entry.nickname}
+                            sizeClass="h-9 w-9"
+                            borderClass={getAvatarFrameClass(null, entry.is_club, "border border-[#07060b]")}
+                          />
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-[#f4efe6] truncate flex items-center gap-1">
+                              <span className="truncate">{entry.nickname}</span>
+                              {entry.is_club && (
+                                <span className="shrink-0 rounded bg-[#ffcf56] px-1 py-0 text-[8px] font-display font-black text-[#07060b]">
+                                  ✦19:45
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-[#9aa0b4]">
+                              Уровень {entry.level} · нажми для паспорта
+                            </div>
+                          </div>
+                        </div>
+                        <span className="font-mono-num font-bold text-xs text-[#efb15c] shrink-0">
+                          {entry.metric_label}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
               )}
             </div>
           )}

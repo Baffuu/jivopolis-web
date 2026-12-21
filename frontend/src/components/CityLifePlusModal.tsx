@@ -5,6 +5,7 @@ import {
   MessageCircle,
   PawPrint,
   Send,
+  Ticket,
   Users,
   X,
 } from "lucide-react";
@@ -13,17 +14,20 @@ import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 import {
   ChatMsg,
+  CityOrderItem,
+  DailyStreakInfo,
   DirectTradeEntry,
   FishJournalInfo,
   FriendEntry,
   GarageInfo,
   InventoryEntry,
+  Pass1945Info,
   PetInfo,
   Player,
   TitlesOverview,
 } from "../types/game";
 
-export type PlusTab = "chat" | "friends" | "pet" | "garage" | "collection";
+export type PlusTab = "chat" | "friends" | "pet" | "garage" | "collection" | "club";
 
 interface Props {
   initialTab?: PlusTab;
@@ -64,6 +68,9 @@ export function CityLifePlusModal({
   const [garage, setGarage] = useState<GarageInfo | null>(null);
   const [journal, setJournal] = useState<FishJournalInfo | null>(null);
   const [titles, setTitles] = useState<TitlesOverview | null>(null);
+  const [club, setClub] = useState<Pass1945Info | null>(null);
+  const [streak, setStreak] = useState<DailyStreakInfo | null>(null);
+  const [orders, setOrders] = useState<CityOrderItem[]>([]);
   const [moodDraft, setMoodDraft] = useState(player.mood_status ?? "");
   const [conveyorSeq, setConveyorSeq] = useState<string[] | null>(null);
   const [conveyorAns, setConveyorAns] = useState<string[]>([]);
@@ -88,6 +95,11 @@ export function CityLifePlusModal({
         setTitles(t);
         setMoodDraft(t.mood_status);
       }).catch(() => {});
+    }
+    if (tab === "club") {
+      void api.getPass1945().then(setClub).catch(() => {});
+      void api.getDailyStreak().then(setStreak).catch(() => {});
+      void api.getCityOrders().then(setOrders).catch(() => {});
     }
   }, [tab, chatChannel]);
 
@@ -125,7 +137,7 @@ export function CityLifePlusModal({
               Живополис+
             </h2>
             <p className="text-[10px] font-bold text-[#a9a2b8]">
-              ЖивЧат · Друзья · Питомец · Гараж · Коллекция
+              ЖивЧат · Друзья · Питомец · Гараж · Клуб 19:45
             </p>
           </div>
           <button
@@ -137,22 +149,27 @@ export function CityLifePlusModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-5 gap-1 px-2 py-2 bg-[#161224] border-b-[2.5px] border-[#07060b]">
+        <div className="grid grid-cols-6 gap-1 px-2 py-2 bg-[#161224] border-b-[2.5px] border-[#07060b]">
           {(
             [
               { id: "chat", label: "Чат", Icon: MessageCircle },
-              { id: "friends", label: "Друзья", Icon: Users },
-              { id: "pet", label: "Питомец", Icon: PawPrint },
+              { id: "friends", label: "Люди", Icon: Users },
+              { id: "pet", label: "Зверь", Icon: PawPrint },
               { id: "garage", label: "Гараж", Icon: Car },
               { id: "collection", label: "Архив", Icon: Fish },
+              { id: "club", label: "19:45", Icon: Ticket },
             ] as const
           ).map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`rounded-xl py-1.5 text-[10px] font-display flex flex-col items-center gap-0.5 ${
-                tab === id ? "comic-btn-gold" : "bg-[#1c182a] text-[#a9a2b8] border border-[#07060b]"
+              className={`rounded-xl py-1.5 text-[9px] font-display flex flex-col items-center gap-0.5 ${
+                tab === id
+                  ? "comic-btn-gold"
+                  : id === "club"
+                  ? "bg-[#2b2010] text-[#ffcf56] border border-[#ffcf56]/55"
+                  : "bg-[#1c182a] text-[#a9a2b8] border border-[#07060b]"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -192,7 +209,14 @@ export function CityLifePlusModal({
                   </div>
                 ) : (
                   messages.map((m) => (
-                    <div key={m.id} className="rounded-xl bg-black/25 px-2.5 py-1.5 text-xs space-y-0.5">
+                    <div
+                      key={m.id}
+                      className={`rounded-xl px-2.5 py-1.5 text-xs space-y-0.5 ${
+                        m.is_club
+                          ? "bg-[#2a2114]/80 border-l-[3px] border-[#ffcf56]"
+                          : "bg-black/25"
+                      }`}
+                    >
                       <div className="flex items-center justify-between gap-2 text-[10px]">
                         <button
                           type="button"
@@ -200,10 +224,17 @@ export function CityLifePlusModal({
                             onClose();
                             onInspectPlayer(m.user_id);
                           }}
-                          className="font-bold text-[#ffbe3b] hover:underline truncate"
+                          className="font-bold text-[#ffbe3b] hover:underline truncate flex items-center gap-1"
                         >
-                          {m.race} {m.nickname}
-                          {m.title_label ? ` · ${m.title_label}` : ""}
+                          <span className="truncate">
+                            {m.race} {m.nickname}
+                            {m.title_label ? ` · ${m.title_label}` : ""}
+                          </span>
+                          {m.is_club && (
+                            <span className="shrink-0 rounded bg-[#ffcf56] px-1 py-0 text-[8px] font-display font-black text-[#07060b]">
+                              ✦19:45
+                            </span>
+                          )}
                         </button>
                         <span className="text-[#8e86a0] font-mono-num shrink-0">
                           {new Date(m.created_at).toLocaleTimeString("ru-RU", {
@@ -737,6 +768,158 @@ export function CityLifePlusModal({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* GOLDEN TICKET 19:45 CLUB, 7-DAY STREAK & NPC ORDERS */}
+          {tab === "club" && (
+            <div className="space-y-3">
+              {club && (
+                <div className="rounded-2xl bg-gradient-to-br from-[#2f2310] via-[#211926] to-[#13101d] border-2 border-[#ffcf56]/80 shadow-[0_0_16px_rgba(255,207,86,0.2)] p-3.5 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-display text-sm text-[#ffcf56] uppercase flex items-center gap-1.5">
+                        <span>✦ {club.name}</span>
+                      </div>
+                      <div className="text-[10px] font-bold text-[#f5ebd4]/80 mt-0.5">
+                        {club.active
+                          ? `Активен ещё ${club.days_left} дн.`
+                          : `Клубный абонемент за игровые доллары · ${club.duration_days} дней`}
+                      </div>
+                    </div>
+                    <span
+                      className={`comic-tag px-2 py-0.5 text-[9px] font-display shrink-0 ${
+                        club.active ? "bg-[#36c98e] text-[#07120d]" : "bg-[#2a2335] text-[#ffcf56]"
+                      }`}
+                    >
+                      <span>{club.active ? "АКТИВЕН" : `$${club.price_cash}`}</span>
+                    </span>
+                  </div>
+                  <ul className="space-y-1 text-[10.5px] text-[#f5ebd4]/90 leading-snug">
+                    {club.perks.map((p) => (
+                      <li key={p} className="flex items-start gap-1.5">
+                        <span className="text-[#ffcf56] shrink-0">✦</span>
+                        <span>{p}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="button"
+                    disabled={busy || player.balance < club.price_cash}
+                    onClick={() =>
+                      void run(async () => {
+                        const res = await api.buyPass1945();
+                        setClub(res.club);
+                        await onSync({ player: res.player, events: res.events });
+                      })
+                    }
+                    className="comic-btn-gold w-full rounded-xl py-2 text-xs font-display uppercase disabled:opacity-35"
+                  >
+                    {club.active
+                      ? `ПРОДЛИТЬ +${club.duration_days} ДН. ($${club.price_cash})`
+                      : `ОФОРМИТЬ ЗА $${club.price_cash}`}
+                  </button>
+                </div>
+              )}
+
+              {streak && (
+                <div className="comic-inset rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-display">
+                    <span className="text-[#ffbe3b] uppercase">Серия входов · 7 дней</span>
+                    <span className="font-mono-num text-[#54e3a7]">Подряд: {streak.streak}</span>
+                  </div>
+                  <div className="grid grid-cols-7 gap-1 text-center">
+                    {streak.rewards.map((r) => {
+                      const done = streak.claimed_today
+                        ? r.day <= ((streak.streak - 1) % 7) + 1
+                        : r.day < streak.next_day;
+                      const isToday = !streak.claimed_today && r.day === streak.next_day;
+                      return (
+                        <div
+                          key={r.day}
+                          title={r.label}
+                          className={`rounded-lg py-1.5 border text-[9px] font-bold ${
+                            done
+                              ? "bg-[#152d25] border-[#36c98e] text-[#54e3a7]"
+                              : isToday
+                              ? "bg-[#352611] border-[#ffcf56] text-[#ffcf56]"
+                              : "bg-black/25 border-[#07060b] text-[#a9a2b8]"
+                          }`}
+                        >
+                          <div>Д{r.day}</div>
+                          <div className="text-[8px] font-mono-num">${r.money}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {!streak.claimed_today ? (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          const res = await api.claimDailyStreak();
+                          setStreak(res.streak);
+                          await onSync({ player: res.player, events: res.events });
+                        })
+                      }
+                      className="comic-btn-mint w-full rounded-xl py-2 text-xs font-display uppercase"
+                    >
+                      ЗАБРАТЬ ДЕНЬ {streak.next_day}
+                    </button>
+                  ) : (
+                    <div className="text-center text-[10px] font-bold text-[#54e3a7]">
+                      ✓ Сегодняшняя награда уже получена!
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="comic-inset rounded-2xl p-3 space-y-2">
+                <div className="text-xs font-display uppercase text-[#ffbe3b]">
+                  Заказы NPC на сегодня
+                </div>
+                {orders.length === 0 ? (
+                  <div className="text-[11px] text-[#a9a2b8]">Загружаем заказы…</div>
+                ) : (
+                  <div className="space-y-2">
+                    {orders.map((o) => (
+                      <div
+                        key={o.key}
+                        className="rounded-xl bg-black/30 px-2.5 py-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-bold text-[#f5ebd4] truncate">
+                            {o.emoji} {o.item_name} ×{o.qty} ·{" "}
+                            <span className="text-[#54e3a7]">{o.npc}</span>
+                          </div>
+                          <div className="text-[10px] text-[#a9a2b8] font-mono-num">
+                            Есть: {o.have}/{o.qty} · Награда: ${o.money}, +{o.xp} XP
+                          </div>
+                        </div>
+                        {o.completed ? (
+                          <span className="text-[10px] font-display text-[#54e3a7] shrink-0">✓</span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy || !o.can_claim}
+                            onClick={() =>
+                              void run(async () => {
+                                const res = await api.claimCityOrder(o.key);
+                                setOrders(res.orders);
+                                await onSync({ player: res.player, events: res.events });
+                              })
+                            }
+                            className="comic-btn-gold shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-display disabled:opacity-30"
+                          >
+                            СДАТЬ
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

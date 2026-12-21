@@ -72,6 +72,9 @@ async def init_db() -> None:
                 ("title_key", "ALTER TABLE users ADD COLUMN title_key VARCHAR(32)"),
                 ("frame_key", "ALTER TABLE users ADD COLUMN frame_key VARCHAR(32)"),
                 ("mood_status", "ALTER TABLE users ADD COLUMN mood_status VARCHAR(80)"),
+                ("pass_1945_until", "ALTER TABLE users ADD COLUMN pass_1945_until DATETIME"),
+                ("login_streak", "ALTER TABLE users ADD COLUMN login_streak INTEGER NOT NULL DEFAULT 0"),
+                ("last_checkin_day", "ALTER TABLE users ADD COLUMN last_checkin_day VARCHAR(16)"),
                 ("duel_wins", "ALTER TABLE users ADD COLUMN duel_wins INTEGER NOT NULL DEFAULT 0"),
                 ("duel_losses", "ALTER TABLE users ADD COLUMN duel_losses INTEGER NOT NULL DEFAULT 0"),
             ):

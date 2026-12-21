@@ -24,6 +24,7 @@ from ..db.models import (
 from ..game_data import ITEMS
 from ..game_data.arc2 import ARC2_CHAPTERS, ARC2_ORDER
 from ..game_data.story import STORY_NPCS
+from .club_service import has_pass_1945
 from .life_service import advance_daily_quest, record_life_event
 from .pass_service import advance_weekly_pass
 from .realtime_service import broker
@@ -162,6 +163,11 @@ async def list_chat_messages(
         )
     ).scalars().all()
     rows.reverse()
+    user_ids = list({r.user_id for r in rows})
+    club_ids: set[int] = set()
+    if user_ids:
+        us = (await db.execute(select(User).where(User.telegram_id.in_(user_ids)))).scalars().all()
+        club_ids = {u.telegram_id for u in us if has_pass_1945(u)}
     return [
         {
             "id": r.id,
@@ -170,6 +176,7 @@ async def list_chat_messages(
             "nickname": r.nickname,
             "race": r.race,
             "title_label": r.title_label,
+            "is_club": r.user_id in club_ids,
             "text": r.text,
             "created_at": _ensure_aware(r.created_at).isoformat(),
         }
@@ -215,6 +222,7 @@ async def send_chat_message(
         "nickname": msg.nickname,
         "race": msg.race,
         "title_label": msg.title_label,
+        "is_club": has_pass_1945(player),
         "text": msg.text,
         "created_at": _ensure_aware(msg.created_at).isoformat(),
     }

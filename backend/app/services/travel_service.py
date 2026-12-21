@@ -600,8 +600,12 @@ async def start_travel(
 
     cost = int(dest_entry.get("cost") or 0)
     ticket_key: str | None = mode_entry.get("ticket_key")
+    from .club_service import has_pass_1945
 
-    if ticket_key:
+    is_club = has_pass_1945(player)
+    free_club_ride = is_club and mode in ("metro", "tram")
+
+    if ticket_key and not free_club_ride:
         inv = await get_inventory_map(db, player.telegram_id)
         if inv.get(ticket_key, 0) < 1:
             ticket_name = ITEMS[ticket_key].ru_name
@@ -610,7 +614,7 @@ async def start_travel(
                 detail=f"Недостаточно билетов ({ticket_name}). Купите их в кассе!",
             )
         await add_inventory_item(db, player.telegram_id, ticket_key, -1)
-    elif cost > 0:
+    elif cost > 0 and not free_club_ride:
         if player.balance < cost:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -630,6 +634,8 @@ async def start_travel(
         return {"player": player, "crashed": True, "events": events}
 
     duration = int(dest_entry["duration_seconds"])
+    if is_club:
+        duration = max(5, int(round(duration * 0.8)))
     player.travel_destination = destination
     player.travel_transport = mode
     player.travel_finishes_at = now + timedelta(seconds=duration)

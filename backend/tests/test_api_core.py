@@ -1215,3 +1215,120 @@ async def test_plus_expansion_chat_friends_trade_pet_garage_conveyor_fish_and_ar
         assert resp.status_code == 200
     assert resp.json()["arc2"]["is_finished"] is True
     assert resp.json()["player"]["title_key"] == "port_captain"
+
+
+@pytest.mark.asyncio
+async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from datetime import datetime, timedelta, timezone
+    from backend.app.db.models import ClanBattleHistory, User, UserBusiness, UserPet
+    from backend.app.services.club_service import _todays_orders
+    from backend.app.services.expansion_service import record_fish_catch
+    from backend.app.services.user_service import add_inventory_item
+
+    client, session_factory = api_client
+    h = {"X-Dev-User-Id": "760001"}
+    await client.post("/api/auth/register", headers=h, json={"nickname": "Билетный", "race": "🐱"})
+
+    today_orders = _todays_orders(datetime.now(timezone.utc).strftime("%Y-%m-%d"))
+    first_order = today_orders[0]
+
+    async with session_factory() as db:
+        u = await db.get(User, 760001)
+        assert u is not None
+        u.balance = 3000
+        u.xp = 15
+        u.current_place = "Автопарк им. Кота"
+        u.metro_line = 1
+        u.title_key = "port_captain"
+        u.tower_best_floor = 7
+        u.duel_wins = 4
+        db.add(UserPet(user_id=760001, pet_key="kitten", name="Мурзик"))
+        db.add(
+            UserBusiness(
+                user_id=760001,
+                business_type="shawarma_cart",
+                place="Автопарк им. Кота",
+                level=1,
+                last_collected_at=datetime.now(timezone.utc) - timedelta(hours=30),
+            )
+        )
+        db.add(
+            ClanBattleHistory(
+                week_key="2026-W51",
+                winners_json=[{"place": 1, "clan_id": 1, "name": "Северные Волки", "points": 99}],
+            )
+        )
+        await add_inventory_item(db, 760001, first_order["item_key"], first_order["qty"])
+        await record_fish_catch(db, 760001, "blue_fish")
+        await db.commit()
+
+    # 1. Buy «Золотой билет 19:45»
+    buy = await client.post("/api/club/pass-1945/buy", headers=h)
+    assert buy.status_code == 200
+    assert buy.json()["club"]["active"] is True
+    assert buy.json()["player"]["pass_1945_active"] is True
+    assert buy.json()["player"]["balance"] == 1200
+
+    # 2. Free metro ride without metro tokens + 20% faster duration
+    tr = await client.post("/api/travel/start", headers=h, json={"mode": "metro", "destination": "Вокзальная"})
+    assert tr.status_code == 200
+    assert tr.json()["player"]["travel_destination"] == "Вокзальная"
+    assert tr.json()["player"]["balance"] == 1200
+
+    # 3. Kiosk 24h cap (vs 12h default)
+    biz = await client.get("/api/content/business", headers=h)
+    assert biz.status_code == 200
+    assert biz.json()["hours_ready"] >= 23.9
+
+    # 4. Live chat includes is_club=True badge flag
+    cm = await client.post("/api/plus/chat", headers=h, json={"channel": "global", "text": "Клуб 19:45 на связи"})
+    assert cm.status_code == 200 and cm.json()["is_club"] is True
+    ch = await client.get("/api/plus/chat?channel=global", headers=h)
+    assert ch.status_code == 200 and ch.json()[0]["is_club"] is True
+
+    # 5. 7-Day login streak with +10% club bonus ($60 -> $66)
+    st = await client.post("/api/club/streak/claim", headers=h)
+    assert st.status_code == 200
+    assert st.json()["streak"]["streak"] == 1
+    assert st.json()["streak"]["claimed_today"] is True
+    assert st.json()["player"]["balance"] == 1266
+
+    # 6. NPC Order Board claim (+10% club bonus)
+    ord_list = await client.get("/api/club/orders", headers=h)
+    assert ord_list.status_code == 200 and len(ord_list.json()) == 3
+    oc = await client.post(f"/api/club/orders/{first_order['key']}/claim", headers=h)
+    assert oc.status_code == 200
+    expected_bonus = int(round(first_order["money"] * 1.10))
+    assert oc.json()["player"]["balance"] == 1266 + expected_bonus
+
+    # 7. Onboarding newbie guide (seed walk & encounter log entries -> claimable +10% cash)
+    async with session_factory() as db:
+        from backend.app.db.models import LifeEvent
+
+        db.add(LifeEvent(user_id=760001, category="life", text="Прогулка: вы нашли монетку"))
+        db.add(LifeEvent(user_id=760001, category="life", text="Старик на саксофоне сыграл джаз"))
+        await db.commit()
+    ob = await client.get("/api/club/onboarding", headers=h)
+    assert ob.status_code == 200 and ob.json()["all_done"] is True
+    obc = await client.post("/api/club/onboarding/claim", headers=h)
+    assert obc.status_code == 200
+    assert obc.json()["guide"]["claimed"] is True
+    assert obc.json()["player"]["balance"] == 1266 + expected_bonus + 220
+
+    # 8. Multi-category Leaderboard ("ЗверьФорбс") with club badge
+    for cat in ("balance", "tower", "duels", "fish", "taxi"):
+        lb = await client.get(f"/api/club/leaderboard?category={cat}", headers=h)
+        assert lb.status_code == 200
+        if cat != "taxi":
+            assert lb.json()[0]["is_club"] is True
+
+    # 9. Upgraded 71.0 FM Radio mentions Arc 2 title, pet name, club ticket, and winning clan
+    rad = await client.get("/api/world/radio", headers=h)
+    assert rad.status_code == 200
+    script = rad.json()["script"]
+    assert "Капитану Причала" in script
+    assert "Мурзик" in script
+    assert "Золотого билета 19:45" in script
+    assert "Северные Волки" in script

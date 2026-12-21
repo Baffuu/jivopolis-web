@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./lib/api";
 import { getGameIcon } from "./lib/art";
 import { playSfx } from "./lib/sounds";
@@ -11,12 +11,14 @@ import {
   ChatMsg,
   ClanSummary,
   CryptoOverviewEntry,
+  DailyStreakInfo,
   DuelsFeed,
   InventoryEntry,
   LeaderboardEntry,
   LifeFeedResponse,
   MarketListingEntry,
   NearbyPlayer,
+  OnboardingGuide,
   OscarOverview,
   Player,
   ShopInfo,
@@ -92,9 +94,14 @@ export function App() {
   const [story, setStory] = useState<StoryState | null>(null);
   const [showStory, setShowStory] = useState(false);
   const [weeklyPass, setWeeklyPass] = useState<WeeklyPassOverview | null>(null);
+  const [onboarding, setOnboarding] = useState<OnboardingGuide | null>(null);
+  const [streak, setStreak] = useState<DailyStreakInfo | null>(null);
+  const [petBadge, setPetBadge] = useState<{ emoji: string; name: string } | null>(null);
+  const [pendingTradesCount, setPendingTradesCount] = useState(0);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [activeEncounter, setActiveEncounter] = useState<StreetEncounter | null>(null);
   const [miniGamesTab, setMiniGamesTab] = useState<"dice" | "mine" | "kiosk" | null>(null);
-  const [plusTab, setPlusTab] = useState<"chat" | "friends" | "pet" | "garage" | "collection" | null>(null);
+  const [plusTab, setPlusTab] = useState<"chat" | "friends" | "pet" | "garage" | "collection" | "club" | null>(null);
   const [lastChatMsg, setLastChatMsg] = useState<ChatMsg | null>(null);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
 
@@ -126,6 +133,10 @@ export function App() {
 
   // Realtime SSE stream + gentle 30s safety refresh for background stats.
   const currentPid = player?.telegram_id ?? null;
+  const currentPidRef = useRef<number | null>(currentPid);
+  currentPidRef.current = currentPid;
+  const plusTabRef = useRef(plusTab);
+  plusTabRef.current = plusTab;
   const currentPlace = player?.current_place;
   useRealtimeStream(Boolean(currentPid), (ev) => {
     const toastMsg =
@@ -137,11 +148,23 @@ export function App() {
     if (ev.type === "duel_update") {
       void api.getDuels().then(setDuelsFeed).catch(() => {});
     } else if (ev.type === "chat_message" && ev.data?.message) {
-      setLastChatMsg(ev.data.message as unknown as ChatMsg);
+      const msg = ev.data.message as unknown as ChatMsg;
+      setLastChatMsg(msg);
+      if (plusTabRef.current !== "chat" && msg.user_id !== currentPidRef.current) {
+        setUnreadChatCount((c) => Math.min(99, c + 1));
+      }
     } else if (ev.type === "social_update") {
       void api.getProfile().then(setPlayer).catch(() => {});
       void api.getLifeFeed().then(setLifeFeed).catch(() => {});
       void api.getInventory().then(setInventory).catch(() => {});
+      void api
+        .getTrades()
+        .then((rows) => {
+          setPendingTradesCount(
+            rows.filter((t) => t.status === "pending" && t.receiver_id === currentPidRef.current).length
+          );
+        })
+        .catch(() => {});
     } else if (ev.type === "chronicle_update" || ev.type === "clan_update") {
       void api.getWorldState().then(setWorldState).catch(() => {});
       void api.getLifeFeed().then(setLifeFeed).catch(() => {});
@@ -209,6 +232,10 @@ export function App() {
       duelList,
       storyData,
       passData,
+      onboardData,
+      streakData,
+      petData,
+      tradesData,
     ] = await Promise.all([
       api.getInventory(),
       api.getAchievements(),
@@ -226,6 +253,10 @@ export function App() {
       api.getDuels(),
       api.getStory(),
       api.getWeeklyPass().catch(() => null),
+      api.getOnboarding().catch(() => null),
+      api.getDailyStreak().catch(() => null),
+      api.getPet().catch(() => null),
+      api.getTrades().catch(() => null),
     ]);
     setInventory(inv);
     setAchievements(ach);
@@ -243,6 +274,20 @@ export function App() {
     setDuelsFeed(duelList);
     setStory(storyData);
     if (passData) setWeeklyPass(passData);
+    if (onboardData) setOnboarding(onboardData);
+    if (streakData) setStreak(streakData);
+    if (petData) {
+      setPetBadge(
+        petData.owned && petData.emoji && petData.name
+          ? { emoji: petData.emoji, name: petData.name }
+          : null
+      );
+    }
+    if (tradesData) {
+      setPendingTradesCount(
+        tradesData.filter((t) => t.status === "pending" && t.receiver_id === currentPidRef.current).length
+      );
+    }
   }, []);
 
   useEffect(() => {
@@ -255,6 +300,7 @@ export function App() {
         setAuth(me);
         setWorldMeta(meta);
         if (me.registered && me.player) {
+          currentPidRef.current = me.player.telegram_id;
           setPlayer(me.player);
           await loadPlayerData(me.player.current_place);
         }
@@ -316,6 +362,7 @@ export function App() {
     inviter_id?: number;
   }) => {
     const created = await api.register(payload);
+    currentPidRef.current = created.telegram_id;
     setIntroCutscene({ inviterBonus: Boolean(payload.inviter_id) });
     setPlayer(created);
     setAuth((prev) => (prev ? { ...prev, registered: true, player: created } : prev));
@@ -394,6 +441,7 @@ export function App() {
       <TopHud
         player={player}
         worldState={worldState}
+        petBadge={petBadge}
         onCompleteTravel={handleCompleteTravel}
         onOpenPassport={() => setPhoneState({ app: "passport" })}
         onOpenWeather={() => setPhoneState({ app: "weather" })}
@@ -426,6 +474,9 @@ export function App() {
           story={story}
           activeDuel={duelsFeed.active}
           weeklyPass={weeklyPass}
+          onboarding={onboarding}
+          streak={streak}
+          plusBadgeCount={unreadChatCount + pendingTradesCount}
           onOpenLocation={(loc) => setLocalTarget({ kind: "location", loc })}
           onOpenShop={(shopKey) => setLocalTarget({ kind: "shop", shopKey })}
           onOpenMailbox={() => void withAction(() => api.openLootbox())}
@@ -445,7 +496,11 @@ export function App() {
             }
           }}
           onOpenMiniGames={(tab) => setMiniGamesTab(tab)}
-          onOpenPlus={(tab) => setPlusTab(tab ?? "chat")}
+          onOpenPlus={(tab) => {
+            const next = tab ?? "chat";
+            if (next === "chat") setUnreadChatCount(0);
+            setPlusTab(next);
+          }}
           onInspectPlayer={(id) => setInspectTargetId(id)}
           onExploreStreet={async () => {
             await withAction(() => api.exploreStreet());
@@ -461,6 +516,26 @@ export function App() {
             } catch (err) {
               playSfx("error");
               pushNotices([err instanceof Error ? err.message : "Ошибка пропуска"]);
+            }
+          }}
+          onClaimOnboarding={async () => {
+            try {
+              const res = await api.claimOnboarding();
+              setOnboarding(res.guide);
+              await syncActionResult({ player: res.player, events: res.events });
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка гида новичка"]);
+            }
+          }}
+          onClaimStreak={async () => {
+            try {
+              const res = await api.claimDailyStreak();
+              setStreak(res.streak);
+              await syncActionResult({ player: res.player, events: res.events });
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка ежедневной награды"]);
             }
           }}
           onRespawn={async () => {

@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Pizza, Skull } from "lucide-react";
-import { getGameIcon, getWeatherRiskNote } from "../lib/art";
+import { getAvatarFrameClass, getGameIcon, getTitleLabel, getWeatherRiskNote } from "../lib/art";
 import { Player, WorldState } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 
 interface Props {
   player: Player;
   worldState: WorldState | null;
+  petBadge?: { emoji: string; name: string } | null;
   onCompleteTravel: () => Promise<void>;
   onOpenPassport: () => void;
   onOpenWeather: () => void;
@@ -15,6 +16,7 @@ interface Props {
 export function TopHud({
   player,
   worldState,
+  petBadge,
   onCompleteTravel,
   onOpenPassport,
   onOpenWeather,
@@ -77,6 +79,7 @@ export function TopHud({
       : 0;
 
   const hpPct = Math.max(0, Math.min(100, player.health));
+  const titleLabel = getTitleLabel(player.title_key);
 
   return (
     <header className="sticky top-0 z-30 bg-[#13101d] comic-halftone border-b-[3px] border-[#07060b] shadow-[0_5px_0_rgba(7,6,11,0.75)]">
@@ -97,27 +100,47 @@ export function TopHud({
                 alt={player.nickname}
                 sizeClass="h-11 w-11"
                 roundedClass="rounded-lg"
-                borderClass="border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b]"
+                borderClass={getAvatarFrameClass(player.frame_key, player.pass_1945_active)}
                 showEffectRing
               />
+              {petBadge && (
+                <span
+                  title={`Питомец: ${petBadge.name}`}
+                  className="absolute -bottom-1.5 -left-1.5 h-5 w-5 rounded-full bg-[#1a1626] border-2 border-[#ffbe3b] flex items-center justify-center text-[10px] leading-none shadow-[1px_1px_0_#07060b]"
+                >
+                  {petBadge.emoji}
+                </span>
+              )}
               <span className="comic-tag absolute -bottom-1.5 -right-2 bg-[#ffbe3b] px-1.5 py-0.2 text-[9px] font-display text-[#07060b]">
                 <span>УР.{player.level}</span>
               </span>
             </div>
             <div className="min-w-0 pl-0.5">
-              <div className="font-display text-sm text-[#f5ebd4] group-hover:text-[#ffbe3b] transition truncate [text-shadow:1.5px_1.5px_0_#07060b]">
-                {player.nickname}
+              <div className="flex items-center gap-1 min-w-0">
+                <span className="font-display text-sm text-[#f5ebd4] group-hover:text-[#ffbe3b] transition truncate [text-shadow:1.5px_1.5px_0_#07060b]">
+                  {player.nickname}
+                </span>
+                {player.pass_1945_active && (
+                  <span className="shrink-0 rounded bg-[#ffcf56] border border-[#07060b] px-1 py-0 text-[8px] font-display font-black text-[#07060b]">
+                    ✦19:45
+                  </span>
+                )}
               </div>
-              <div className="flex items-center gap-1.5 mt-1">
-                <div className="w-20 h-2 bg-[#0b0a10] border-2 border-[#07060b] rounded-sm overflow-hidden">
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <div className="w-16 h-2 bg-[#0b0a10] border-2 border-[#07060b] rounded-sm overflow-hidden shrink-0">
                   <div
                     className="h-full bg-[#ffbe3b] transition-all duration-300"
                     style={{ width: `${xpPercent}%` }}
                   />
                 </div>
-                <span className="text-[10px] font-mono-num font-extrabold text-[#a9a2b8]">
+                <span className="text-[10px] font-mono-num font-extrabold text-[#a9a2b8] shrink-0">
                   {player.xp} XP
                 </span>
+                {titleLabel && (
+                  <span className="hidden sm:inline text-[9px] font-bold text-[#68d3a5] truncate">
+                    · {titleLabel}
+                  </span>
+                )}
               </div>
             </div>
           </button>

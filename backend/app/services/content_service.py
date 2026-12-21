@@ -612,8 +612,11 @@ async def get_business_info(db: AsyncSession, player: User) -> dict[str, Any]:
 
     bdef = BUSINESS_CATALOG.get(biz.business_type, BUSINESS_CATALOG["shawarma_cart"])
     now = _utc_now()
+    from .club_service import has_pass_1945
+
+    max_hours = 24.0 if has_pass_1945(player) else 12.0
     elapsed_sec = max(0.0, (now - _ensure_aware(biz.last_collected_at)).total_seconds())
-    capped_hours = min(12.0, elapsed_sec / 3600.0)
+    capped_hours = min(max_hours, elapsed_sec / 3600.0)
     rate = int(bdef["hourly_income"]) * biz.level
     if biz.business_type == "arcade_booth" and arena_hype:
         rate = int(round(rate * 1.3))

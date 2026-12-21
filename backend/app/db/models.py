@@ -90,6 +90,11 @@ class User(Base):
     title_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     frame_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     mood_status: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    pass_1945_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    login_streak: Mapped[int] = mapped_column(Integer, default=0)
+    last_checkin_day: Mapped[str | None] = mapped_column(String(16), nullable=True)
     duel_wins: Mapped[int] = mapped_column(Integer, default=0)
     duel_losses: Mapped[int] = mapped_column(Integer, default=0)
 

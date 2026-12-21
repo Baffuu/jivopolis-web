@@ -13,11 +13,13 @@ import {
   BusinessInfo,
   CasinoSpinResponse,
   ChatMsg,
+  CityOrderItem,
   ClanBattleStandings,
   ClanDetail,
   ClanSummary,
   CombatMove,
   CryptoOverviewEntry,
+  DailyStreakInfo,
   DiceGameState,
   DirectTradeEntry,
   DuelsFeed,
@@ -28,13 +30,17 @@ import {
   GarageInfo,
   HomeInfo,
   InventoryEntry,
+  LeaderboardCategory,
   LeaderboardEntry,
   LifeFeedResponse,
   MapMarkers,
   MarketListingEntry,
   MineGridState,
+  MultiLeaderRow,
   NearbyPlayer,
+  OnboardingGuide,
   OscarOverview,
+  Pass1945Info,
   PetInfo,
   Player,
   PlayerSearchHit,
@@ -752,4 +758,31 @@ export const api = {
       "/api/plus/arc2/advance",
       { method: "POST", body: JSON.stringify({ step_key, choice_id }) }
     ),
+
+  // Golden Ticket 19:45 club, 7-day streak, newbie guide, NPC orders & multi-leaderboard
+  getPass1945: () => request<Pass1945Info>("/api/club/pass-1945"),
+  buyPass1945: () =>
+    request<{ player: Player; club: Pass1945Info; events: string[] }>("/api/club/pass-1945/buy", {
+      method: "POST",
+    }),
+  getDailyStreak: () => request<DailyStreakInfo>("/api/club/streak"),
+  claimDailyStreak: () =>
+    request<{ player: Player; streak: DailyStreakInfo; events: string[] }>(
+      "/api/club/streak/claim",
+      { method: "POST" }
+    ),
+  getOnboarding: () => request<OnboardingGuide>("/api/club/onboarding"),
+  claimOnboarding: () =>
+    request<{ player: Player; guide: OnboardingGuide; events: string[] }>(
+      "/api/club/onboarding/claim",
+      { method: "POST" }
+    ),
+  getCityOrders: () => request<CityOrderItem[]>("/api/club/orders"),
+  claimCityOrder: (order_key: string) =>
+    request<{ player: Player; orders: CityOrderItem[]; events: string[] }>(
+      `/api/club/orders/${order_key}/claim`,
+      { method: "POST" }
+    ),
+  getMultiLeaderboard: (category: LeaderboardCategory) =>
+    request<MultiLeaderRow[]>(`/api/club/leaderboard?category=${encodeURIComponent(category)}`),
 };

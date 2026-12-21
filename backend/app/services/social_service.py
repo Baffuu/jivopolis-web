@@ -136,6 +136,10 @@ async def get_player_card(
         "title_key": getattr(target, "title_key", None),
         "frame_key": getattr(target, "frame_key", None),
         "mood_status": getattr(target, "mood_status", None),
+        "pass_1945_active": bool(
+            getattr(target, "pass_1945_until", None)
+            and _ensure_aware(target.pass_1945_until) > _utc_now()
+        ),
         "pet_summary": (
             f"{(await db.get(UserPet, target.telegram_id)).name}"
             if await db.get(UserPet, target.telegram_id)

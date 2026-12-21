@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { getGameIcon } from "../lib/art";
+import { getAvatarFrameClass, getGameIcon } from "../lib/art";
 import { InventoryEntry, Player, PublicPlayerCard } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { haptic } from "../lib/telegram";
@@ -149,7 +149,11 @@ export function PlayerProfileModal({
                   alt={card.nickname}
                   sizeClass="h-24 w-24"
                   roundedClass="rounded-2xl"
-                  borderClass="border border-[#efb15c]/40"
+                  borderClass={getAvatarFrameClass(
+                    card.frame_key,
+                    card.pass_1945_active,
+                    "border border-[#efb15c]/40"
+                  )}
                   showEffectRing
                 />
 
@@ -158,6 +162,11 @@ export function PlayerProfileModal({
                     <span className="font-display text-xl font-bold text-[#f4efe6] truncate">
                       {card.nickname}
                     </span>
+                    {card.pass_1945_active && (
+                      <span className="rounded bg-[#ffcf56] border border-[#07060b] px-1.5 py-0.5 text-[9px] font-display font-black text-[#07060b]">
+                        ✦ 19:45
+                      </span>
+                    )}
                     <span className="rounded bg-amber-300/15 border border-amber-300/30 px-1.5 py-0.5 text-[10px] font-bold text-[#efb15c]">
                       {RANK_LABELS[card.rank] ?? "Житель"}
                     </span>
