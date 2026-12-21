@@ -44,6 +44,8 @@ interface Props {
   onOpenRadio: () => void;
   onOpenStory?: () => void;
   onOpenDuel?: () => void;
+  onOpenEncounter?: () => void;
+  onOpenMiniGames?: (tab: "dice" | "mine" | "kiosk") => void;
   onInspectPlayer: (targetId: number) => void;
   onExploreStreet: () => Promise<void>;
   onClaimQuest: (questKey: string) => Promise<void>;
@@ -84,6 +86,8 @@ export function SceneHub({
   onOpenRadio,
   onOpenStory,
   onOpenDuel,
+  onOpenEncounter,
+  onOpenMiniGames,
   onInspectPlayer,
   onExploreStreet,
   onClaimQuest,
@@ -494,6 +498,44 @@ export function SceneHub({
                   </div>
                 </div>
               </button>
+            </div>
+          )}
+
+          {!player.is_dead && (onOpenEncounter || onOpenMiniGames) && (
+            <div className="grid grid-cols-3 gap-2">
+              {onOpenEncounter && (
+                <button
+                  type="button"
+                  disabled={player.is_imprisoned || Boolean(player.travel_destination)}
+                  onClick={onOpenEncounter}
+                  className="comic-btn rounded-xl bg-gradient-to-br from-[#34213d] to-[#1e172c] disabled:opacity-45 px-2 py-2.5 text-center"
+                >
+                  <div className="text-base leading-none">🎭</div>
+                  <div className="font-display text-[10px] text-[#ffbe3b] mt-1">ВСТРЕЧА</div>
+                </button>
+              )}
+              {onOpenMiniGames && (
+                <>
+                  <button
+                    type="button"
+                    disabled={player.is_imprisoned}
+                    onClick={() => onOpenMiniGames("dice")}
+                    className="comic-btn rounded-xl bg-gradient-to-br from-[#352617] to-[#1e1918] disabled:opacity-45 px-2 py-2.5 text-center"
+                  >
+                    <div className="text-base leading-none">🎲</div>
+                    <div className="font-display text-[10px] text-[#f5cf84] mt-1">КОСТИ/ШАХТА</div>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={player.is_imprisoned}
+                    onClick={() => onOpenMiniGames("kiosk")}
+                    className="comic-btn rounded-xl bg-gradient-to-br from-[#172f29] to-[#121e1b] disabled:opacity-45 px-2 py-2.5 text-center"
+                  >
+                    <div className="text-base leading-none">🏪</div>
+                    <div className="font-display text-[10px] text-[#54e3a7] mt-1">МОЙ ЛАРЁК</div>
+                  </button>
+                </>
+              )}
             </div>
           )}
 

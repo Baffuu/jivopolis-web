@@ -181,6 +181,24 @@ export function ClanPanel({
               </div>
             ))
           )}
+          {(battle?.history?.length ?? 0) > 0 && (
+            <div className="rounded-2xl comic-inset p-3 space-y-1.5 border border-[#ffbe3b]/30">
+              <div className="text-[11px] font-display uppercase text-[#ffbe3b]">
+                Архив побед
+              </div>
+              {(battle?.history ?? []).map((h) => (
+                <div key={h.week_key} className="rounded-lg bg-black/25 p-2 text-[10px] space-y-0.5">
+                  <div className="font-bold text-[#f5ebd4]">{h.week_key}</div>
+                  {h.winners.map((w) => (
+                    <div key={`${h.week_key}-${w.clan_id}`} className="text-[#d6d0c4] flex justify-between">
+                      <span>{w.place === 1 ? "🥇" : w.place === 2 ? "🥈" : "🥉"} {w.name}</span>
+                      <span className="font-mono-num text-[#54e3a7]">{w.points} очк.</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 

@@ -784,6 +784,18 @@ export interface ClanBattleStandings {
     tower_wins: number;
     city_work: number;
   }[];
+  history?: {
+    week_key: string;
+    finished_at: string;
+    winners: {
+      place: number;
+      clan_id: number;
+      name: string;
+      hq_place: string | null;
+      points: number;
+      reward_cash: number;
+    }[];
+  }[];
 }
 
 export interface WeeklyPassOverview {
@@ -927,4 +939,63 @@ export interface StoryState {
   completed_log: StoryCompletedEntry[];
   side_cases?: StorySideCase[];
   contracts?: StoryContract[];
+}
+
+export interface StreetEncounter {
+  key: string;
+  title: string;
+  badge: string;
+  emoji: string;
+  text: string;
+  choices: {
+    id: string;
+    label: string;
+    hint: string;
+    cost?: number;
+    race_bonus?: string;
+    race_label?: string;
+  }[];
+}
+
+export interface DiceGameState {
+  active: boolean;
+  stake?: number;
+  rolls?: number;
+  bank?: number;
+  last_dice?: number[];
+  multiplier?: number;
+  busted?: boolean;
+  payout?: number;
+}
+
+export interface MineGridState {
+  active: boolean;
+  cells: string[];
+  revealed_count?: number;
+  cash_bank: number;
+  items_bank: Record<string, number>;
+  ended?: boolean;
+  busted?: boolean;
+}
+
+export interface BusinessInfo {
+  owned: boolean;
+  business_type?: string;
+  name?: string;
+  emoji?: string;
+  place?: string;
+  level?: number;
+  hourly_income?: number;
+  pending_cash?: number;
+  hours_ready?: number;
+  total_earned?: number;
+  upgrade_cost?: number | null;
+  catalog: {
+    key: string;
+    name: string;
+    emoji: string;
+    cost: number;
+    hourly_income: number;
+    bonus_desc: string;
+  }[];
 }

@@ -394,6 +394,21 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
             >
               🏁 Завершить Сезон {overview.world.arena_season ?? 1} и наградить топ-3
             </button>
+            <button
+              disabled={busy}
+              onClick={() =>
+                void runTask(async () => {
+                  const res = await api.adminWorldAction({
+                    action: "finish_clan_battle",
+                  });
+                  onNotify(res.event);
+                  await Promise.all([loadOverview(), onRefreshWorld()]);
+                })
+              }
+              className="w-full rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 py-2 px-3 text-[11px] font-bold text-rose-100"
+            >
+              🏴 Завершить неделю Битвы районов (топ-3 кланам)
+            </button>
           </div>
 
           {/* Treasury, 24/7 Limited Stock & Crypto Control */}

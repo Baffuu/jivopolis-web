@@ -994,3 +994,121 @@ async def test_map_markers_pass_home_decor_showcase_and_clan_battle(
     assert ev2["type"] == "chronicle_update"
     brk.unsubscribe(101, q1)
     brk.unsubscribe(202, q2)
+
+
+@pytest.mark.asyncio
+async def test_encounters_dice_mine_grid_kiosk_clan_finish_and_economy_cap(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import datetime, timedelta, timezone
+    from backend.app.core.config import get_settings
+    from backend.app.db.models import MinigameSession, User, UserBusiness, UserHome
+    from backend.app.services.city_events_service import apply_city_event_override
+    from backend.app.services.clan_service import advance_clan_weekly_goal
+    from backend.app.services.user_service import add_inventory_item, ensure_world_initialized
+
+    client, session_factory = api_client
+    monkeypatch.setenv("ADMIN_IDS", "888001")
+    monkeypatch.setenv("BETA_USER_IDS", "")
+    get_settings.cache_clear()
+    try:
+        h = {"X-Dev-User-Id": "740001"}
+        admin_h = {"X-Dev-User-Id": "888001"}
+        await client.post("/api/auth/register", headers=h, json={"nickname": "МастерДвижа", "race": "🦝"})
+        async with session_factory() as db:
+            u = await db.get(User, 740001)
+            assert u is not None
+            u.balance = 3000
+            u.xp = 80
+            u.level = 7
+            u.current_place = "Посёлок Горный"
+            u.story_ending_key = "shadow"
+            db.add(UserHome(user_id=740001, district="Посёлок Горный", address=1, level=1, decor_json=["trophy_shelf"]))
+            await add_inventory_item(db, 740001, "apple", 1)
+            world = await ensure_world_initialized(db)
+            apply_city_event_override(world, "bazaar_fair", duration_minutes=60)
+            await db.commit()
+
+        # 1. Branching street encounter
+        enc = await client.post("/api/content/encounter/start", headers=h)
+        assert enc.status_code == 200
+        ch_id = enc.json()["encounter"]["choices"][-1]["id"]
+        res_enc = await client.post("/api/content/encounter/resolve", headers=h, json={"choice_id": ch_id})
+        assert res_enc.status_code == 200 and res_enc.json()["outcome"]
+        cd_enc = await client.post("/api/content/encounter/start", headers=h)
+        assert cd_enc.status_code == 400
+
+        # 2. Raccoon Dice (deterministic safe roll -> cashout)
+        ds = await client.post("/api/content/dice/start", headers=h, json={"stake": 50})
+        assert ds.status_code == 200 and ds.json()["state"]["active"] is True
+        monkeypatch.setattr("random.randint", lambda a, b: 4)
+        dr = await client.post("/api/content/dice/roll", headers=h)
+        assert dr.status_code == 200 and dr.json()["state"]["bank"] > 50
+        dc = await client.post("/api/content/dice/cashout", headers=h)
+        assert dc.status_code == 200 and dc.json()["state"]["payout"] > 50
+
+        # 3. Mine Grid 5x4 excavation (find a guaranteed non-trap tile & cash out)
+        ms = await client.post("/api/content/mine-grid/start", headers=h)
+        assert ms.status_code == 200
+        async with session_factory() as db:
+            from sqlalchemy import select
+
+            sess = (
+                await db.execute(
+                    select(MinigameSession).where(
+                        MinigameSession.user_id == 740001, MinigameSession.kind == "mine_grid"
+                    )
+                )
+            ).scalar_one()
+            safe_idx = next(i for i, v in enumerate(sess.state_json["board"]) if v != "trap")
+        dig = await client.post("/api/content/mine-grid/dig", headers=h, json={"tile_index": safe_idx})
+        assert dig.status_code == 200 and dig.json()["state"]["cash_bank"] > 0
+        mc = await client.post("/api/content/mine-grid/cashout", headers=h)
+        assert mc.status_code == 200 and mc.json()["state"]["ended"] is True
+
+        # 4. Passive District Kiosk business buy -> collect -> upgrade
+        bb = await client.post("/api/content/business/buy", headers=h, json={"business_type": "shawarma_cart"})
+        assert bb.status_code == 200 and bb.json()["business"]["owned"] is True
+        async with session_factory() as db:
+            biz = await db.get(UserBusiness, 740001)
+            assert biz is not None
+            biz.last_collected_at = datetime.now(timezone.utc) - timedelta(hours=3)
+            await db.commit()
+        col = await client.post("/api/content/business/collect", headers=h)
+        assert col.status_code == 200 and col.json()["business"]["total_earned"] >= 100
+        up = await client.post("/api/content/business/buy", headers=h, json={})
+        assert up.status_code == 200 and up.json()["business"]["level"] == 2
+
+        # 5. Stacked economy sell multiplier cap (1.45x max!)
+        async with session_factory() as db:
+            u2 = await db.get(User, 740001)
+            assert u2 is not None
+            u2.current_place = "Рынок"
+            await add_inventory_item(db, 740001, "wolf", 1)
+            before_bal = u2.balance
+            await db.commit()
+        from backend.app.game_data import ITEMS
+
+        sell = await client.post("/api/economy/sell-state", headers=h, json={"item_key": "wolf", "quantity": 1})
+        assert sell.status_code == 200
+        gained = sell.json()["player"]["balance"] - before_bal
+        unit = int(ITEMS["wolf"].cost // 1.5)
+        assert gained == int(round(unit * 1.45))
+
+        # 6. Admin finish weekly Clan District Battle & archive
+        cc = await client.post("/api/clans/create", headers=h, json={"name": "Гроза Района", "is_public": True})
+        assert cc.status_code == 200
+        cid = cc.json()["clan"]["clan_id"]
+        async with session_factory() as db:
+            await advance_clan_weekly_goal(db, cid, "patrols", 2, points=55)
+            await db.commit()
+        fin = await client.post("/api/admin/world/action", headers=admin_h, json={"action": "finish_clan_battle"})
+        assert fin.status_code == 200
+        assert fin.json()["battle"]["winners"]
+        battle = await client.get("/api/clans/battle")
+        assert battle.status_code == 200
+        assert len(battle.json()["history"]) >= 1
+        assert battle.json()["history"][0]["winners"][0]["name"] == "Гроза Района"
+    finally:
+        get_settings.cache_clear()

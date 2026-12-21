@@ -256,13 +256,15 @@ async def sell_to_state(
             )
         res = RESOURCES[item_key]
         await add_inventory_item(db, player.telegram_id, item_key, -quantity)
-        earned = res.cost * quantity
+        mult = 1.0
         if player.race == "🦝":
-            earned = int(round(earned * 1.10))
+            mult *= 1.10
         if bazaar_bonus > 1.0:
-            earned = int(round(earned * bazaar_bonus))
+            mult *= bazaar_bonus
         if getattr(player, "story_ending_key", None) == "shadow":
-            earned = int(round(earned * 1.10))
+            mult *= 1.10
+        mult = min(1.45, mult)
+        earned = int(round(res.cost * quantity * mult))
         player.balance += earned
         fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
         events.append(f"💎 Продано {res.ru_name} x{quantity} за +${earned}{fair_tag}")
@@ -281,16 +283,18 @@ async def sell_to_state(
         await add_inventory_item(db, player.telegram_id, item_key, -quantity)
         await unequip_mask_if_empty(db, player, item_key)
         unit_price = int(item.cost // 1.5)
-        earned = unit_price * quantity
+        mult = 1.0
         if player.race == "🦝":
-            earned = int(round(earned * 1.10))
+            mult *= 1.10
         if bazaar_bonus > 1.0:
-            earned = int(round(earned * bazaar_bonus))
+            mult *= bazaar_bonus
         if getattr(player, "story_ending_key", None) == "shadow":
-            earned = int(round(earned * 1.10))
+            mult *= 1.10
         home_row = await db.get(UserHome, player.telegram_id)
         if home_row and "trophy_shelf" in (home_row.decor_json or []):
-            earned = int(round(earned * 1.10))
+            mult *= 1.10
+        mult = min(1.45, mult)
+        earned = int(round(unit_price * quantity * mult))
         player.balance += earned
         fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
         events.append(f"🏣 Продано {item.emoji} {item.ru_name} x{quantity} за +${earned}{fair_tag}")

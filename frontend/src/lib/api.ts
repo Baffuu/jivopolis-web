@@ -9,12 +9,14 @@ import {
   AdminPlayerRow,
   ArenaStatus,
   AuthMeResponse,
+  BusinessInfo,
   CasinoSpinResponse,
   ClanBattleStandings,
   ClanDetail,
   ClanSummary,
   CombatMove,
   CryptoOverviewEntry,
+  DiceGameState,
   DuelsFeed,
   FishCastResponse,
   FishPullResponse,
@@ -24,6 +26,7 @@ import {
   LifeFeedResponse,
   MapMarkers,
   MarketListingEntry,
+  MineGridState,
   NearbyPlayer,
   OscarOverview,
   Player,
@@ -36,6 +39,7 @@ import {
   ShopInfo,
   StoryState,
   StreetDuel,
+  StreetEncounter,
   TowerLeaderEntry,
   TowerOverview,
   TowerSeasonHistoryEntry,
@@ -569,7 +573,8 @@ export const api = {
       | "set_crypto"
       | "broadcast"
       | "set_city_event"
-      | "finish_tower_season";
+      | "finish_tower_season"
+      | "finish_clan_battle";
     amount?: number;
     weather_code?: number;
     item_key?: string;
@@ -597,5 +602,59 @@ export const api = {
     request<{ player: Player; story: StoryState; events: string[]; npc_reply: string }>(
       "/api/story/contract",
       { method: "POST", body: JSON.stringify({ contract_key }) }
+    ),
+
+  // Branching encounters, Dice, Mine Grid & District Kiosks
+  startEncounter: () =>
+    request<{ encounter: StreetEncounter }>("/api/content/encounter/start", {
+      method: "POST",
+    }),
+  resolveEncounter: (choice_id: string) =>
+    request<{ player: Player; outcome: string; events: string[] }>(
+      "/api/content/encounter/resolve",
+      { method: "POST", body: JSON.stringify({ choice_id }) }
+    ),
+  getDice: () => request<DiceGameState>("/api/content/dice"),
+  startDice: (stake: 20 | 50 | 100) =>
+    request<{ player: Player; state: DiceGameState; events: string[] }>(
+      "/api/content/dice/start",
+      { method: "POST", body: JSON.stringify({ stake }) }
+    ),
+  rollDice: () =>
+    request<{ player: Player; state: DiceGameState; events: string[] }>(
+      "/api/content/dice/roll",
+      { method: "POST" }
+    ),
+  cashoutDice: () =>
+    request<{ player: Player; state: DiceGameState; events: string[] }>(
+      "/api/content/dice/cashout",
+      { method: "POST" }
+    ),
+  getMineGrid: () => request<MineGridState>("/api/content/mine-grid"),
+  startMineGrid: () =>
+    request<{ player: Player; state: MineGridState; events: string[] }>(
+      "/api/content/mine-grid/start",
+      { method: "POST" }
+    ),
+  digMineTile: (tile_index: number) =>
+    request<{ player: Player; state: MineGridState; events: string[] }>(
+      "/api/content/mine-grid/dig",
+      { method: "POST", body: JSON.stringify({ tile_index }) }
+    ),
+  cashoutMineGrid: () =>
+    request<{ player: Player; state: MineGridState; events: string[] }>(
+      "/api/content/mine-grid/cashout",
+      { method: "POST" }
+    ),
+  getBusiness: () => request<BusinessInfo>("/api/content/business"),
+  buyBusiness: (business_type?: string) =>
+    request<{ player: Player; business: BusinessInfo; events: string[] }>(
+      "/api/content/business/buy",
+      { method: "POST", body: JSON.stringify({ business_type }) }
+    ),
+  collectBusiness: () =>
+    request<{ player: Player; business: BusinessInfo; events: string[] }>(
+      "/api/content/business/collect",
+      { method: "POST" }
     ),
 };

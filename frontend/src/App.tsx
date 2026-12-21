@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { api } from "./lib/api";
 import { getGameIcon } from "./lib/art";
 import { playSfx } from "./lib/sounds";
@@ -20,6 +20,7 @@ import {
   Player,
   ShopInfo,
   StoryState,
+  StreetEncounter,
   TravelOptionsResponse,
   WeeklyPassOverview,
   WorldMeta,
@@ -29,14 +30,39 @@ import { TopHud } from "./components/TopHud";
 import { OnboardingView } from "./components/OnboardingView";
 import { IntroCutsceneView } from "./components/IntroCutsceneView";
 import { SceneHub } from "./components/SceneHub";
-import { BackpackModal } from "./components/BackpackModal";
-import { TransitModal } from "./components/TransitModal";
-import { LocalActionModal, LocalTarget } from "./components/LocalActionModal";
-import { PhoneApp, ZhivophoneModal } from "./components/ZhivophoneModal";
-import { HomeModal } from "./components/HomeModal";
-import { PlayerProfileModal } from "./components/PlayerProfileModal";
-import { DuelModal } from "./components/DuelModal";
-import { StoryModal } from "./components/StoryModal";
+import type { LocalTarget } from "./components/LocalActionModal";
+import type { PhoneApp } from "./components/ZhivophoneModal";
+
+const BackpackModal = lazy(() =>
+  import("./components/BackpackModal").then((m) => ({ default: m.BackpackModal }))
+);
+const TransitModal = lazy(() =>
+  import("./components/TransitModal").then((m) => ({ default: m.TransitModal }))
+);
+const LocalActionModal = lazy(() =>
+  import("./components/LocalActionModal").then((m) => ({ default: m.LocalActionModal }))
+);
+const ZhivophoneModal = lazy(() =>
+  import("./components/ZhivophoneModal").then((m) => ({ default: m.ZhivophoneModal }))
+);
+const HomeModal = lazy(() =>
+  import("./components/HomeModal").then((m) => ({ default: m.HomeModal }))
+);
+const PlayerProfileModal = lazy(() =>
+  import("./components/PlayerProfileModal").then((m) => ({ default: m.PlayerProfileModal }))
+);
+const DuelModal = lazy(() =>
+  import("./components/DuelModal").then((m) => ({ default: m.DuelModal }))
+);
+const StoryModal = lazy(() =>
+  import("./components/StoryModal").then((m) => ({ default: m.StoryModal }))
+);
+const EncounterModal = lazy(() =>
+  import("./components/EncounterModal").then((m) => ({ default: m.EncounterModal }))
+);
+const MiniGamesModal = lazy(() =>
+  import("./components/MiniGamesDrawer").then((m) => ({ default: m.MiniGamesModal }))
+);
 
 export function App() {
   const [loading, setLoading] = useState(true);
@@ -62,6 +88,8 @@ export function App() {
   const [story, setStory] = useState<StoryState | null>(null);
   const [showStory, setShowStory] = useState(false);
   const [weeklyPass, setWeeklyPass] = useState<WeeklyPassOverview | null>(null);
+  const [activeEncounter, setActiveEncounter] = useState<StreetEncounter | null>(null);
+  const [miniGamesTab, setMiniGamesTab] = useState<"dice" | "mine" | "kiosk" | null>(null);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
 
   const [showBackpack, setShowBackpack] = useState(false);
@@ -94,6 +122,12 @@ export function App() {
   const currentPid = player?.telegram_id ?? null;
   const currentPlace = player?.current_place;
   useRealtimeStream(Boolean(currentPid), (ev) => {
+    const toastMsg =
+      typeof ev.data?.toast === "string" && ev.data.toast.trim() ? ev.data.toast : null;
+    if (toastMsg) {
+      pushNotices([toastMsg]);
+      playSfx(ev.type === "duel_update" ? "event" : ev.type === "social_update" ? "coin" : "tap");
+    }
     if (ev.type === "duel_update") {
       void api.getDuels().then(setDuelsFeed).catch(() => {});
     } else if (ev.type === "social_update") {
@@ -393,6 +427,16 @@ export function App() {
           onOpenRadio={() => setPhoneState({ app: "radio" })}
           onOpenStory={() => setShowStory(true)}
           onOpenDuel={() => setShowDuelModal(true)}
+          onOpenEncounter={async () => {
+            try {
+              const res = await api.startEncounter();
+              setActiveEncounter(res.encounter);
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Сейчас на улице тихо"]);
+            }
+          }}
+          onOpenMiniGames={(tab) => setMiniGamesTab(tab)}
           onInspectPlayer={(id) => setInspectTargetId(id)}
           onExploreStreet={async () => {
             await withAction(() => api.exploreStreet());
@@ -499,6 +543,37 @@ export function App() {
           </button>
         </div>
       </nav>
+
+      <Suspense fallback={null}>
+      {activeEncounter && (
+        <EncounterModal
+          encounter={activeEncounter}
+          playerBalance={player.balance}
+          playerRace={player.race}
+          onResolve={async (choiceId) => {
+            try {
+              const res = await api.resolveEncounter(choiceId);
+              await syncActionResult({ player: res.player, events: res.events });
+              return res.outcome;
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка встречи"]);
+              return null;
+            }
+          }}
+          onClose={() => setActiveEncounter(null)}
+        />
+      )}
+
+      {miniGamesTab && (
+        <MiniGamesModal
+          initialTab={miniGamesTab}
+          player={player}
+          onSync={syncActionResult}
+          onNotify={(msg) => pushNotices([msg])}
+          onClose={() => setMiniGamesTab(null)}
+        />
+      )}
 
       {showStory && story && (
         <StoryModal
@@ -886,6 +961,7 @@ export function App() {
           }}
         />
       )}
+      </Suspense>
     </div>
   );
 }

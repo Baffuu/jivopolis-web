@@ -948,8 +948,17 @@ async def challenge_street_duel(
     await db.commit()
     await db.refresh(duel)
     await db.refresh(challenger)
-    broker.publish_users(
-        [challenger.telegram_id, target.telegram_id],
+    broker.publish_user(
+        target.telegram_id,
+        "duel_update",
+        {
+            "duel_id": duel.id,
+            "status": duel.status,
+            "toast": f"⚔️ {challenger.nickname} вызывает вас на дуэль ({challenger.current_place})!",
+        },
+    )
+    broker.publish_user(
+        challenger.telegram_id,
         "duel_update",
         {"duel_id": duel.id, "status": duel.status},
     )

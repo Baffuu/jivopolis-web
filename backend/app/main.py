@@ -20,6 +20,7 @@ from .api.routes import (
     admin,
     auth,
     clans,
+    content,
     economy,
     events,
     life,
@@ -151,6 +152,7 @@ def create_app() -> FastAPI:
     app.include_router(social.router, prefix="/api")
     app.include_router(clans.router, prefix="/api")
     app.include_router(story.router, prefix="/api")
+    app.include_router(content.router, prefix="/api")
     app.include_router(events.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
 

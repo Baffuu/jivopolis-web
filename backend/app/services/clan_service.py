@@ -7,7 +7,7 @@ from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from ..db.models import Clan, ClanBuildingState, ClanWeeklyProgress, User, UserCooldown
+from ..db.models import Clan, ClanBattleHistory, ClanBuildingState, ClanWeeklyProgress, User, UserCooldown
 from ..game_data import CLAN_BUILDINGS, ITEMS
 from .life_service import record_life_event
 from .notify_service import notify_user_dm, tglog
@@ -217,12 +217,90 @@ async def get_clan_battle_leaderboard(
                 "city_work": prog.city_work,
             }
         )
+    history_rows = (
+        await db.execute(
+            select(ClanBattleHistory).order_by(desc(ClanBattleHistory.id)).limit(8)
+        )
+    ).scalars().all()
     return {
         "week_key": wk,
         "seconds_left": week_seconds_left(),
-        "prizes_note": "Топ-1: район под флагом и почётная строчка в хронике города!",
+        "prizes_note": "Топ-3 недели: +$1500 / +$900 / +$500 в казну клана и запись в архив!",
         "standings": entries,
+        "history": [
+            {
+                "week_key": h.week_key,
+                "finished_at": _ensure_aware(h.finished_at).isoformat() if h.finished_at else "",
+                "winners": list(h.winners_json or []),
+            }
+            for h in history_rows
+        ],
     }
+
+
+async def finish_clan_weekly_battle(db: AsyncSession) -> dict[str, Any]:
+    """Award Top 3 clans of the current week, archive winners, and reset weekly points."""
+    wk = current_week_key()
+    top3 = (
+        await db.execute(
+            select(ClanWeeklyProgress, Clan)
+            .join(Clan, Clan.telegram_chat_id == ClanWeeklyProgress.clan_id)
+            .where(ClanWeeklyProgress.week_key == wk, ClanWeeklyProgress.points > 0)
+            .order_by(desc(ClanWeeklyProgress.points), desc(Clan.balance))
+            .limit(3)
+        )
+    ).all()
+    prizes = [(1500, "🥇"), (900, "🥈"), (500, "🥉")]
+    winners_archive: list[dict[str, Any]] = []
+    summary: list[str] = []
+    for idx, (prog, clan) in enumerate(top3):
+        cash, medal = prizes[idx]
+        clan.balance += cash
+        winners_archive.append(
+            {
+                "place": idx + 1,
+                "clan_id": clan.telegram_chat_id,
+                "name": clan.name,
+                "hq_place": clan.hq_place,
+                "points": prog.points,
+                "reward_cash": cash,
+            }
+        )
+        summary.append(f"{medal} {clan.name} ({prog.points} очк., +${cash})")
+
+    existing = (
+        await db.execute(
+            select(ClanBattleHistory).where(ClanBattleHistory.week_key == wk)
+        )
+    ).scalar_one_or_none()
+    if existing is None:
+        db.add(ClanBattleHistory(week_key=wk, winners_json=winners_archive))
+    else:
+        existing.winners_json = winners_archive
+        flag_modified(existing, "winners_json")
+
+    week_rows = (
+        await db.execute(
+            select(ClanWeeklyProgress).where(ClanWeeklyProgress.week_key == wk)
+        )
+    ).scalars().all()
+    for r in week_rows:
+        r.points = 0
+        r.patrols = 0
+        r.tower_wins = 0
+        r.city_work = 0
+        r.treasury_donate = 0
+        r.claimed_by_json = {}
+
+    chronicle = (
+        f"🏴 Итоги Битвы районов ({wk}): {', '.join(summary)}!"
+        if summary
+        else f"🏴 Неделя Битвы районов ({wk}) перезапущена — очки кланов сброшены!"
+    )
+    record_life_event(db, None, "city", chronicle)
+    await db.commit()
+    broker.publish_global("chronicle_update", {"kind": "clan_battle", "toast": chronicle})
+    return {"week_key": wk, "winners": summary}
 
 CLAN_FILTER_LABELS: dict[str, str] = {
     "sticker": "🧩 Стикеры",

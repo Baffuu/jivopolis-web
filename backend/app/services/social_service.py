@@ -160,7 +160,11 @@ async def transfer_money(
 
     await db.commit()
     await db.refresh(sender)
-    broker.publish_user(target.telegram_id, "social_update", {"kind": "transfer"})
+    broker.publish_user(
+        target.telegram_id,
+        "social_update",
+        {"kind": "transfer", "toast": msg_target},
+    )
     await notify_player_if_enabled(target, msg_target)
     return sender, [msg_sender]
 
@@ -193,7 +197,11 @@ async def gift_item(
 
     await db.commit()
     await db.refresh(sender)
-    broker.publish_user(target.telegram_id, "social_update", {"kind": "gift"})
+    broker.publish_user(
+        target.telegram_id,
+        "social_update",
+        {"kind": "gift", "toast": msg_target},
+    )
     await notify_player_if_enabled(target, msg_target)
     return sender, [msg_sender]
 
@@ -252,7 +260,11 @@ async def heal_or_resurrect_player(
         else f"🩺 {medic.nickname} вылечил вас (теперь {target.health} ❤️)!"
     )
     await notify_player_if_enabled(target, target_dm)
-    broker.publish_user(target.telegram_id, "social_update", {"kind": "heal"})
+    broker.publish_user(
+        target.telegram_id,
+        "social_update",
+        {"kind": "heal", "toast": target_dm},
+    )
     return medic, events
 
 
@@ -373,7 +385,11 @@ async def attack_other_player(
     await db.commit()
     await db.refresh(attacker)
     if target_dm:
-        broker.publish_user(target.telegram_id, "social_update", {"kind": "attack"})
+        broker.publish_user(
+            target.telegram_id,
+            "social_update",
+            {"kind": "attack", "toast": target_dm},
+        )
         await notify_player_if_enabled(target, target_dm)
     return attacker, events
 

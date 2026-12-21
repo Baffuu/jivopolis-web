@@ -169,6 +169,7 @@ class AdminWorldActionRequest(BaseModel):
         "broadcast",
         "set_city_event",
         "finish_tower_season",
+        "finish_clan_battle",
     ]
     amount: int = Field(default=0, ge=-1_000_000_000, le=1_000_000_000)
     weather_code: int | None = Field(default=None, ge=0, le=5)
@@ -799,12 +800,28 @@ async def admin_world_action(
         )
         await tglog(f"🏆 AdminPanel ({admin.id}): {event}", tag="#admin_panel")
         return {"event": event, "season": res}
+    elif payload.action == "finish_clan_battle":
+        from ...services.clan_service import finish_clan_weekly_battle
+
+        res = await finish_clan_weekly_battle(db)
+        event = (
+            f"🏴 Битва районов ({res['week_key']}) завершена!"
+            + (f" Призёры: {', '.join(res['winners'])}" if res["winners"] else " Очки сброшены.")
+        )
+        await tglog(f"🏴 AdminPanel ({admin.id}): {event}", tag="#admin_panel")
+        return {"event": event, "battle": res}
     else:
         raise HTTPException(status_code=400, detail="Неизвестное мировое действие")
 
     await db.commit()
     from ...services.realtime_service import broker
 
-    broker.publish_global("chronicle_update", {"kind": payload.action})
+    broker.publish_global(
+        "chronicle_update",
+        {
+            "kind": payload.action,
+            "toast": event if payload.action in ("broadcast", "set_city_event") else None,
+        },
+    )
     await tglog(f"🌍 AdminPanel ({admin.id}): {event}", tag="#admin_panel")
     return {"event": event}

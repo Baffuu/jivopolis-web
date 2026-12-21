@@ -536,3 +536,55 @@ class WeeklyPassProgress(Base):
     xp: Mapped[int] = mapped_column(Integer, default=0)
     claimed_tiers_json: Mapped[list[int]] = mapped_column(JSON, default=list)
     counters_json: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+
+
+class MinigameSession(Base):
+    """Server-authoritative active session for encounters, Raccoon Dice, and Mine Grid."""
+
+    __tablename__ = "minigame_sessions"
+    __table_args__ = (
+        UniqueConstraint("user_id", "kind", name="uq_user_minigame_kind"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(32), index=True)
+    state_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class UserBusiness(Base):
+    """Small passive-income street kiosk owned by a player at a chosen district."""
+
+    __tablename__ = "user_businesses"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), primary_key=True
+    )
+    business_type: Mapped[str] = mapped_column(String(32))
+    place: Mapped[str] = mapped_column(String(64), index=True)
+    level: Mapped[int] = mapped_column(Integer, default=1)
+    total_earned: Mapped[int] = mapped_column(Integer, default=0)
+    last_collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class ClanBattleHistory(Base):
+    """Archived winners for each completed weekly Clan District Battle."""
+
+    __tablename__ = "clan_battle_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    week_key: Mapped[str] = mapped_column(String(16), unique=True, index=True)
+    winners_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    finished_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
