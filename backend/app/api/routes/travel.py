@@ -1,9 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...core.security import TelegramUser
 from ...db import get_db
 from ...db.models import User
+from ...services.city_events_service import get_active_event_key
+from ...services.story_service import get_story_state
+from ...services.user_service import ensure_world_initialized
 from ...services.travel_service import (
     buy_ticket,
     get_nearby_players,
@@ -98,3 +102,49 @@ async def travel_nearby_players(
     db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
     return await get_nearby_players(db, player)
+
+
+_EVENT_PLACE_MAP: dict[str, list[str]] = {
+    "double_bite": ["Морской"],
+    "gold_vein": ["Посёлок Горный", "Глинянка"],
+    "bazaar_fair": ["Рынок", "Глинянка"],
+    "pizza_rush": ["Жодино"],
+    "arena_hype": ["Стадион"],
+    "police_patrol": ["Площадь Админов", "Живбанк"],
+}
+
+
+@router.get("/map-markers")
+async def travel_map_markers(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """Live markers for interactive metro schematic map (counts, event pins, story pins)."""
+    counts_rows = (
+        await db.execute(
+            select(User.current_place, func.count())
+            .where(User.is_banned.is_(False), User.profile_type == "public")
+            .group_by(User.current_place)
+        )
+    ).all()
+    online_by_place = {str(place): int(cnt) for place, cnt in counts_rows if place}
+
+    world = await ensure_world_initialized(db)
+    ev_key = get_active_event_key(world)
+    event_places = _EVENT_PLACE_MAP.get(ev_key, []) if ev_key else []
+
+    story_data = await get_story_state(db, player)
+    story_places: list[str] = []
+    if story_data.get("current_chapter"):
+        story_places.extend(story_data["current_chapter"].get("required_places") or [])
+    side_places: list[str] = []
+    for sc in story_data.get("side_cases") or []:
+        if not sc.get("completed"):
+            side_places.extend(sc.get("required_places") or [])
+    return {
+        "online_by_place": online_by_place,
+        "event_places": event_places,
+        "event_key": ev_key,
+        "story_places": list(dict.fromkeys(story_places)),
+        "side_places": list(dict.fromkeys(side_places)),
+    }

@@ -69,7 +69,7 @@ export function DuelModal({
   useEffect(() => {
     const id = window.setInterval(() => {
       void onRefreshDuels();
-    }, 2500);
+    }, 8000);
     return () => window.clearInterval(id);
   }, [onRefreshDuels]);
 

@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { ClanDetail, ClanSummary, Player } from "../types/game";
+import { ClanBattleStandings, ClanDetail, ClanSummary, Player } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 import { haptic } from "../lib/telegram";
 
@@ -34,7 +34,8 @@ export function ClanPanel({
 }: Props) {
   const [clans, setClans] = useState<ClanSummary[]>([]);
   const [selectedClan, setSelectedClan] = useState<ClanDetail | null>(null);
-  const [viewMode, setViewMode] = useState<"mine" | "browse">(
+  const [battle, setBattle] = useState<ClanBattleStandings | null>(null);
+  const [viewMode, setViewMode] = useState<"mine" | "browse" | "battle">(
     player.clan_id || initialClanId ? "mine" : "browse"
   );
   const [nameDraft, setNameDraft] = useState("");
@@ -59,8 +60,12 @@ export function ClanPanel({
   const loadData = async (clanIdToOpen?: number) => {
     try {
       const addrNum = searchAddr.trim() ? Number(searchAddr.trim()) : undefined;
-      const list = await api.listClans(undefined, Number.isFinite(addrNum) ? addrNum : undefined);
+      const [list, battleData] = await Promise.all([
+        api.listClans(undefined, Number.isFinite(addrNum) ? addrNum : undefined),
+        api.getClanBattle().catch(() => null),
+      ]);
       setClans(list);
+      if (battleData) setBattle(battleData);
       const targetId = clanIdToOpen ?? initialClanId ?? player.clan_id;
       if (targetId) {
         const detail = await api.getClan(targetId);
@@ -109,28 +114,75 @@ export function ClanPanel({
 
   return (
     <div className="space-y-3">
-      <div className="flex gap-2">
+      <div className="grid grid-cols-3 gap-1.5">
         <button
           onClick={() => setViewMode("mine")}
-          className={`tactile-btn flex-1 rounded-xl py-2 text-xs font-bold border ${
+          className={`tactile-btn rounded-xl py-2 text-[11px] font-bold border truncate px-1 ${
             viewMode === "mine"
               ? "bg-[#efb15c] text-[#0e1017] border-[#efb15c]"
               : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
           }`}
         >
-          {selectedClan ? `Штаб · ${selectedClan.name}` : "Мой клан"}
+          {selectedClan ? "Штаб" : "Мой клан"}
+        </button>
+        <button
+          onClick={() => setViewMode("battle")}
+          className={`tactile-btn rounded-xl py-2 text-[11px] font-bold border truncate px-1 ${
+            viewMode === "battle"
+              ? "bg-[#ef4459] text-[#fff8f0] border-[#07060b]"
+              : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
+          }`}
+        >
+          Битва районов
         </button>
         <button
           onClick={() => setViewMode("browse")}
-          className={`tactile-btn flex-1 rounded-xl py-2 text-xs font-bold border ${
+          className={`tactile-btn rounded-xl py-2 text-[11px] font-bold border truncate px-1 ${
             viewMode === "browse"
               ? "bg-[#7ecba1] text-[#0e1017] border-[#7ecba1]"
               : "bg-[#1c182a] text-[#d6d0c4] border-[#07060b]"
           }`}
         >
-          Кланы города ({clans.length})
+          Кланы ({clans.length})
         </button>
       </div>
+
+      {viewMode === "battle" && (
+        <div className="space-y-2.5">
+          <div className="rounded-2xl comic-paper p-3 space-y-1">
+            <div className="font-display text-xs text-[#07060b] uppercase">
+              Битва кланов · Неделя {battle?.week_key ?? ""}
+            </div>
+            <div className="text-[11px] font-semibold text-[#3f374f]">
+              {battle?.prizes_note ?? "Очки копятся за патрули, этажи Башни и смены участников!"}
+            </div>
+          </div>
+          {!battle || battle.standings.length === 0 ? (
+            <div className="rounded-2xl comic-inset p-5 text-center text-xs text-[#9aa0b4]">
+              Пока никто не набрал очков на этой неделе — выйдите на клановый патруль!
+            </div>
+          ) : (
+            battle.standings.map((row) => (
+              <div
+                key={row.clan_id}
+                className="rounded-2xl comic-inset p-3 flex items-center justify-between gap-2.5"
+              >
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-[#f4efe6] truncate">
+                    #{row.place} · {row.name}
+                  </div>
+                  <div className="text-[10px] text-[#a9a2b8] truncate">
+                    {row.hq_place ?? "Без штаба"} · Бойцов: {row.member_count} · Патр: {row.patrols} · Башня: {row.tower_wins}
+                  </div>
+                </div>
+                <span className="shrink-0 rounded-lg bg-[#ffbe3b]/20 border border-[#ffbe3b]/50 px-2.5 py-1 text-xs font-mono-num font-black text-[#ffbe3b]">
+                  {row.points} очк.
+                </span>
+              </div>
+            ))
+          )}
+        </div>
+      )}
 
       {viewMode === "mine" && selectedClan && (
         <div className="space-y-3">
@@ -244,6 +296,47 @@ export function ClanPanel({
                   🛡 Клановый патруль района (раз в 2 ч · +казна, +$ и шанс 📦)
                 </button>
               </div>
+
+              {selectedClan.weekly && (
+                <div className="rounded-2xl comic-inset p-3.5 space-y-2 border border-[#54e3a7]/25">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#54e3a7]">
+                      Недельные цели клана ({selectedClan.weekly.week_key})
+                    </span>
+                    <span className="font-mono-num font-bold text-[#ffbe3b]">
+                      {selectedClan.weekly.points} очк.
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {selectedClan.weekly.goals.map((g) => (
+                      <div
+                        key={g.key}
+                        className="rounded-xl bg-black/30 px-2.5 py-2 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="text-[11px] font-bold text-[#f4efe6] truncate">
+                            {g.title} ({g.progress}/{g.target})
+                          </div>
+                          <div className="text-[10px] text-[#a9a2b8] truncate">
+                            {g.desc} · +${g.member_cash}
+                          </div>
+                        </div>
+                        {g.claimed_by_me ? (
+                          <span className="text-[10px] font-bold text-[#54e3a7] shrink-0">✓</span>
+                        ) : (
+                          <button
+                            disabled={busy || !g.completed}
+                            onClick={() => void run(() => api.claimClanGoal(g.key))}
+                            className="comic-btn-gold shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-display disabled:opacity-30"
+                          >
+                            {g.completed ? "ЗАБРАТЬ" : `${g.progress}/${g.target}`}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {selectedClan.addon_gameclub && (
                 <div className="rounded-2xl comic-inset p-3.5 space-y-2 border border-[#efb15c]/25">

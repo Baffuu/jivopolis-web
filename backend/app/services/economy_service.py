@@ -7,7 +7,7 @@ from sqlalchemy import delete, desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from ..db.models import CryptoRate, MarketListing, User, UserCooldown, WorldState
+from ..db.models import CryptoRate, MarketListing, User, UserCooldown, UserHome, WorldState
 from ..game_data import ITEMS, LIMITED_ITEMS, OSCAR_TIERS, RESOURCES, SHOPS
 from .city_events_service import get_active_event_key
 from .life_service import advance_daily_quest, record_life_event
@@ -287,6 +287,9 @@ async def sell_to_state(
         if bazaar_bonus > 1.0:
             earned = int(round(earned * bazaar_bonus))
         if getattr(player, "story_ending_key", None) == "shadow":
+            earned = int(round(earned * 1.10))
+        home_row = await db.get(UserHome, player.telegram_id)
+        if home_row and "trophy_shelf" in (home_row.decor_json or []):
             earned = int(round(earned * 1.10))
         player.balance += earned
         fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""

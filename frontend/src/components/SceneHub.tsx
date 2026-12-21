@@ -18,6 +18,7 @@ import {
   ShopInfo,
   StoryState,
   StreetDuel,
+  WeeklyPassOverview,
   WorldState,
 } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
@@ -33,6 +34,7 @@ interface Props {
   lifeFeed: LifeFeedResponse | null;
   story?: StoryState | null;
   activeDuel?: StreetDuel | null;
+  weeklyPass?: WeeklyPassOverview | null;
   onOpenLocation: (loc: LocationDef) => void;
   onOpenShop: (shopKey: string) => void;
   onOpenMailbox: () => void;
@@ -45,6 +47,7 @@ interface Props {
   onInspectPlayer: (targetId: number) => void;
   onExploreStreet: () => Promise<void>;
   onClaimQuest: (questKey: string) => Promise<void>;
+  onClaimPassTier?: (tier: number) => Promise<void>;
   onRespawn: () => Promise<void>;
   onDoOddJob: () => Promise<void>;
 }
@@ -71,6 +74,7 @@ export function SceneHub({
   lifeFeed,
   story,
   activeDuel,
+  weeklyPass,
   onOpenLocation,
   onOpenShop,
   onOpenMailbox,
@@ -83,11 +87,13 @@ export function SceneHub({
   onInspectPlayer,
   onExploreStreet,
   onClaimQuest,
+  onClaimPassTier,
   onRespawn,
   onDoOddJob,
 }: Props) {
-  const [pulseTab, setPulseTab] = useState<"quests" | "chronicle">("quests");
+  const [pulseTab, setPulseTab] = useState<"quests" | "pass" | "chronicle">("quests");
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const readyPassTiers = (weeklyPass?.tiers ?? []).filter((t) => t.unlocked && !t.claimed).length;
 
   const sceneUrl = getSceneArt(player.current_place);
   const weatherRisk = getWeatherRiskNote(worldState?.weather_today?.code);
@@ -721,10 +727,10 @@ export function SceneHub({
 
       {/* Daily Objectives + Newsprint Life Chronicle */}
       <section className="comic-panel rounded-2xl overflow-hidden">
-        <div className="flex border-b-[2.5px] border-[#07060b] bg-[#120f1c] p-1.5 gap-1.5">
+        <div className="grid grid-cols-3 border-b-[2.5px] border-[#07060b] bg-[#120f1c] p-1.5 gap-1">
           <button
             onClick={() => setPulseTab("quests")}
-            className={`flex-1 rounded-lg py-2 font-display text-xs flex items-center justify-center gap-1.5 transition ${
+            className={`rounded-lg py-2 font-display text-[11px] flex items-center justify-center gap-1 transition ${
               pulseTab === "quests"
                 ? "comic-btn-gold"
                 : "text-[#a9a2b8] hover:text-[#f5ebd4]"
@@ -733,24 +739,39 @@ export function SceneHub({
             <img
               src={getGameIcon("quest_board")}
               alt=""
-              className="w-4 h-4 object-contain"
+              className="w-3.5 h-3.5 object-contain shrink-0"
             />
-            <span>ДЕЛА НА ДЕНЬ</span>
+            <span>ДЕЛА</span>
             {readyQuests > 0 && (
-              <span className="rounded bg-[#ef4459] border border-[#07060b] px-1.5 text-[9px] font-mono-num font-black text-[#fff8f0]">
+              <span className="rounded bg-[#ef4459] border border-[#07060b] px-1 text-[9px] font-mono-num font-black text-[#fff8f0]">
                 {readyQuests}
               </span>
             )}
           </button>
           <button
+            onClick={() => setPulseTab("pass")}
+            className={`rounded-lg py-2 font-display text-[11px] flex items-center justify-center gap-1 transition ${
+              pulseTab === "pass"
+                ? "comic-btn-mint"
+                : "text-[#a9a2b8] hover:text-[#f5ebd4]"
+            }`}
+          >
+            <span>ПРОПУСК</span>
+            {readyPassTiers > 0 && (
+              <span className="rounded bg-[#ef4459] border border-[#07060b] px-1 text-[9px] font-mono-num font-black text-[#fff8f0]">
+                {readyPassTiers}
+              </span>
+            )}
+          </button>
+          <button
             onClick={() => setPulseTab("chronicle")}
-            className={`flex-1 rounded-lg py-2 font-display text-xs transition ${
+            className={`rounded-lg py-2 font-display text-[11px] transition ${
               pulseTab === "chronicle"
                 ? "comic-btn-gold"
                 : "text-[#a9a2b8] hover:text-[#f5ebd4]"
             }`}
           >
-            ХРОНИКА ({chronicle.length})
+            ХРОНИКА
           </button>
         </div>
 
@@ -811,6 +832,82 @@ export function SceneHub({
                   </div>
                 );
               })
+            )
+          ) : pulseTab === "pass" ? (
+            !weeklyPass ? (
+              <div className="text-xs text-[#a9a2b8] text-center py-3">
+                Загружаем недельный пропуск…
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="rounded-xl comic-inset p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-display text-[#54e3a7] uppercase">
+                      Неделя {weeklyPass.week_key}
+                    </span>
+                    <span className="font-mono-num font-bold text-[#ffbe3b]">
+                      {weeklyPass.xp} / {weeklyPass.max_xp} XP
+                    </span>
+                  </div>
+                  <div className="h-2.5 bg-[#07060b] border border-[#07060b] rounded-xs overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-[#36c98e] to-[#ffbe3b] transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, Math.round((weeklyPass.xp / Math.max(1, weeklyPass.max_xp)) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                  <div className="text-[10px] text-[#a9a2b8]">
+                    Копится автоматически: прогулки (+15), смены/рыбалка (+22), бои (+30), покупки и клан (+20).
+                  </div>
+                </div>
+                <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+                  {weeklyPass.tiers.map((t) => (
+                    <div
+                      key={t.tier}
+                      className={`rounded-xl px-3 py-2 flex items-center justify-between gap-2 border-[2px] border-[#07060b] ${
+                        t.claimed
+                          ? "bg-[#152d25]"
+                          : t.unlocked
+                          ? "comic-paper"
+                          : "comic-inset opacity-85"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div
+                          className={`font-display text-[11px] truncate ${
+                            t.unlocked && !t.claimed ? "text-[#07060b]" : "text-[#f5ebd4]"
+                          }`}
+                        >
+                          {t.tier}. {t.title} · {t.xp_req} XP
+                        </div>
+                        <div
+                          className={`text-[10px] font-bold truncate ${
+                            t.unlocked && !t.claimed ? "text-[#3b344b]" : "text-[#a9a2b8]"
+                          }`}
+                        >
+                          {t.reward_label}
+                        </div>
+                      </div>
+                      {t.claimed ? (
+                        <span className="shrink-0 text-[10px] font-display text-[#54e3a7]">✓</span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={!t.unlocked || busyKey === `wp_${t.tier}` || !onClaimPassTier}
+                          onClick={() =>
+                            onClaimPassTier &&
+                            void handleAction(`wp_${t.tier}`, () => onClaimPassTier(t.tier))
+                          }
+                          className="comic-btn-gold shrink-0 rounded-lg px-2.5 py-1 text-[10px] font-display disabled:opacity-30"
+                        >
+                          {t.unlocked ? "ЗАБРАТЬ" : `${t.xp_req}`}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             )
           ) : chronicle.length === 0 ? (
             <div className="text-xs text-[#a9a2b8] text-center py-4">

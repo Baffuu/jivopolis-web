@@ -13,6 +13,28 @@ export function getRacePortrait(raceEmoji: string): string {
 export function getSceneArt(place: string): string {
   const lower = place.toLowerCase();
   if (
+    lower.includes("нулевая") ||
+    lower.includes("котай-главный") ||
+    lower.includes("историческая") ||
+    lower.includes("кольцевая")
+  ) {
+    return "/art/scene-zero.webp";
+  }
+  if (
+    lower.includes("стадион") ||
+    lower.includes("арена") ||
+    lower.includes("победа")
+  ) {
+    return "/art/scene-arena.webp";
+  }
+  if (
+    lower.includes("первоапрельская") ||
+    lower.includes("котайский проспект") ||
+    lower.includes("радио")
+  ) {
+    return "/art/scene-radio.webp";
+  }
+  if (
     lower.includes("вокзал") ||
     lower.includes("аэропорт") ||
     lower.includes("станция") ||
@@ -223,4 +245,19 @@ export function pickTowerBotMask(name: string, floor: number, isBoss: boolean): 
     h = (h * 31 + name.charCodeAt(i)) | 0;
   }
   return _TOWER_BOT_MASKS[Math.abs(h) % _TOWER_BOT_MASKS.length];
+}
+
+const NPC_PORTRAIT_SET = new Set([
+  "kebab_chef",
+  "radio_host",
+  "archivist",
+  "semen",
+  "oscar",
+  "warden",
+  "agent_fox",
+]);
+
+export function getNpcPortrait(npcKey?: string | null): string | null {
+  if (!npcKey || !NPC_PORTRAIT_SET.has(npcKey)) return null;
+  return `/art/npc/${npcKey}.webp`;
 }

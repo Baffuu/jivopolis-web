@@ -5,6 +5,7 @@ from aiogram.types import LabeledPrice
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from ...core.config import Settings, get_settings
 from ...core.security import TelegramUser
@@ -28,6 +29,7 @@ from ..schemas import (
     LeaderboardEntryResponse,
     MaskRequest,
     PlayerResponse,
+    ShowcaseRequest,
     UpdateProfileRequest,
     UseItemRequest,
 )
@@ -179,6 +181,33 @@ async def change_mask(
 ) -> PlayerResponse:
     updated = await set_mask(db, player, payload.item_key)
     return to_player_response(updated)
+
+
+@router.post("/showcase", response_model=PlayerResponse)
+async def update_showcase(
+    payload: ShowcaseRequest,
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> PlayerResponse:
+    """Pin up to 4 owned rare items/masks/medals on the player's public trophy shelf."""
+    inv = await get_inventory_map(db, player.telegram_id)
+    cleaned: list[str] = []
+    for k in payload.item_keys:
+        if k in cleaned:
+            continue
+        if k not in ITEMS or inv.get(k, 0) < 1:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="На витрину можно закрепить только предметы из вашего рюкзака",
+            )
+        cleaned.append(k)
+        if len(cleaned) >= 4:
+            break
+    player.showcase_items_json = cleaned
+    flag_modified(player, "showcase_items_json")
+    await db.commit()
+    await db.refresh(player)
+    return to_player_response(player)
 
 
 @router.post("/eat", response_model=PlayerResponse)

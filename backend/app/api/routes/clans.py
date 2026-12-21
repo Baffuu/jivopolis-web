@@ -12,6 +12,7 @@ from ...services.clan_service import (
     buy_clan_addon,
     buy_clan_building_item,
     call_clan_members,
+    claim_clan_weekly_goal,
     clan_farm_action,
     create_clan,
     demolish_clan_hq,
@@ -19,6 +20,7 @@ from ...services.clan_service import (
     distribute_clan_lootboxes,
     donate_to_clan,
     edit_clan_profile,
+    get_clan_battle_leaderboard,
     get_clan_detail,
     join_clan,
     leave_clan,
@@ -90,6 +92,23 @@ async def my_clan(
     db: AsyncSession = Depends(get_db),
 ) -> dict | None:
     return await get_clan_detail(db, player)
+
+
+@router.get("/battle")
+async def clan_battle(
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return await get_clan_battle_leaderboard(db)
+
+
+@router.post("/goals/{goal_key}/claim")
+async def clan_goal_claim(
+    goal_key: str,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, detail, events = await claim_clan_weekly_goal(db, player, goal_key)
+    return {"player": to_player_response(updated), "clan": detail, "events": events}
 
 
 @router.get("/photo/{clan_id}")

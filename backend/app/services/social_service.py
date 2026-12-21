@@ -11,6 +11,7 @@ from ..game_data import ITEMS
 from ..game_data.story import STORY_ENDINGS
 from .life_service import advance_daily_quest, record_life_event
 from .notify_service import notify_player_if_enabled
+from .realtime_service import broker
 from .user_service import (
     add_inventory_item,
     award_xp,
@@ -122,6 +123,16 @@ async def get_player_card(
             if target.story_ending_key and target.story_ending_key in STORY_ENDINGS
             else None
         ),
+        "showcase_items": [
+            {
+                "item_key": k,
+                "ru_name": ITEMS[k].ru_name,
+                "emoji": ITEMS[k].emoji,
+                "type": ITEMS[k].type,
+            }
+            for k in (getattr(target, "showcase_items_json", None) or [])[:4]
+            if k in ITEMS
+        ],
     }
 
 
@@ -149,6 +160,7 @@ async def transfer_money(
 
     await db.commit()
     await db.refresh(sender)
+    broker.publish_user(target.telegram_id, "social_update", {"kind": "transfer"})
     await notify_player_if_enabled(target, msg_target)
     return sender, [msg_sender]
 
@@ -181,6 +193,7 @@ async def gift_item(
 
     await db.commit()
     await db.refresh(sender)
+    broker.publish_user(target.telegram_id, "social_update", {"kind": "gift"})
     await notify_player_if_enabled(target, msg_target)
     return sender, [msg_sender]
 
@@ -239,6 +252,7 @@ async def heal_or_resurrect_player(
         else f"🩺 {medic.nickname} вылечил вас (теперь {target.health} ❤️)!"
     )
     await notify_player_if_enabled(target, target_dm)
+    broker.publish_user(target.telegram_id, "social_update", {"kind": "heal"})
     return medic, events
 
 
@@ -359,6 +373,7 @@ async def attack_other_player(
     await db.commit()
     await db.refresh(attacker)
     if target_dm:
+        broker.publish_user(target.telegram_id, "social_update", {"kind": "attack"})
         await notify_player_if_enabled(target, target_dm)
     return attacker, events
 

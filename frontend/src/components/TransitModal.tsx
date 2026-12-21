@@ -3,6 +3,7 @@ import { ArrowRightLeft, MapPin, Navigation, Search, Ticket, X } from "lucide-re
 import { getGameIcon } from "../lib/art";
 import { Player, ShopInfo, TravelOptionsResponse, WorldMeta } from "../types/game";
 import { haptic } from "../lib/telegram";
+import { MetroMapView } from "./MetroMapView";
 
 interface Props {
   player: Player;
@@ -37,7 +38,7 @@ export function TransitModal({
   onSwitchMetroLine,
   onBuyTicket,
 }: Props) {
-  const [tab, setTab] = useState<"depart" | "gps">("depart");
+  const [tab, setTab] = useState<"depart" | "map" | "gps">("depart");
   const [selectedMode, setSelectedMode] = useState(options.modes[0]?.mode ?? "");
   const [search, setSearch] = useState("");
   const [gpsSearch, setGpsSearch] = useState("");
@@ -189,28 +190,38 @@ export function TransitModal({
           </div>
         </div>
 
-        {/* Main 2-tab Switcher */}
-        <div className="flex gap-2 px-4 py-2.5 bg-[#161224] border-b-[2.5px] border-[#07060b]">
+        {/* Main 3-tab Switcher */}
+        <div className="grid grid-cols-3 gap-1.5 px-4 py-2.5 bg-[#161224] border-b-[2.5px] border-[#07060b]">
           <button
             onClick={() => setTab("depart")}
-            className={`flex-1 py-2 rounded-xl text-xs transition ${
+            className={`py-2 rounded-xl text-[11px] transition ${
               tab === "depart"
                 ? "comic-btn-gold"
                 : "comic-btn text-[#a69eb8]"
             }`}
           >
-            Отправление отсюда
+            Отправление
+          </button>
+          <button
+            onClick={() => setTab("map")}
+            className={`py-2 rounded-xl text-[11px] transition ${
+              tab === "map"
+                ? "comic-btn-red"
+                : "comic-btn text-[#a69eb8]"
+            }`}
+          >
+            Схема метро
           </button>
           <button
             onClick={() => setTab("gps")}
-            className={`flex-1 py-2 rounded-xl text-xs transition flex items-center justify-center gap-1.5 ${
+            className={`py-2 rounded-xl text-[11px] transition flex items-center justify-center gap-1 ${
               tab === "gps"
                 ? "comic-btn-mint"
                 : "comic-btn text-[#a69eb8]"
             }`}
           >
-            <Navigation className="w-3.5 h-3.5" />
-            <span>GPS-Навигатор ({worldMeta.locations.length})</span>
+            <Navigation className="w-3 h-3" />
+            <span>GPS ({worldMeta.locations.length})</span>
           </button>
         </div>
 
@@ -250,7 +261,18 @@ export function TransitModal({
           </div>
         )}
 
-        {tab === "depart" ? (
+        {tab === "map" ? (
+          <MetroMapView
+            player={player}
+            options={options}
+            worldMeta={worldMeta}
+            shops={shops}
+            busy={busy}
+            blockedReason={blockedReason}
+            onGo={handleGo}
+            onSwitchLine={onSwitchMetroLine}
+          />
+        ) : tab === "depart" ? (
           <>
             {/* Available Transport Modes */}
             <div className="flex gap-2 overflow-x-auto px-4 py-2.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b] no-scrollbar">

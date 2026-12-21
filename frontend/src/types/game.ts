@@ -44,6 +44,7 @@ export interface Player {
   story_ending_key?: string | null;
   story_title?: string | null;
   story_perk_label?: string | null;
+  showcase_items?: string[];
   is_admin?: boolean;
 }
 
@@ -376,6 +377,7 @@ export interface HomeInfo {
   at_home: boolean;
   rest_cooldown: number;
   rest_hp: number;
+  rest_interval_minutes?: number;
   next_tier: {
     name: string;
     rest_hp: number;
@@ -383,6 +385,14 @@ export interface HomeInfo {
     materials: Record<string, number>;
   } | null;
   materials_owned: Record<string, number>;
+  decor?: {
+    key: string;
+    name: string;
+    perk: string;
+    cash_cost: number;
+    materials: Record<string, number>;
+    owned: boolean;
+  }[];
   recipes: HomeRecipe[];
 }
 
@@ -452,6 +462,12 @@ export interface PublicPlayerCard {
   story_ending_key?: string | null;
   story_title?: string | null;
   story_perk_label?: string | null;
+  showcase_items?: {
+    item_key: string;
+    ru_name: string;
+    emoji: string;
+    type: string | null;
+  }[];
 }
 
 export interface ReferralsInfo {
@@ -500,6 +516,24 @@ export interface ClanDetail {
   game_timeout?: number;
   withdraw_ready_in?: number;
   lootbox_ready_in?: number;
+  weekly?: {
+    week_key: string;
+    seconds_left: number;
+    points: number;
+    goals: {
+      key: string;
+      title: string;
+      desc: string;
+      target: number;
+      progress: number;
+      completed: boolean;
+      claimed_by_me: boolean;
+      claimed_count: number;
+      member_cash: number;
+      member_xp: number;
+      clan_cash: number;
+    }[];
+  };
   filters?: Record<string, boolean>;
   filter_labels?: Record<string, string>;
   buildings: {
@@ -709,8 +743,66 @@ export interface TowerOverview {
   milestones?: TowerMilestone[];
   active_run: TowerActiveRun | null;
   leaderboard: TowerLeaderEntry[];
+  season_history?: TowerSeasonHistoryEntry[];
   last_outcome?: "ongoing" | "won" | "lost";
   last_round_line?: string;
+}
+
+export interface TowerSeasonHistoryEntry {
+  season: number;
+  finished_at: string;
+  winners: {
+    place: number;
+    telegram_id: number;
+    nickname: string;
+    race: string;
+    best_floor: number;
+    reward_cash: number;
+  }[];
+}
+
+export interface MapMarkers {
+  online_by_place: Record<string, number>;
+  event_places: string[];
+  event_key: string | null;
+  story_places: string[];
+  side_places: string[];
+}
+
+export interface ClanBattleStandings {
+  week_key: string;
+  seconds_left: number;
+  prizes_note: string;
+  standings: {
+    place: number;
+    clan_id: number;
+    name: string;
+    hq_place: string | null;
+    member_count: number;
+    points: number;
+    patrols: number;
+    tower_wins: number;
+    city_work: number;
+  }[];
+}
+
+export interface WeeklyPassOverview {
+  week_key: string;
+  seconds_left: number;
+  xp: number;
+  max_xp: number;
+  counters: Record<string, number>;
+  tiers: {
+    tier: number;
+    xp_req: number;
+    title: string;
+    money: number;
+    xp: number;
+    items: Record<string, number>;
+    reward_label: string;
+    unlocked: boolean;
+    claimed: boolean;
+  }[];
 }
 
 export interface StreetDuelFighter {
@@ -743,11 +835,26 @@ export interface DuelsFeed {
 }
 
 export interface StoryNpc {
+  key?: string;
   name: string;
   role: string;
   race: string;
   mask: string | null;
   sticker: string;
+}
+
+export interface StoryContract {
+  key: string;
+  title: string;
+  scene_place: string;
+  required_places: string[];
+  required_place_label: string;
+  narration: string;
+  dialogue: string;
+  hint: string;
+  npc: StoryNpc;
+  completed: boolean;
+  can_complete: boolean;
 }
 
 export interface StoryChoice {
@@ -819,4 +926,5 @@ export interface StoryState {
   ending: StoryEnding | null;
   completed_log: StoryCompletedEntry[];
   side_cases?: StorySideCase[];
+  contracts?: StoryContract[];
 }

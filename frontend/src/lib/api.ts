@@ -10,6 +10,7 @@ import {
   ArenaStatus,
   AuthMeResponse,
   CasinoSpinResponse,
+  ClanBattleStandings,
   ClanDetail,
   ClanSummary,
   CombatMove,
@@ -21,6 +22,7 @@ import {
   InventoryEntry,
   LeaderboardEntry,
   LifeFeedResponse,
+  MapMarkers,
   MarketListingEntry,
   NearbyPlayer,
   OscarOverview,
@@ -36,8 +38,10 @@ import {
   StreetDuel,
   TowerLeaderEntry,
   TowerOverview,
+  TowerSeasonHistoryEntry,
   TravelActionResponse,
   TravelOptionsResponse,
+  WeeklyPassOverview,
   WorldMeta,
   WorldState,
 } from "../types/game";
@@ -109,6 +113,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ item_key }),
     }),
+  setShowcase: (item_keys: string[]) =>
+    request<Player>("/api/player/showcase", {
+      method: "POST",
+      body: JSON.stringify({ item_keys }),
+    }),
   eatItem: (item_key: string) =>
     request<Player>("/api/player/eat", {
       method: "POST",
@@ -155,6 +164,7 @@ export const api = {
       body: JSON.stringify({ item_key, quantity }),
     }),
   getNearbyPlayers: () => request<NearbyPlayer[]>("/api/travel/nearby"),
+  getMapMarkers: () => request<MapMarkers>("/api/travel/map-markers"),
 
   // Economy
   getShops: () => request<ShopInfo[]>("/api/economy/shops"),
@@ -265,6 +275,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ recipe_key }),
     }),
+  buyHomeDecor: (decor_key: string, payment_mode: "cash" | "materials") =>
+    request<{ player: Player; home: HomeInfo; events: string[] }>("/api/life/home/decor", {
+      method: "POST",
+      body: JSON.stringify({ decor_key, payment_mode }),
+    }),
+  getWeeklyPass: () => request<WeeklyPassOverview>("/api/life/pass"),
+  claimWeeklyPassTier: (tier: number) =>
+    request<{ player: Player; pass_info: WeeklyPassOverview; events: string[] }>(
+      `/api/life/pass/claim/${tier}`,
+      { method: "POST" }
+    ),
   getArena: () => request<ArenaStatus>("/api/life/arena"),
   fightArena: (opponent_key: string, stance: "strike" | "guard" | "trick") =>
     request<{
@@ -289,6 +310,8 @@ export const api = {
     ),
   getArenaTowerLeaderboard: () =>
     request<TowerLeaderEntry[]>("/api/life/arena/tower/leaderboard"),
+  getArenaTowerSeasons: () =>
+    request<TowerSeasonHistoryEntry[]>("/api/life/arena/tower/seasons"),
 
   // Social & P2P Interactions
   inspectPlayer: (targetId: number) =>
@@ -343,6 +366,12 @@ export const api = {
     return request<ClanSummary[]>(`/api/clans/${qs ? `?${qs}` : ""}`);
   },
   getMyClan: () => request<ClanDetail | null>("/api/clans/mine"),
+  getClanBattle: () => request<ClanBattleStandings>("/api/clans/battle"),
+  claimClanGoal: (goalKey: string) =>
+    request<{ player: Player; clan: ClanDetail; events: string[] }>(
+      `/api/clans/goals/${goalKey}/claim`,
+      { method: "POST" }
+    ),
   getClan: (clanId: number) => request<ClanDetail | null>(`/api/clans/${clanId}`),
   createClan: (payload: { name: string; description: string; is_public: boolean }) =>
     request<{ player: Player; clan: ClanDetail; events: string[] }>("/api/clans/create", {
@@ -563,5 +592,10 @@ export const api = {
     request<{ player: Player; story: StoryState; events: string[]; npc_reply: string }>(
       "/api/story/side-case",
       { method: "POST", body: JSON.stringify({ case_key, choice_id }) }
+    ),
+  claimStoryContract: (contract_key: string) =>
+    request<{ player: Player; story: StoryState; events: string[]; npc_reply: string }>(
+      "/api/story/contract",
+      { method: "POST", body: JSON.stringify({ contract_key }) }
     ),
 };

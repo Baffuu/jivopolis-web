@@ -11,6 +11,7 @@ interface Props {
   onBuildHome: (mode: "cash" | "materials") => Promise<void>;
   onRestHome: () => Promise<void>;
   onCookHome: (recipeKey: string) => Promise<void>;
+  onBuyDecor?: (decorKey: string, mode: "cash" | "materials") => Promise<void>;
 }
 
 export function HomeModal({
@@ -20,6 +21,7 @@ export function HomeModal({
   onBuildHome,
   onRestHome,
   onCookHome,
+  onBuyDecor,
 }: Props) {
   const [busy, setBusy] = useState(false);
 
@@ -86,7 +88,7 @@ export function HomeModal({
                     <span>Отдохнуть дома</span>
                   </div>
                   <div className="text-[11px] text-[#9aa0b4]">
-                    Восстанавливает +{home.rest_hp} ❤️ бесплатно (перерыв 20 мин.)
+                    Восстанавливает +{home.rest_hp} ❤️ бесплатно (перерыв {home.rest_interval_minutes ?? 20} мин.)
                   </div>
                 </div>
                 <button
@@ -101,6 +103,89 @@ export function HomeModal({
                     : "Поспать"}
                 </button>
               </div>
+
+              {/* Home Decor Upgrades */}
+              {(home.decor?.length ?? 0) > 0 && onBuyDecor && (
+                <div className="space-y-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#9aa0b4] flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-[#54e3a7]" />
+                    <span>Декор и уют дома</span>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2">
+                    {(home.decor ?? []).map((d) => {
+                      const hasMats = Object.entries(d.materials).every(
+                        ([k, req]) => (home.materials_owned[k] ?? 0) >= req
+                      );
+                      const matLabels: Record<string, string> = {
+                        brick: "🧱 Кирпич",
+                        window: "🪟 Окно",
+                        door: "🚪 Дверь",
+                        iron: "⛓ Железо",
+                        cobble: "🪨 Камень",
+                      };
+                      return (
+                        <div
+                          key={d.key}
+                          className={`rounded-2xl p-3 border-[2px] border-[#07060b] space-y-2 ${
+                            d.owned ? "bg-[#152d25]" : "comic-inset"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-xs font-extrabold text-[#f4efe6]">{d.name}</div>
+                              <div className="text-[11px] font-semibold text-[#54e3a7]">{d.perk}</div>
+                            </div>
+                            {d.owned && (
+                              <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d] shrink-0">
+                                <span>УСТАНОВЛЕНО</span>
+                              </span>
+                            )}
+                          </div>
+                          {!d.owned && (
+                            <>
+                              <div className="flex flex-wrap gap-1.5 text-[10px]">
+                                {Object.entries(d.materials).map(([k, req]) => {
+                                  const have = home.materials_owned[k] ?? 0;
+                                  return (
+                                    <span
+                                      key={k}
+                                      className={`rounded px-1.5 py-0.5 font-mono-num ${
+                                        have >= req
+                                          ? "bg-[#36c98e]/20 text-[#7be4ba]"
+                                          : "bg-black/35 text-[#a9a2b8]"
+                                      }`}
+                                    >
+                                      {matLabels[k] ?? k}: {have}/{req}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                              <div className="flex gap-2">
+                                <button
+                                  type="button"
+                                  disabled={busy || !hasMats}
+                                  onClick={() => void run(() => onBuyDecor(d.key, "materials"))}
+                                  className="comic-btn-mint flex-1 rounded-xl py-1.5 text-[11px] disabled:opacity-35"
+                                >
+                                  Крафт
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy || player.balance < d.cash_cost}
+                                  onClick={() => void run(() => onBuyDecor(d.key, "cash"))}
+                                  className="comic-btn-gold flex-1 rounded-xl py-1.5 text-[11px] font-mono-num disabled:opacity-35"
+                                >
+                                  ${d.cash_cost}
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Home Kitchen */}
               <div className="space-y-2">

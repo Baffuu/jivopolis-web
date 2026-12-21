@@ -803,5 +803,8 @@ async def admin_world_action(
         raise HTTPException(status_code=400, detail="Неизвестное мировое действие")
 
     await db.commit()
+    from ...services.realtime_service import broker
+
+    broker.publish_global("chronicle_update", {"kind": payload.action})
     await tglog(f"🌍 AdminPanel ({admin.id}): {event}", tag="#admin_panel")
     return {"event": event}

@@ -3,6 +3,7 @@ import { api } from "./lib/api";
 import { getGameIcon } from "./lib/art";
 import { playSfx } from "./lib/sounds";
 import { initTelegramApp } from "./lib/telegram";
+import { useRealtimeStream } from "./lib/useRealtimeStream";
 import {
   AchievementEntry,
   ActivitiesStatus,
@@ -20,6 +21,7 @@ import {
   ShopInfo,
   StoryState,
   TravelOptionsResponse,
+  WeeklyPassOverview,
   WorldMeta,
   WorldState,
 } from "./types/game";
@@ -59,6 +61,7 @@ export function App() {
   const [showDuelModal, setShowDuelModal] = useState(false);
   const [story, setStory] = useState<StoryState | null>(null);
   const [showStory, setShowStory] = useState(false);
+  const [weeklyPass, setWeeklyPass] = useState<WeeklyPassOverview | null>(null);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
 
   const [showBackpack, setShowBackpack] = useState(false);
@@ -87,23 +90,31 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [notices]);
 
-  // Poll duels lightly every 5s so incoming street challenges appear automatically,
-  // and refresh world event / feed / nearby players every 30s when visible.
+  // Realtime SSE stream + gentle 30s safety refresh for background stats.
   const currentPid = player?.telegram_id ?? null;
   const currentPlace = player?.current_place;
+  useRealtimeStream(Boolean(currentPid), (ev) => {
+    if (ev.type === "duel_update") {
+      void api.getDuels().then(setDuelsFeed).catch(() => {});
+    } else if (ev.type === "social_update") {
+      void api.getProfile().then(setPlayer).catch(() => {});
+      void api.getLifeFeed().then(setLifeFeed).catch(() => {});
+      void api.getInventory().then(setInventory).catch(() => {});
+    } else if (ev.type === "chronicle_update" || ev.type === "clan_update") {
+      void api.getWorldState().then(setWorldState).catch(() => {});
+      void api.getLifeFeed().then(setLifeFeed).catch(() => {});
+    }
+  });
   useEffect(() => {
     if (!currentPid) return;
-    const duelId = window.setInterval(() => {
-      void api.getDuels().then(setDuelsFeed).catch(() => {});
-    }, 5000);
     const pulseId = window.setInterval(() => {
       if (document.hidden) return;
       void api.getWorldState().then(setWorldState).catch(() => {});
       void api.getLifeFeed().then(setLifeFeed).catch(() => {});
       void api.getNearbyPlayers().then(setNearbyPlayers).catch(() => {});
+      void api.getDuels().then(setDuelsFeed).catch(() => {});
     }, 30000);
     return () => {
-      window.clearInterval(duelId);
       window.clearInterval(pulseId);
     };
   }, [currentPid, currentPlace]);
@@ -155,6 +166,7 @@ export function App() {
       clansHere,
       duelList,
       storyData,
+      passData,
     ] = await Promise.all([
       api.getInventory(),
       api.getAchievements(),
@@ -171,6 +183,7 @@ export function App() {
       api.listClans(placeHint, undefined, true),
       api.getDuels(),
       api.getStory(),
+      api.getWeeklyPass().catch(() => null),
     ]);
     setInventory(inv);
     setAchievements(ach);
@@ -187,6 +200,7 @@ export function App() {
     setLocalClans(clansHere.filter((c) => c.addon_location));
     setDuelsFeed(duelList);
     setStory(storyData);
+    if (passData) setWeeklyPass(passData);
   }, []);
 
   useEffect(() => {
@@ -369,6 +383,7 @@ export function App() {
           lifeFeed={lifeFeed}
           story={story}
           activeDuel={duelsFeed.active}
+          weeklyPass={weeklyPass}
           onOpenLocation={(loc) => setLocalTarget({ kind: "location", loc })}
           onOpenShop={(shopKey) => setLocalTarget({ kind: "shop", shopKey })}
           onOpenMailbox={() => void withAction(() => api.openLootbox())}
@@ -384,6 +399,16 @@ export function App() {
           }}
           onClaimQuest={async (qKey) => {
             await withAction(() => api.claimQuest(qKey));
+          }}
+          onClaimPassTier={async (tier) => {
+            try {
+              const res = await api.claimWeeklyPassTier(tier);
+              setWeeklyPass(res.pass_info);
+              await syncActionResult({ player: res.player, events: res.events });
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка пропуска"]);
+            }
           }}
           onRespawn={async () => {
             await withAction(() => api.respawn());
@@ -509,6 +534,20 @@ export function App() {
               return null;
             }
           }}
+          onClaimContract={async (contractKey) => {
+            try {
+              const res = await api.claimStoryContract(contractKey);
+              setPlayer(res.player);
+              setStory(res.story);
+              pushNotices(res.events);
+              await loadPlayerData(res.player.current_place);
+              return res.npc_reply;
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка контракта"]);
+              return null;
+            }
+          }}
         />
       )}
 
@@ -613,6 +652,9 @@ export function App() {
           }}
           onCookHome={async (recipeKey) => {
             await withAction(() => api.cookHome(recipeKey));
+          }}
+          onBuyDecor={async (decorKey, mode) => {
+            await withAction(() => api.buyHomeDecor(decorKey, mode));
           }}
         />
       )}
@@ -772,6 +814,7 @@ export function App() {
           races={worldMeta.races}
           worldMeta={worldMeta}
           achievements={achievements}
+          inventory={inventory}
           leaderboard={leaderboard}
           crypto={crypto}
           market={market}

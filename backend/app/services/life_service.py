@@ -6,8 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sqlalchemy.orm.attributes import flag_modified
+
 from ..db.models import DailyQuestState, LifeEvent, User, UserCooldown, UserHome
 from ..game_data import HELLOS, ITEMS, RANDOM_TEXTS, RESOURCES
+from .pass_service import advance_weekly_pass
 from .user_service import (
     add_inventory_item,
     award_xp,
@@ -101,7 +104,7 @@ async def ensure_daily_quests(db: AsyncSession, user_id: int) -> list[DailyQuest
 async def advance_daily_quest(
     db: AsyncSession, user_id: int, quest_key: str, delta: int = 1
 ) -> None:
-    """Increment progress on an active daily quest inside the caller's transaction."""
+    """Increment progress on an active daily quest, weekly pass, and clan goals."""
     if quest_key not in _QUEST_MAP:
         return
     rows = await ensure_daily_quests(db, user_id)
@@ -109,6 +112,19 @@ async def advance_daily_quest(
         if r.quest_key == quest_key and not r.claimed:
             r.progress = min(r.target, r.progress + delta)
             break
+    pass_metric = {
+        "street_life": "explore",
+        "work_shift": "work",
+        "citizen_pulse": "social",
+    }.get(quest_key)
+    if pass_metric:
+        await advance_weekly_pass(db, user_id, pass_metric, delta)
+    if quest_key == "work_shift":
+        user_row = await db.get(User, user_id)
+        if user_row and user_row.clan_id:
+            from .clan_service import advance_clan_weekly_goal
+
+            await advance_clan_weekly_goal(db, user_row.clan_id, "city_work", delta, points=6 * delta)
 
 
 async def list_daily_quests(db: AsyncSession, user_id: int) -> list[dict[str, Any]]:
@@ -372,6 +388,48 @@ HOME_TIERS: dict[int, dict[str, Any]] = {
     },
 }
 
+HOME_DECOR_CATALOG: list[dict[str, Any]] = [
+    {
+        "key": "neon_lamp",
+        "name": "Неоновая лампа 19:45",
+        "perk": "+10 HP к отдыху дома",
+        "cash_cost": 250,
+        "materials": {"brick": 2, "iron": 1},
+    },
+    {
+        "key": "cozy_carpet",
+        "name": "Ковёр Котая",
+        "perk": "-4 мин. к перерыву сна",
+        "cash_cost": 320,
+        "materials": {"brick": 2, "cobble": 2},
+    },
+    {
+        "key": "espresso_bar",
+        "name": "Кофе-станция",
+        "perk": "+1 порция напитков и тортов",
+        "cash_cost": 480,
+        "materials": {"window": 1, "iron": 2},
+    },
+    {
+        "key": "trophy_shelf",
+        "name": "Полка трофеев",
+        "perk": "+10% к продажам на Рынке",
+        "cash_cost": 600,
+        "materials": {"window": 1, "door": 1, "iron": 2},
+    },
+]
+_HOME_DECOR_MAP = {d["key"]: d for d in HOME_DECOR_CATALOG}
+
+
+def _mat_label_map(inv: dict[str, int]) -> dict[str, int]:
+    return {
+        "brick": inv.get("brick", 0),
+        "window": inv.get("window", 0),
+        "door": inv.get("door", 0),
+        "iron": inv.get("iron", 0),
+        "cobble": inv.get("cobble", 0),
+    }
+
 
 async def get_home_info(db: AsyncSession, player: User) -> dict[str, Any] | None:
     home = await db.get(UserHome, player.telegram_id)
@@ -389,18 +447,18 @@ async def get_home_info(db: AsyncSession, player: User) -> dict[str, Any] | None
             "rest_cooldown": 0,
             "rest_hp": 0,
             "next_tier": HOME_TIERS[1],
-            "materials_owned": {
-                "brick": inv.get("brick", 0),
-                "window": inv.get("window", 0),
-                "door": inv.get("door", 0),
-            },
+            "materials_owned": _mat_label_map(inv),
+            "decor": [],
             "recipes": [],
         }
 
     tier = HOME_TIERS.get(home.level, HOME_TIERS[1])
+    owned_decor = set(home.decor_json or [])
+    rest_minutes = 16 if "cozy_carpet" in owned_decor else 20
+    bonus_hp = 10 if "neon_lamp" in owned_decor else 0
     rest_cd = 0
     if home.last_rest_at is not None:
-        ready = _ensure_aware(home.last_rest_at) + timedelta(minutes=20)
+        ready = _ensure_aware(home.last_rest_at) + timedelta(minutes=rest_minutes)
         if ready > now:
             rest_cd = int((ready - now).total_seconds())
 
@@ -439,13 +497,11 @@ async def get_home_info(db: AsyncSession, player: User) -> dict[str, Any] | None
         "level_name": tier["name"],
         "at_home": player.current_place == home.district,
         "rest_cooldown": rest_cd,
-        "rest_hp": tier["rest_hp"],
+        "rest_hp": tier["rest_hp"] + bonus_hp,
+        "rest_interval_minutes": rest_minutes,
         "next_tier": HOME_TIERS.get(home.level + 1),
-        "materials_owned": {
-            "brick": inv.get("brick", 0),
-            "window": inv.get("window", 0),
-            "door": inv.get("door", 0),
-        },
+        "materials_owned": _mat_label_map(inv),
+        "decor": [{**d, "owned": d["key"] in owned_decor} for d in HOME_DECOR_CATALOG],
         "recipes": recipes_out,
     }
 
@@ -522,9 +578,12 @@ async def rest_at_home(db: AsyncSession, player: User) -> tuple[User, list[str]]
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Ваш дом в районе «{home.district}» — сначала вернитесь домой",
         )
+    owned_decor = set(home.decor_json or [])
+    rest_minutes = 16 if "cozy_carpet" in owned_decor else 20
+    bonus_hp = 10 if "neon_lamp" in owned_decor else 0
     now = _utc_now()
     if home.last_rest_at is not None:
-        ready = _ensure_aware(home.last_rest_at) + timedelta(minutes=20)
+        ready = _ensure_aware(home.last_rest_at) + timedelta(minutes=rest_minutes)
         if ready > now:
             rem = int((ready - now).total_seconds())
             raise HTTPException(
@@ -533,7 +592,7 @@ async def rest_at_home(db: AsyncSession, player: User) -> tuple[User, list[str]]
             )
     tier = HOME_TIERS.get(home.level, HOME_TIERS[1])
     prev = player.health
-    player.health = min(100, player.health + tier["rest_hp"])
+    player.health = min(100, player.health + tier["rest_hp"] + bonus_hp)
     gained = player.health - prev
     home.last_rest_at = now
     msg = f"🛏 Отдохнули дома ({home.district}, д. {home.address}): +{gained} ❤️"
@@ -573,12 +632,56 @@ async def cook_home_recipe(
     for ik, req_qty in recipe["ingredients"].items():
         await add_inventory_item(db, player.telegram_id, ik, -req_qty)
 
+    owned_decor = set(home.decor_json or [])
     out_qty = recipe["output_qty"] + (1 if home.level >= 3 else 0)
+    if "espresso_bar" in owned_decor and recipe_key in {"sweet_coffee", "celebration_cake"}:
+        out_qty += 1
     await add_inventory_item(db, player.telegram_id, recipe["output"], out_qty)
     out_def = ITEMS[recipe["output"]]
     await award_xp(db, player, 2)
     await advance_daily_quest(db, player.telegram_id, "citizen_pulse", 1)
     msg = f"🍳 Приготовлено на домашней кухне: {out_def.emoji} {out_def.ru_name} x{out_qty} (+2 XP)"
+    record_life_event(db, player.telegram_id, "life", msg)
+    await db.commit()
+    await db.refresh(player)
+    return player, [msg]
+
+
+async def buy_home_decor(
+    db: AsyncSession, player: User, decor_key: str, payment_mode: str = "cash"
+) -> tuple[User, list[str]]:
+    home = await db.get(UserHome, player.telegram_id)
+    if home is None:
+        raise HTTPException(status_code=400, detail="Сначала обзаведитесь домом!")
+    ddef = _HOME_DECOR_MAP.get(decor_key)
+    if ddef is None:
+        raise HTTPException(status_code=404, detail="Предмет декора не найден")
+    owned = list(home.decor_json or [])
+    if decor_key in owned:
+        raise HTTPException(status_code=400, detail="Этот предмет декора уже установлен")
+
+    inv = await get_inventory_map(db, player.telegram_id)
+    if payment_mode == "materials":
+        for mk, qty in ddef["materials"].items():
+            if inv.get(mk, 0) < qty:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Не хватает материала «{mk}» (нужно {qty})",
+                )
+        for mk, qty in ddef["materials"].items():
+            await add_inventory_item(db, player.telegram_id, mk, -qty)
+    else:
+        cost = int(ddef["cash_cost"])
+        if player.balance < cost:
+            raise HTTPException(status_code=400, detail=f"Нужно ${cost} для покупки декора")
+        player.balance -= cost
+
+    owned.append(decor_key)
+    home.decor_json = owned
+    flag_modified(home, "decor_json")
+    await award_xp(db, player, 4)
+    await advance_daily_quest(db, player.telegram_id, "citizen_pulse", 1)
+    msg = f"🛋 В доме установлено: {ddef['name']} ({ddef['perk']}, +4 XP)!"
     record_life_event(db, player.telegram_id, "life", msg)
     await db.commit()
     await db.refresh(player)

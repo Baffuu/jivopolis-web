@@ -86,6 +86,7 @@ class User(Base):
     tower_run_wins: Mapped[int] = mapped_column(Integer, default=0)
     tower_claimed_milestones: Mapped[list[int]] = mapped_column(JSON, default=list)
     story_ending_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    showcase_items_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     duel_wins: Mapped[int] = mapped_column(Integer, default=0)
     duel_losses: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -312,6 +313,7 @@ class UserHome(Base):
     district: Mapped[str] = mapped_column(String(64), index=True)
     address: Mapped[int] = mapped_column(Integer, default=1)
     level: Mapped[int] = mapped_column(Integer, default=1)
+    decor_json: Mapped[list[str]] = mapped_column(JSON, default=list)
     last_rest_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -478,3 +480,59 @@ class StreetDuel(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
+
+
+class ArenaSeasonHistory(Base):
+    """Archived podium winners for each completed Arena Tower season."""
+
+    __tablename__ = "arena_season_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    season: Mapped[int] = mapped_column(Integer, unique=True, index=True)
+    winners_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    finished_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class ClanWeeklyProgress(Base):
+    """Cooperative weekly clan goals and District Battle leaderboard points."""
+
+    __tablename__ = "clan_weekly_progress"
+    __table_args__ = (
+        UniqueConstraint("clan_id", "week_key", name="uq_clan_week"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    clan_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("clans.telegram_chat_id", ondelete="CASCADE"),
+        index=True,
+    )
+    week_key: Mapped[str] = mapped_column(String(16), index=True)
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    patrols: Mapped[int] = mapped_column(Integer, default=0)
+    tower_wins: Mapped[int] = mapped_column(Integer, default=0)
+    city_work: Mapped[int] = mapped_column(Integer, default=0)
+    treasury_donate: Mapped[int] = mapped_column(Integer, default=0)
+    claimed_by_json: Mapped[dict[str, list[int]]] = mapped_column(JSON, default=dict)
+
+
+class WeeklyPassProgress(Base):
+    """Per-player weekly challenge pass XP, counters, and claimed reward tiers."""
+
+    __tablename__ = "weekly_pass_progress"
+    __table_args__ = (
+        UniqueConstraint("user_id", "week_key", name="uq_user_week_pass"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("users.telegram_id", ondelete="CASCADE"),
+        index=True,
+    )
+    week_key: Mapped[str] = mapped_column(String(16), index=True)
+    xp: Mapped[int] = mapped_column(Integer, default=0)
+    claimed_tiers_json: Mapped[list[int]] = mapped_column(JSON, default=list)
+    counters_json: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)

@@ -9,11 +9,13 @@ from ...db.models import User
 from ...services.combat_service import (
     get_tower_leaderboard,
     get_tower_overview,
+    get_tower_season_history,
     play_tower_turn,
     start_tower_floor_fight,
 )
 from ...services.life_service import (
     build_or_upgrade_home,
+    buy_home_decor,
     claim_daily_quest,
     cook_home_recipe,
     explore_street,
@@ -23,6 +25,7 @@ from ...services.life_service import (
     get_life_feed,
     rest_at_home,
 )
+from ...services.pass_service import claim_weekly_pass_tier, get_weekly_pass_overview
 from ..deps import get_active_player, get_current_player
 from ..schemas import ActionResultResponse
 from .auth import to_player_response
@@ -36,6 +39,11 @@ class HomeBuildRequest(BaseModel):
 
 class HomeCookRequest(BaseModel):
     recipe_key: str = Field(min_length=1, max_length=64)
+
+
+class HomeDecorRequest(BaseModel):
+    decor_key: str = Field(min_length=1, max_length=64)
+    payment_mode: Literal["cash", "materials"] = "cash"
 
 
 class ArenaFightRequest(BaseModel):
@@ -114,6 +122,37 @@ async def home_cook(
     return {"player": to_player_response(updated), "home": home, "events": events}
 
 
+@router.post("/home/decor")
+async def home_decor(
+    payload: HomeDecorRequest,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, events = await buy_home_decor(
+        db, player, payload.decor_key, payload.payment_mode
+    )
+    home = await get_home_info(db, updated)
+    return {"player": to_player_response(updated), "home": home, "events": events}
+
+
+@router.get("/pass")
+async def weekly_pass_info(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    return await get_weekly_pass_overview(db, player)
+
+
+@router.post("/pass/claim/{tier}")
+async def weekly_pass_claim(
+    tier: int,
+    player: User = Depends(get_active_player),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    updated, pass_data, events = await claim_weekly_pass_tier(db, player, tier)
+    return {"player": to_player_response(updated), "pass_info": pass_data, "events": events}
+
+
 @router.get("/arena")
 async def arena_status(
     player: User = Depends(get_current_player),
@@ -181,3 +220,10 @@ async def arena_tower_leaderboard(
     db: AsyncSession = Depends(get_db),
 ) -> list[dict]:
     return await get_tower_leaderboard(db)
+
+
+@router.get("/arena/tower/seasons")
+async def arena_tower_seasons(
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    return await get_tower_season_history(db)

@@ -255,6 +255,27 @@ export function PlayerProfileModal({
                 </div>
               </div>
 
+              {(card.showcase_items?.length ?? 0) > 0 && (
+                <div className="rounded-2xl comic-inset p-3 space-y-2 border-[2px] border-[#07060b]">
+                  <div className="text-[10px] font-display uppercase text-[#ffbe3b]">
+                    Витрина трофеев
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {(card.showcase_items ?? []).slice(0, 4).map((it) => (
+                      <div
+                        key={it.item_key}
+                        className="rounded-xl bg-[#1a1626] border border-[#ffbe3b]/35 p-2 text-center space-y-0.5"
+                      >
+                        <div className="text-xl leading-none">{it.emoji}</div>
+                        <div className="text-[9px] font-bold text-[#f5ebd4] truncate">
+                          {it.ru_name}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {!isSelf && !viewer.is_dead && !viewer.is_imprisoned && (
                 <div className="space-y-3">
                   {/* Tactical Same-Street PvP Duel Challenge */}

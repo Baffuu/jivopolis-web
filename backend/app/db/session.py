@@ -68,6 +68,7 @@ async def init_db() -> None:
                 ("tower_run_wins", "ALTER TABLE users ADD COLUMN tower_run_wins INTEGER NOT NULL DEFAULT 0"),
                 ("tower_claimed_milestones", "ALTER TABLE users ADD COLUMN tower_claimed_milestones TEXT NOT NULL DEFAULT '[]'"),
                 ("story_ending_key", "ALTER TABLE users ADD COLUMN story_ending_key VARCHAR(32)"),
+                ("showcase_items_json", "ALTER TABLE users ADD COLUMN showcase_items_json TEXT NOT NULL DEFAULT '[]'"),
                 ("duel_wins", "ALTER TABLE users ADD COLUMN duel_wins INTEGER NOT NULL DEFAULT 0"),
                 ("duel_losses", "ALTER TABLE users ADD COLUMN duel_losses INTEGER NOT NULL DEFAULT 0"),
             ):
@@ -83,3 +84,10 @@ async def init_db() -> None:
             ):
                 if col_sql[0] not in ws_cols:
                     await conn.execute(text(col_sql[1]))
+
+            home_cols_result = await conn.execute(text("PRAGMA table_info(user_homes)"))
+            home_cols = {row[1] for row in home_cols_result.fetchall()}
+            if "decor_json" not in home_cols:
+                await conn.execute(
+                    text("ALTER TABLE user_homes ADD COLUMN decor_json TEXT NOT NULL DEFAULT '[]'")
+                )

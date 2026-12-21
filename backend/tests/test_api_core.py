@@ -868,5 +868,129 @@ async def test_admin_finish_arena_tower_season_awards_top_and_resets(
         ov = await client.get("/api/life/arena/tower", headers=h1)
         assert ov.status_code == 200
         assert ov.json()["arena_season"] == 2
+        assert len(ov.json()["season_history"]) == 1
+        assert ov.json()["season_history"][0]["winners"][0]["nickname"] == "Чемпион"
+
+        hist_resp = await client.get("/api/life/arena/tower/seasons")
+        assert hist_resp.status_code == 200
+        assert hist_resp.json()[0]["season"] == 1
     finally:
         get_settings.cache_clear()
+
+
+@pytest.mark.asyncio
+async def test_map_markers_pass_home_decor_showcase_and_clan_battle(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from backend.app.db.models import User, UserStoryState
+    from backend.app.services.clan_service import advance_clan_weekly_goal
+    from backend.app.services.pass_service import advance_weekly_pass
+    from backend.app.services.realtime_service import RealtimeBroker
+    from backend.app.services.user_service import add_inventory_item
+
+    client, session_factory = api_client
+    h = {"X-Dev-User-Id": "730001"}
+    await client.post("/api/auth/register", headers=h, json={"nickname": "Ветеран", "race": "🦉"})
+
+    # 1. Map markers endpoint exposes online count, event pins, and story pins
+    markers = await client.get("/api/travel/map-markers", headers=h)
+    assert markers.status_code == 200
+    mbody = markers.json()
+    assert mbody["online_by_place"].get("Вокзальная", 0) >= 1
+    assert isinstance(mbody["story_places"], list)
+    assert isinstance(mbody["side_places"], list)
+
+    # 2. Seed ending, home, items, pass XP, and level for clan creation
+    async with session_factory() as db:
+        u = await db.get(User, 730001)
+        assert u is not None
+        u.balance = 5000
+        u.xp = 60
+        u.level = 6
+        u.story_ending_key = "secret"
+        u.current_place = "Морской"
+        ss = await db.get(UserStoryState, 730001)
+        if ss is None:
+            ss = UserStoryState(user_id=730001, current_step_key="epilogue", tokens_found=5, ending_key="secret")
+            db.add(ss)
+        else:
+            ss.current_step_key = "epilogue"
+            ss.tokens_found = 5
+            ss.ending_key = "secret"
+        await add_inventory_item(db, 730001, "fox", 1)
+        await add_inventory_item(db, 730001, "gold_medal", 1)
+        await advance_weekly_pass(db, 730001, "combat", 4)  # 120 XP -> unlocks tier 1 (80 XP)
+        await db.commit()
+
+    # 3. Post-story faction contract works once per day and adds NPC key
+    st = await client.get("/api/story", headers=h)
+    assert st.status_code == 200
+    contracts = st.json()["contracts"]
+    assert len(contracts) == 2
+    assert contracts[0]["npc"]["key"] == "agent_fox"
+    ct_ok = await client.post("/api/story/contract", headers=h, json={"contract_key": "secret_pier_signal"})
+    assert ct_ok.status_code == 200
+    ct_dup = await client.post("/api/story/contract", headers=h, json={"contract_key": "secret_pier_signal"})
+    assert ct_dup.status_code == 400
+
+    # 4. Weekly pass overview & claim tier 1
+    wp = await client.get("/api/life/pass", headers=h)
+    assert wp.status_code == 200 and wp.json()["xp"] >= 120
+    wp_claim = await client.post("/api/life/pass/claim/1", headers=h)
+    assert wp_claim.status_code == 200
+    assert any(t["tier"] == 1 and t["claimed"] for t in wp_claim.json()["pass_info"]["tiers"])
+    wp_dup = await client.post("/api/life/pass/claim/1", headers=h)
+    assert wp_dup.status_code == 400
+
+    # 5. Home build + decor upgrade ('trophy_shelf')
+    hb = await client.post("/api/life/home/build", headers=h, json={"payment_mode": "cash"})
+    assert hb.status_code == 200
+    hd = await client.post(
+        "/api/life/home/decor",
+        headers=h,
+        json={"decor_key": "trophy_shelf", "payment_mode": "cash"},
+    )
+    assert hd.status_code == 200
+    assert any(d["key"] == "trophy_shelf" and d["owned"] for d in hd.json()["home"]["decor"])
+
+    # 6. Trophy showcase pins owned items & exposes them on public card
+    sc_bad = await client.post("/api/player/showcase", headers=h, json={"item_keys": ["robot"]})
+    assert sc_bad.status_code == 400
+    sc_ok = await client.post("/api/player/showcase", headers=h, json={"item_keys": ["fox", "gold_medal"]})
+    assert sc_ok.status_code == 200
+    assert sc_ok.json()["showcase_items"] == ["fox", "gold_medal"]
+    card = await client.get("/api/social/player/730001", headers=h)
+    assert card.status_code == 200
+    assert len(card.json()["showcase_items"]) == 2
+
+    # 7. Clan weekly goals + district battle standings
+    cc = await client.post(
+        "/api/clans/create",
+        headers=h,
+        json={"name": "Ночные Совы", "description": "Штаб", "is_public": True},
+    )
+    assert cc.status_code == 200
+    clan_id = cc.json()["clan"]["clan_id"]
+    async with session_factory() as db:
+        await advance_clan_weekly_goal(db, clan_id, "patrols", 5, points=75)
+        await db.commit()
+    cg = await client.post("/api/clans/goals/patrols/claim", headers=h)
+    assert cg.status_code == 200
+    assert any(g["key"] == "patrols" and g["claimed_by_me"] for g in cg.json()["clan"]["weekly"]["goals"])
+    battle = await client.get("/api/clans/battle")
+    assert battle.status_code == 200
+    assert battle.json()["standings"][0]["name"] == "Ночные Совы"
+
+    # 8. Realtime SSE broker unit test (user + global delivery)
+    brk = RealtimeBroker()
+    q1 = brk.subscribe(101)
+    q2 = brk.subscribe(202)
+    brk.publish_user(101, "duel_update", {"id": 7})
+    brk.publish_global("chronicle_update", {"ok": True})
+    ev1 = q1.get_nowait()
+    ev1b = q1.get_nowait()
+    ev2 = q2.get_nowait()
+    assert ev1["type"] == "duel_update" and ev1b["type"] == "chronicle_update"
+    assert ev2["type"] == "chronicle_update"
+    brk.unsubscribe(101, q1)
+    brk.unsubscribe(202, q2)

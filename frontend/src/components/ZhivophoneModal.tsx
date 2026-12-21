@@ -23,6 +23,7 @@ import {
   AchievementEntry,
   ActivitiesStatus,
   CryptoOverviewEntry,
+  InventoryEntry,
   LeaderboardEntry,
   MarketListingEntry,
   Player,
@@ -30,6 +31,7 @@ import {
   RaceDef,
   ReferralsInfo,
   ShopInfo,
+  TowerSeasonHistoryEntry,
   WorldMeta,
   WorldState,
 } from "../types/game";
@@ -63,6 +65,7 @@ interface Props {
   races: RaceDef[];
   worldMeta: WorldMeta;
   achievements: AchievementEntry[];
+  inventory?: InventoryEntry[];
   leaderboard: LeaderboardEntry[];
   crypto: CryptoOverviewEntry[];
   market: MarketListingEntry[];
@@ -175,6 +178,7 @@ export function ZhivophoneModal({
   races,
   worldMeta,
   achievements,
+  inventory = [],
   leaderboard,
   crypto,
   market,
@@ -203,6 +207,7 @@ export function ZhivophoneModal({
   const [editingPhoto, setEditingPhoto] = useState(false);
   const [photoDraft, setPhotoDraft] = useState(player.photo_file_id ?? "");
   const [referrals, setReferrals] = useState<ReferralsInfo | null>(null);
+  const [seasonHistory, setSeasonHistory] = useState<TowerSeasonHistoryEntry[]>([]);
   const [showQr, setShowQr] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [achCategory, setAchCategory] = useState("all");
@@ -229,6 +234,8 @@ export function ZhivophoneModal({
   useEffect(() => {
     if (app === "passport") {
       void api.getReferrals().then(setReferrals).catch(() => {});
+    } else if (app === "achievements") {
+      void api.getArenaTowerSeasons().then(setSeasonHistory).catch(() => {});
     }
   }, [app]);
 
@@ -932,6 +939,66 @@ export function ZhivophoneModal({
                 </div>
               </div>
 
+              {/* Trophy Showcase Editor */}
+              {inventory.length > 0 && (
+                <div className="rounded-2xl comic-inset p-3.5 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#ffbe3b]">Витрина трофеев в профиле</span>
+                    <span className="text-[10px] font-mono-num text-[#a9a2b8]">
+                      {(player.showcase_items ?? []).length}/4
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {inventory
+                      .filter(
+                        (it) =>
+                          it.type === "mask" ||
+                          it.item_key.includes("medal") ||
+                          it.item_key === "lootbox" ||
+                          it.item_key === "fan" ||
+                          it.item_key === "phoenix" ||
+                          it.item_key === "cow"
+                      )
+                      .slice(0, 14)
+                      .map((it) => {
+                        const pinned = (player.showcase_items ?? []).includes(it.item_key);
+                        return (
+                          <button
+                            key={it.item_key}
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                const curr = [...(player.showcase_items ?? [])];
+                                const next = pinned
+                                  ? curr.filter((k) => k !== it.item_key)
+                                  : curr.length < 4
+                                  ? [...curr, it.item_key]
+                                  : [...curr.slice(1), it.item_key];
+                                const updated = await api.setShowcase(next);
+                                onNotify(
+                                  pinned
+                                    ? `Снято с витрины: ${it.ru_name}`
+                                    : `На витрине: ${it.ru_name}`
+                                );
+                                if (onRefreshAll) await onRefreshAll();
+                                void updated;
+                              })
+                            }
+                            className={`rounded-lg px-2 py-1 text-[11px] font-bold border ${
+                              pinned
+                                ? "bg-[#ffbe3b] text-[#07060b] border-[#07060b]"
+                                : "bg-[#1a1626] text-[#d6d0c4] border-[#07060b]"
+                            }`}
+                          >
+                            {it.emoji} {it.ru_name}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
               {/* Progression Roadmap */}
               <div className="rounded-2xl comic-inset p-3.5 space-y-2">
                 <div className="text-xs font-bold text-[#efb15c]">Открытия по уровням</div>
@@ -1116,6 +1183,42 @@ export function ZhivophoneModal({
           {/* ACHIEVEMENTS */}
           {app === "achievements" && (
             <div className="space-y-3">
+              {seasonHistory.length > 0 && (
+                <div className="rounded-2xl comic-inset p-3.5 space-y-2 border border-[#ffbe3b]/35">
+                  <div className="text-xs font-display uppercase text-[#ffbe3b]">
+                    Архив сезонов Башни арены
+                  </div>
+                  <div className="space-y-2">
+                    {seasonHistory.map((sh) => (
+                      <div key={sh.season} className="rounded-xl bg-black/30 p-2.5 space-y-1">
+                        <div className="flex items-center justify-between text-[11px] font-bold">
+                          <span className="text-[#f5ebd4]">Сезон {sh.season}</span>
+                          <span className="text-[10px] text-[#a9a2b8]">
+                            {new Date(sh.finished_at).toLocaleDateString("ru-RU")}
+                          </span>
+                        </div>
+                        {sh.winners.length === 0 ? (
+                          <div className="text-[10px] text-[#a9a2b8]">Без призёров</div>
+                        ) : (
+                          sh.winners.map((w) => (
+                            <div
+                              key={`${sh.season}-${w.telegram_id}`}
+                              className="text-[11px] flex items-center justify-between gap-2 text-[#d6d0c4]"
+                            >
+                              <span className="truncate">
+                                {w.place === 1 ? "🥇" : w.place === 2 ? "🥈" : "🥉"} {w.race} {w.nickname}
+                              </span>
+                              <span className="font-mono-num text-[#54e3a7] shrink-0">
+                                {w.best_floor} эт.
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
                 {["all", ...Array.from(new Set(achievements.map((a) => a.category)))].map(
                   (cat) => (

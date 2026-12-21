@@ -32,6 +32,10 @@ class UseItemRequest(BaseModel):
     item_key: str
 
 
+class ShowcaseRequest(BaseModel):
+    item_keys: list[str] = Field(default_factory=list, max_length=4)
+
+
 class PlayerResponse(BaseModel):
     telegram_id: int
     nickname: str
@@ -78,6 +82,7 @@ class PlayerResponse(BaseModel):
     story_ending_key: str | None = None
     story_title: str | None = None
     story_perk_label: str | None = None
+    showcase_items: list[str] = Field(default_factory=list)
     is_admin: bool = False
 
 

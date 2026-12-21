@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BookOpen, CheckCircle2, Compass, Lock, Sparkles, X } from "lucide-react";
-import { GameIconKey, getGameIcon, getSceneArt } from "../lib/art";
+import { GameIconKey, getGameIcon, getNpcPortrait, getSceneArt } from "../lib/art";
 import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 import { Player, StoryState } from "../types/game";
@@ -13,6 +13,42 @@ interface Props {
   onOpenTransit: () => void;
   onAdvance: (stepKey: string, choiceId: string) => Promise<string | null>;
   onCompleteSideCase?: (caseKey: string, choiceId: string) => Promise<string | null>;
+  onClaimContract?: (contractKey: string) => Promise<string | null>;
+}
+
+function NpcPortrait({
+  npc,
+  sizeClass = "h-14 w-14",
+  borderClass = "border-[2.5px] border-[#ffbe3b] shadow-[3px_3px_0_#07060b]",
+}: {
+  npc: StoryState["side_cases"] extends (infer T)[] | undefined
+    ? T extends { npc: infer N }
+      ? N
+      : never
+    : never;
+  sizeClass?: string;
+  borderClass?: string;
+}) {
+  const portrait = getNpcPortrait(npc.key);
+  if (portrait) {
+    return (
+      <img
+        src={portrait}
+        alt={npc.name}
+        className={`${sizeClass} rounded-xl object-cover shrink-0 ${borderClass}`}
+      />
+    );
+  }
+  return (
+    <PlayerAvatar
+      race={npc.race}
+      maskItemKey={npc.mask}
+      alt={npc.name}
+      sizeClass={sizeClass}
+      roundedClass="rounded-xl"
+      borderClass={borderClass}
+    />
+  );
 }
 
 export function StoryModal({
@@ -22,6 +58,7 @@ export function StoryModal({
   onOpenTransit,
   onAdvance,
   onCompleteSideCase,
+  onClaimContract,
 }: Props) {
   const [tab, setTab] = useState<"chapter" | "side" | "archive">("chapter");
   const [busyChoice, setBusyChoice] = useState<string | null>(null);
@@ -173,14 +210,7 @@ export function StoryModal({
 
                 <div className="absolute bottom-2.5 left-3 right-3 flex items-end justify-between gap-2.5">
                   <div className="flex items-end gap-2.5 min-w-0">
-                    <PlayerAvatar
-                      race={chapter.npc.race}
-                      maskItemKey={chapter.npc.mask}
-                      alt={chapter.npc.name}
-                      sizeClass="h-14 w-14"
-                      roundedClass="rounded-xl"
-                      borderClass="border-[2.5px] border-[#ffbe3b] shadow-[3px_3px_0_#07060b]"
-                    />
+                    <NpcPortrait npc={chapter.npc} sizeClass="h-16 w-16" />
                     <div className="min-w-0">
                       <div className="font-display text-sm sm:text-base text-[#f5ebd4] leading-tight line-clamp-2 [text-shadow:2px_2px_0_#07060b]">
                         {chapter.title}
@@ -318,6 +348,86 @@ export function StoryModal({
               >
                 Открыть полное досье ({story.completed_count}/{story.total_chapters})
               </button>
+
+              {(story.contracts?.length ?? 0) > 0 && (
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <span className="comic-tag bg-[#36c98e] px-2.5 py-0.5 text-[10px] font-display text-[#07120d]">
+                      <span>КОНТРАКТЫ ДНЯ</span>
+                    </span>
+                    <span className="text-[10px] font-bold text-[#a9a2b8]">
+                      По финалу «{ending.title}»
+                    </span>
+                  </div>
+                  {(story.contracts ?? []).map((ct) => (
+                    <div
+                      key={ct.key}
+                      className={`rounded-2xl border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b] p-3 space-y-2 ${
+                        ct.completed ? "bg-[#152d25]" : "bg-[#1d182d]"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <NpcPortrait
+                            npc={ct.npc}
+                            sizeClass="h-12 w-12"
+                            borderClass="border-2 border-[#07060b]"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-display text-xs text-[#ffbe3b] leading-snug">
+                              {ct.title}
+                            </div>
+                            <div className="text-[10px] font-bold text-[#a9a2b8] truncate">
+                              {ct.npc.name} · {ct.required_place_label}
+                            </div>
+                          </div>
+                        </div>
+                        {ct.completed && (
+                          <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d] shrink-0">
+                            <span>ГОТОВО</span>
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#d6d0c4] leading-snug">{ct.narration}</p>
+                      {!ct.completed &&
+                        (ct.can_complete && onClaimContract ? (
+                          <button
+                            type="button"
+                            disabled={Boolean(busyChoice)}
+                            onClick={async () => {
+                              setBusyChoice(`ct:${ct.key}`);
+                              haptic("medium");
+                              try {
+                                const reply = await onClaimContract(ct.key);
+                                if (reply) {
+                                  setLastReply({ text: reply, npcName: ct.npc.name });
+                                  playSfx("win");
+                                }
+                              } finally {
+                                setBusyChoice(null);
+                              }
+                            }}
+                            className="comic-btn-mint w-full rounded-xl py-2 text-[11px] font-display uppercase"
+                          >
+                            Сдать контракт ({ct.hint})
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onOpenTransit();
+                            }}
+                            className="comic-btn bg-[#241f35] hover:bg-[#312b47] text-[#f5ebd4] w-full rounded-xl py-2 text-[11px] font-bold flex items-center justify-center gap-1.5"
+                          >
+                            <Compass className="w-3.5 h-3.5 text-[#54e3a7]" />
+                            <span>Нужно: {ct.required_place_label}</span>
+                          </button>
+                        ))}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -340,12 +450,9 @@ export function StoryModal({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <PlayerAvatar
-                        race={sc.npc.race}
-                        maskItemKey={sc.npc.mask}
-                        alt={sc.npc.name}
-                        sizeClass="h-11 w-11"
-                        roundedClass="rounded-xl"
+                      <NpcPortrait
+                        npc={sc.npc}
+                        sizeClass="h-12 w-12"
                         borderClass="border-2 border-[#07060b]"
                       />
                       <div className="min-w-0">

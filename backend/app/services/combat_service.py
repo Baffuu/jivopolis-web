@@ -7,10 +7,12 @@ from sqlalchemy import desc, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from ..db.models import ArenaTowerRun, LifeEvent, StreetDuel, User
+from ..db.models import ArenaSeasonHistory, ArenaTowerRun, LifeEvent, StreetDuel, User
 from ..game_data import ITEMS
 from .city_events_service import get_active_event_key
 from .notify_service import notify_player_if_enabled
+from .pass_service import advance_weekly_pass
+from .realtime_service import broker
 from .user_service import add_inventory_item, award_xp, ensure_world_initialized, get_inventory_map
 
 TOWER_MILESTONES: list[dict[str, Any]] = [
@@ -467,7 +469,28 @@ async def get_tower_overview(db: AsyncSession, player: User) -> dict[str, Any]:
         "milestones": milestones,
         "active_run": _serialize_tower_run(run, player),
         "leaderboard": leaderboard,
+        "season_history": await get_tower_season_history(db, limit=10),
     }
+
+
+async def get_tower_season_history(
+    db: AsyncSession, limit: int = 12
+) -> list[dict[str, Any]]:
+    rows = (
+        await db.execute(
+            select(ArenaSeasonHistory)
+            .order_by(desc(ArenaSeasonHistory.season))
+            .limit(limit)
+        )
+    ).scalars().all()
+    return [
+        {
+            "season": r.season,
+            "finished_at": _ensure_aware(r.finished_at).isoformat(),
+            "winners": list(r.winners_json or []),
+        }
+        for r in rows
+    ]
 
 
 async def start_tower_floor_fight(
@@ -635,8 +658,13 @@ async def play_tower_turn(
         flag_modified(player, "tower_claimed_milestones")
 
         from .life_service import advance_daily_quest
+        from .clan_service import advance_clan_weekly_goal
 
         await advance_daily_quest(db, player.telegram_id, "work_shift", 1)
+        await advance_weekly_pass(db, player.telegram_id, "combat", 1)
+        await advance_clan_weekly_goal(
+            db, player.clan_id, "tower_wins", 1, points=20 if run.enemy_is_boss else 10
+        )
         await db.delete(run)
     elif player_defeated:
         outcome = "lost"
@@ -681,15 +709,39 @@ async def finish_arena_tower_season(db: AsyncSession) -> dict[str, Any]:
         (500, {"bronze_medal": 1}, "🥉"),
     ]
     summary_parts: list[str] = []
+    winners_archive: list[dict[str, Any]] = []
     for idx, winner in enumerate(top3):
         cash, items, medal = prizes[idx]
         winner.balance += cash
         for item_k, qty in items.items():
             await add_inventory_item(db, winner.telegram_id, item_k, qty)
         summary_parts.append(f"{medal} {winner.nickname} ({winner.tower_best_floor} эт., +${cash})")
+        winners_archive.append(
+            {
+                "place": idx + 1,
+                "telegram_id": winner.telegram_id,
+                "nickname": winner.nickname,
+                "race": winner.race,
+                "best_floor": winner.tower_best_floor,
+                "reward_cash": cash,
+            }
+        )
         await notify_player_if_enabled(
             winner,
             f"🏆 Итоги Сезона {season} Башни арены: вы заняли #{idx + 1} место ({winner.tower_best_floor} эт.) и получили +${cash}!",
+        )
+
+    existing_hist = (
+        await db.execute(
+            select(ArenaSeasonHistory).where(ArenaSeasonHistory.season == season)
+        )
+    ).scalar_one_or_none()
+    if existing_hist is None:
+        db.add(
+            ArenaSeasonHistory(
+                season=season,
+                winners_json=winners_archive,
+            )
         )
 
     # Reset all players' tower progress for fresh season competition
@@ -720,6 +772,9 @@ async def finish_arena_tower_season(db: AsyncSession) -> dict[str, Any]:
             )
         )
     await db.commit()
+    broker.publish_global(
+        "chronicle_update", {"kind": "tower_season", "new_season": season + 1}
+    )
     return {
         "finished_season": season,
         "new_season": season + 1,
@@ -893,6 +948,11 @@ async def challenge_street_duel(
     await db.commit()
     await db.refresh(duel)
     await db.refresh(challenger)
+    broker.publish_users(
+        [challenger.telegram_id, target.telegram_id],
+        "duel_update",
+        {"duel_id": duel.id, "status": duel.status},
+    )
     await notify_player_if_enabled(
         target,
         f"⚔️ {challenger.nickname} вызывает вас на дуэль на остановке «{challenger.current_place}»! Ставка: ${stake}.",
@@ -929,6 +989,11 @@ async def respond_street_duel(
         flag_modified(duel, "log_json")
         await db.commit()
         await db.refresh(player)
+        broker.publish_users(
+            [challenger.telegram_id, opponent.telegram_id],
+            "duel_update",
+            {"duel_id": duel.id, "status": duel.status},
+        )
         return player, await _serialize_duel(db, duel), ["Вызов на дуэль отменён"]
 
     if player.telegram_id != duel.opponent_id:
@@ -942,6 +1007,11 @@ async def respond_street_duel(
         flag_modified(duel, "log_json")
         await db.commit()
         await db.refresh(player)
+        broker.publish_users(
+            [challenger.telegram_id, opponent.telegram_id],
+            "duel_update",
+            {"duel_id": duel.id, "status": duel.status},
+        )
         await notify_player_if_enabled(challenger, f"🏳 {opponent.nickname} отклонил ваш вызов на дуэль.")
         return player, await _serialize_duel(db, duel), ["Вы отклонили вызов на дуэль"]
 
@@ -968,6 +1038,11 @@ async def respond_street_duel(
     flag_modified(duel, "log_json")
     await db.commit()
     await db.refresh(player)
+    broker.publish_users(
+        [challenger.telegram_id, opponent.telegram_id],
+        "duel_update",
+        {"duel_id": duel.id, "status": duel.status},
+    )
     await notify_player_if_enabled(
         challenger, f"⚔️ {opponent.nickname} принял вызов на «{duel.place}»! Сделайте первый ход."
     )
@@ -1006,6 +1081,10 @@ async def _settle_finished_duel(
         loser.health = max(15, loser.health - 15)
         await award_xp(db, winner, 8)
         await award_xp(db, loser, 3)
+        await advance_weekly_pass(db, winner.telegram_id, "combat", 1)
+        from .clan_service import advance_clan_weekly_goal
+
+        await advance_clan_weekly_goal(db, winner.clan_id, "city_work", 1, points=12)
         prize_txt = f" (+${pot}, +8 XP)" if pot > 0 else " (+8 XP)"
         msg = f"🏆 {winner.nickname} победил {loser.nickname} в уличной дуэли на «{duel.place}»{prize_txt}!"
         events.append(msg)
@@ -1116,4 +1195,11 @@ async def submit_duel_move(
 
     await db.commit()
     await db.refresh(player)
+    broker.publish_users(
+        [challenger.telegram_id, opponent.telegram_id],
+        "duel_update",
+        {"duel_id": duel.id, "status": duel.status, "round_num": duel.round_num},
+    )
+    if duel.status == "finished":
+        broker.publish_global("chronicle_update", {"kind": "duel_finished"})
     return player, await _serialize_duel(db, duel), events

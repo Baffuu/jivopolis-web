@@ -5,11 +5,14 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
-from ..db.models import Clan, ClanBuildingState, User, UserCooldown
+from ..db.models import Clan, ClanBuildingState, ClanWeeklyProgress, User, UserCooldown
 from ..game_data import CLAN_BUILDINGS, ITEMS
 from .life_service import record_life_event
 from .notify_service import notify_user_dm, tglog
+from .pass_service import advance_weekly_pass, current_week_key, week_seconds_left
+from .realtime_service import broker
 from .user_service import (
     add_inventory_item,
     award_xp,
@@ -26,6 +29,200 @@ CLAN_ADDON_COSTS = {"addon_location": 1200, "addon_gameclub": 700}
 CLAN_WITHDRAW_COOLDOWN = timedelta(hours=2)
 CLAN_CALL_COOLDOWN = timedelta(minutes=15)
 GAMECLUB_TIMEOUT_CHOICES = (5, 10, 15, 20, 30, 45, 60, 90, 300)
+
+CLAN_WEEKLY_GOALS: list[dict[str, Any]] = [
+    {
+        "key": "patrols",
+        "title": "Контроль улиц",
+        "desc": "Совершите 5 совместных патрулей района",
+        "target": 5,
+        "member_cash": 180,
+        "member_xp": 6,
+        "clan_cash": 250,
+    },
+    {
+        "key": "tower_wins",
+        "title": "Штурм Башни",
+        "desc": "Зачистите суммарно 8 этажей Башни арены",
+        "target": 8,
+        "member_cash": 260,
+        "member_xp": 8,
+        "clan_cash": 400,
+    },
+    {
+        "key": "city_work",
+        "title": "Движ Живополиса",
+        "desc": "Выполните 12 смен, рыбалок, доставок или квизов",
+        "target": 12,
+        "member_cash": 220,
+        "member_xp": 8,
+        "clan_cash": 350,
+    },
+]
+_CLAN_GOAL_MAP = {g["key"]: g for g in CLAN_WEEKLY_GOALS}
+
+
+async def _ensure_clan_week(
+    db: AsyncSession, clan_id: int, week_key: str | None = None
+) -> ClanWeeklyProgress:
+    wk = week_key or current_week_key()
+    row = (
+        await db.execute(
+            select(ClanWeeklyProgress).where(
+                ClanWeeklyProgress.clan_id == clan_id,
+                ClanWeeklyProgress.week_key == wk,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = ClanWeeklyProgress(
+            clan_id=clan_id,
+            week_key=wk,
+            points=0,
+            patrols=0,
+            tower_wins=0,
+            city_work=0,
+            treasury_donate=0,
+            claimed_by_json={},
+        )
+        db.add(row)
+        await db.flush()
+    return row
+
+
+async def advance_clan_weekly_goal(
+    db: AsyncSession, clan_id: int | None, metric: str, delta: int = 1, points: int = 0
+) -> None:
+    """Increment clan weekly progress inside caller's transaction."""
+    if not clan_id or delta <= 0:
+        return
+    row = await _ensure_clan_week(db, clan_id)
+    if metric == "patrols":
+        row.patrols += delta
+    elif metric == "tower_wins":
+        row.tower_wins += delta
+    elif metric == "city_work":
+        row.city_work += delta
+    elif metric == "treasury_donate":
+        row.treasury_donate += delta
+    if points > 0:
+        row.points += points
+
+
+async def get_clan_weekly_status(
+    db: AsyncSession, clan_id: int, viewer_id: int
+) -> dict[str, Any]:
+    wk = current_week_key()
+    row = await _ensure_clan_week(db, clan_id, wk)
+    claimed_map = dict(row.claimed_by_json or {})
+    goals = []
+    for g in CLAN_WEEKLY_GOALS:
+        prog = int(getattr(row, g["key"], 0))
+        claimed_ids = [int(x) for x in claimed_map.get(g["key"], [])]
+        goals.append(
+            {
+                **g,
+                "progress": min(g["target"], prog),
+                "completed": prog >= g["target"],
+                "claimed_by_me": viewer_id in claimed_ids,
+                "claimed_count": len(claimed_ids),
+            }
+        )
+    return {
+        "week_key": wk,
+        "seconds_left": week_seconds_left(),
+        "points": row.points,
+        "goals": goals,
+    }
+
+
+async def claim_clan_weekly_goal(
+    db: AsyncSession, player: User, goal_key: str
+) -> tuple[User, dict[str, Any], list[str]]:
+    gdef = _CLAN_GOAL_MAP.get(goal_key)
+    if gdef is None:
+        raise HTTPException(status_code=404, detail="Клановая цель не найдена")
+    if player.clan_id is None:
+        raise HTTPException(status_code=400, detail="Вы не состоите в клане")
+    clan = await db.get(Clan, player.clan_id)
+    if clan is None:
+        raise HTTPException(status_code=404, detail="Клан не найден")
+
+    row = await _ensure_clan_week(db, clan.telegram_chat_id)
+    prog = int(getattr(row, goal_key, 0))
+    if prog < gdef["target"]:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Цель ещё не закрыта кланом ({prog}/{gdef['target']})",
+        )
+    claimed_map = dict(row.claimed_by_json or {})
+    claimed_ids = [int(x) for x in claimed_map.get(goal_key, [])]
+    if player.telegram_id in claimed_ids:
+        raise HTTPException(status_code=400, detail="Вы уже забрали награду за эту цель")
+
+    is_first_claimer = len(claimed_ids) == 0
+    claimed_ids.append(player.telegram_id)
+    claimed_map[goal_key] = claimed_ids
+    row.claimed_by_json = claimed_map
+    flag_modified(row, "claimed_by_json")
+
+    player.balance += int(gdef["member_cash"])
+    await award_xp(db, player, int(gdef["member_xp"]))
+    clan_note = ""
+    if is_first_claimer:
+        clan.balance += int(gdef["clan_cash"])
+        row.points += 40
+        clan_note = f" +${gdef['clan_cash']} в казну и +40 очков клана!"
+
+    msg = f"🏅 Недельная цель клана «{gdef['title']}»: +${gdef['member_cash']}, +{gdef['member_xp']} XP{clan_note}"
+    record_life_event(db, player.telegram_id, "social", msg)
+    await db.commit()
+    await db.refresh(player)
+    broker.publish_global("clan_update", {"clan_id": clan.telegram_chat_id})
+    detail = await get_clan_detail(db, player, clan.telegram_chat_id)
+    assert detail is not None
+    return player, detail, [msg]
+
+
+async def get_clan_battle_leaderboard(
+    db: AsyncSession, limit: int = 15
+) -> dict[str, Any]:
+    wk = current_week_key()
+    rows = (
+        await db.execute(
+            select(ClanWeeklyProgress, Clan)
+            .join(Clan, Clan.telegram_chat_id == ClanWeeklyProgress.clan_id)
+            .where(ClanWeeklyProgress.week_key == wk, Clan.clan_type == "public")
+            .order_by(desc(ClanWeeklyProgress.points), desc(Clan.balance))
+            .limit(limit)
+        )
+    ).all()
+    entries = []
+    for idx, (prog, clan) in enumerate(rows, start=1):
+        mcount = (
+            await db.execute(
+                select(func.count()).select_from(User).where(User.clan_id == clan.telegram_chat_id)
+            )
+        ).scalar_one()
+        entries.append(
+            {
+                "place": idx,
+                "clan_id": clan.telegram_chat_id,
+                "name": clan.name,
+                "hq_place": clan.hq_place,
+                "member_count": mcount,
+                "points": prog.points,
+                "patrols": prog.patrols,
+                "tower_wins": prog.tower_wins,
+                "city_work": prog.city_work,
+            }
+        )
+    return {
+        "week_key": wk,
+        "seconds_left": week_seconds_left(),
+        "prizes_note": "Топ-1: район под флагом и почётная строчка в хронике города!",
+        "standings": entries,
+    }
 
 CLAN_FILTER_LABELS: dict[str, str] = {
     "sticker": "🧩 Стикеры",
@@ -162,6 +359,7 @@ async def get_clan_detail(
             lootbox_ready_in = int((l_ready - now).total_seconds())
 
     raw_filters = clan.filters_json or {}
+    weekly = await get_clan_weekly_status(db, clan.telegram_chat_id, player.telegram_id)
     return {
         "clan_id": clan.telegram_chat_id,
         "name": clan.name,
@@ -181,6 +379,7 @@ async def get_clan_detail(
         "game_timeout": clan.game_timeout,
         "withdraw_ready_in": withdraw_ready_in,
         "lootbox_ready_in": lootbox_ready_in,
+        "weekly": weekly,
         "filters": {k: bool(raw_filters.get(k, False)) for k in CLAN_FILTER_LABELS},
         "filter_labels": CLAN_FILTER_LABELS,
         "buildings": buildings_out,
@@ -299,6 +498,9 @@ async def donate_to_clan(
 
     player.balance -= amount
     clan.balance += amount
+    await advance_clan_weekly_goal(
+        db, clan.telegram_chat_id, "treasury_donate", amount, points=min(20, amount // 25)
+    )
     msg = f"🏛 Вы внесли ${amount} в казну клана «{clan.name}»."
     record_life_event(db, player.telegram_id, "social", msg)
     await db.commit()
@@ -654,9 +856,12 @@ async def run_clan_patrol(
         f"🛡 Клановый патруль успешен! Казна «{clan.name}» +${clan_gain}, "
         f"вам начислено +${player_gain} и +2 XP{bonus_note}"
     )
+    await advance_clan_weekly_goal(db, clan.telegram_chat_id, "patrols", 1, points=15)
+    await advance_weekly_pass(db, player.telegram_id, "social", 1)
     record_life_event(db, player.telegram_id, "social", msg)
     await db.commit()
     await db.refresh(player)
+    broker.publish_global("clan_update", {"clan_id": clan.telegram_chat_id})
     detail = await get_clan_detail(db, player, clan.telegram_chat_id)
     assert detail is not None
     return player, detail, [msg]

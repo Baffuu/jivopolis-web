@@ -98,6 +98,7 @@ def to_player_response(player: User) -> PlayerResponse:
             if getattr(player, "story_ending_key", None) in STORY_ENDINGS
             else None
         ),
+        showcase_items=list(getattr(player, "showcase_items_json", None) or [])[:4],
         is_admin=player.telegram_id in get_settings().admin_ids,
     )
 
