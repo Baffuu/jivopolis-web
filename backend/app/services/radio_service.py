@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import LifeEvent, User, WorldState
 from ..game_data import RANDOM_TEXTS
+from ..game_data.story import STORY_ENDINGS
+from .city_events_service import get_active_city_event
 from .user_service import ensure_world_initialized, get_inventory_map
 from .weather_service import WEATHER_LABELS, parse_weather
 
@@ -62,10 +64,18 @@ async def build_radio_broadcast(db: AsyncSession, player: User) -> dict[str, Any
         )
     ).scalars().all()
     satire = RANDOM_TEXTS[now.minute % len(RANDOM_TEXTS)]
+    active_ev = get_active_city_event(world, now)
+    ending_line = (
+        STORY_ENDINGS[player.story_ending_key]["radio_line"]
+        if getattr(player, "story_ending_key", None) in STORY_ENDINGS
+        else None
+    )
 
     lines = [
         f"Слушайте Голос Котая, частота 71.0! В Живополисе {now.hour:02d}:{now.minute:02d} UTC.",
         f"Погода за окном: {label_today}. На завтра синоптики обещают: {label_tomorrow}.",
+        f"Событие в городе: {active_ev['title']} ({active_ev['bonus_tag']}).",
+        *( [ending_line] if ending_line else [] ),
         f"В городской казне сейчас ${world.treasury:,}.",
         *(n.text for n in news_rows),
         f"Цитата часа: {satire}",
@@ -75,6 +85,8 @@ async def build_radio_broadcast(db: AsyncSession, player: User) -> dict[str, Any
         "Вы слушаете радио Голос Котая, частота семьдесят один и ноль эф эм.",
         f"В Живополисе сейчас {now.hour} часов и {now.minute} минут.",
         f"Погода в округе, {label_today.lower()}. Завтра ожидается {label_tomorrow.lower()}.",
+        f"Сейчас в городе идёт событие: {_clean_for_speech(active_ev['title'])}.",
+        *( [_clean_for_speech(ending_line)] if ending_line else [] ),
         f"В казне города находится {world.treasury} долларов.",
         *(_clean_for_speech(n.text) for n in news_rows),
         f"А теперь рубрика мысли вслух: {_clean_for_speech(satire)}",

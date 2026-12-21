@@ -148,10 +148,13 @@ async def claim_daily_quest(
 
     qdef = _QUEST_MAP[quest_key]
     row.claimed = True
-    player.balance += qdef["reward_money"]
+    ending = getattr(player, "story_ending_key", None)
+    q_mult = 1.15 if ending == "secret" else 1.10 if ending == "people" else 1.0
+    cash = int(round(qdef["reward_money"] * q_mult))
+    player.balance += cash
     await award_xp(db, player, qdef["reward_xp"])
 
-    parts = [f"+${qdef['reward_money']}", f"+{qdef['reward_xp']} XP"]
+    parts = [f"+${cash}", f"+{qdef['reward_xp']} XP"]
     if qdef["reward_item"]:
         await add_inventory_item(db, player.telegram_id, qdef["reward_item"], 1)
         idef = ITEMS[qdef["reward_item"]]

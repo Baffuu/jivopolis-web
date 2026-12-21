@@ -85,6 +85,7 @@ class User(Base):
     tower_hp: Mapped[int] = mapped_column(Integer, default=100)
     tower_run_wins: Mapped[int] = mapped_column(Integer, default=0)
     tower_claimed_milestones: Mapped[list[int]] = mapped_column(JSON, default=list)
+    story_ending_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     duel_wins: Mapped[int] = mapped_column(Integer, default=0)
     duel_losses: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -274,6 +275,7 @@ class WorldState(Base):
     active_event_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    arena_season: Mapped[int] = mapped_column(Integer, default=1)
     last_market_refill_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

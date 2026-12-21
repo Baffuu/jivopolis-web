@@ -161,7 +161,20 @@ export function PlayerProfileModal({
                     <span className="rounded bg-amber-300/15 border border-amber-300/30 px-1.5 py-0.5 text-[10px] font-bold text-[#efb15c]">
                       {RANK_LABELS[card.rank] ?? "Житель"}
                     </span>
+                    {card.story_title && (
+                      <span
+                        title={card.story_perk_label ?? undefined}
+                        className="rounded bg-[#36c98e]/18 border border-[#36c98e]/45 px-1.5 py-0.5 text-[10px] font-bold text-[#68d3a5]"
+                      >
+                        ★ {card.story_title}
+                      </span>
+                    )}
                   </div>
+                  {card.story_perk_label && (
+                    <div className="text-[10px] font-semibold text-[#68d3a5]">
+                      Бонус финала: {card.story_perk_label}
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2 text-xs text-[#9aa0b4]">
                     <span>Ур.{card.level}</span>
                     {card.balance !== null && (

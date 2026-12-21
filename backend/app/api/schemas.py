@@ -75,6 +75,9 @@ class PlayerResponse(BaseModel):
     tower_run_wins: int = 0
     duel_wins: int = 0
     duel_losses: int = 0
+    story_ending_key: str | None = None
+    story_title: str | None = None
+    story_perk_label: str | None = None
     is_admin: bool = False
 
 

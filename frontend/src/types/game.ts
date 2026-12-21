@@ -41,6 +41,9 @@ export interface Player {
   tower_run_wins?: number;
   duel_wins?: number;
   duel_losses?: number;
+  story_ending_key?: string | null;
+  story_title?: string | null;
+  story_perk_label?: string | null;
   is_admin?: boolean;
 }
 
@@ -446,6 +449,9 @@ export interface PublicPlayerCard {
   duel_wins?: number;
   duel_losses?: number;
   tower_best_floor?: number;
+  story_ending_key?: string | null;
+  story_title?: string | null;
+  story_perk_label?: string | null;
 }
 
 export interface ReferralsInfo {
@@ -615,6 +621,7 @@ export interface AdminOverview {
     weather_code: string;
     weather_today: { code: number; emoji: string; label: string };
     seasonal_mode: string;
+    arena_season?: number;
     limited_stock: Record<string, number>;
     active_event?: CityEventInfo;
     available_events?: CityEventInfo[];
@@ -688,6 +695,7 @@ export interface TowerMilestone {
 
 export interface TowerOverview {
   at_arena: boolean;
+  arena_season?: number;
   tower_floor: number;
   tower_best_floor: number;
   tower_hp: number;
@@ -773,6 +781,7 @@ export interface StoryEnding {
   badge: string;
   summary: string;
   reward_label: string;
+  perk_label?: string;
 }
 
 export interface StorySideCase {

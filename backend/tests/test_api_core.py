@@ -806,3 +806,67 @@ async def test_story_campaign_all_races_and_full_ending(
     # Verify fox mask reward added to inventory
     inv = await client.get("/api/player/inventory", headers=h)
     assert any(it["item_key"] == "fox" and it["quantity"] >= 1 for it in inv.json())
+
+    # Verify all 5 side cases exposed + story ending title/perk surfaced in profile & radio!
+    assert len(sc.json()["story"]["side_cases"]) == 5
+    prof = await client.get("/api/player/profile", headers=h)
+    assert prof.status_code == 200
+    assert prof.json()["story_ending_key"] == "secret"
+    assert prof.json()["story_title"] == "Союз 19:45"
+
+    radio = await client.get("/api/world/radio", headers=h)
+    assert radio.status_code == 200
+    assert "Союзу 19:45" in radio.json()["script"]
+
+
+@pytest.mark.asyncio
+async def test_admin_finish_arena_tower_season_awards_top_and_resets(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.app.core.config import get_settings
+    from backend.app.db.models import User
+
+    client, session_factory = api_client
+    monkeypatch.setenv("ADMIN_IDS", "888001")
+    monkeypatch.setenv("BETA_USER_IDS", "")
+    get_settings.cache_clear()
+    try:
+        h1 = {"X-Dev-User-Id": "720001"}
+        h2 = {"X-Dev-User-Id": "720002"}
+        admin_h = {"X-Dev-User-Id": "888001"}
+        await client.post("/api/auth/register", headers=h1, json={"nickname": "Чемпион", "race": "🐱"})
+        await client.post("/api/auth/register", headers=h2, json={"nickname": "Второй", "race": "🐸"})
+        async with session_factory() as db:
+            u1 = await db.get(User, 720001)
+            u2 = await db.get(User, 720002)
+            assert u1 is not None and u2 is not None
+            u1.tower_best_floor = 12
+            u1.tower_floor = 13
+            u2.tower_best_floor = 7
+            u2.tower_floor = 8
+            await db.commit()
+
+        fin = await client.post(
+            "/api/admin/world/action",
+            headers=admin_h,
+            json={"action": "finish_tower_season"},
+        )
+        assert fin.status_code == 200
+        assert fin.json()["season"]["finished_season"] == 1
+        assert fin.json()["season"]["new_season"] == 2
+
+        async with session_factory() as db:
+            u1_after = await db.get(User, 720001)
+            u2_after = await db.get(User, 720002)
+            assert u1_after is not None and u2_after is not None
+            assert u1_after.balance >= 1550
+            assert u2_after.balance >= 950
+            assert u1_after.tower_best_floor == 0
+            assert u1_after.tower_floor == 1
+
+        ov = await client.get("/api/life/arena/tower", headers=h1)
+        assert ov.status_code == 200
+        assert ov.json()["arena_season"] == 2
+    finally:
+        get_settings.cache_clear()

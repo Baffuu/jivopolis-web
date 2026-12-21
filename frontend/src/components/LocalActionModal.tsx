@@ -899,10 +899,12 @@ export function LocalActionModal({
               {/* TAB 2: TOWER LEADERBOARD */}
               {arenaTab === "leaders" && (
                 <div className="space-y-2">
-                  <div className="comic-paper rounded-xl px-3 py-2 text-[11px] font-extrabold flex items-center justify-between">
-                    <span className="font-display uppercase">РЕКОРДСМЕНЫ БАШНИ</span>
-                    <span className="font-mono-num text-[#ef4459]">
-                      ВАШ РЕКОРД: {tower?.tower_best_floor ?? player.tower_best_floor ?? 0} ЭТ.
+                  <div className="comic-paper rounded-xl px-3 py-2 text-[11px] font-extrabold flex items-center justify-between gap-2">
+                    <span className="font-display uppercase truncate">
+                      СЕЗОН {tower?.arena_season ?? 1} · ЛИДЕРЫ
+                    </span>
+                    <span className="font-mono-num text-[#ef4459] shrink-0">
+                      РЕКОРД: {tower?.tower_best_floor ?? player.tower_best_floor ?? 0} ЭТ.
                     </span>
                   </div>
                   {(tower?.leaderboard ?? []).length === 0 ? (

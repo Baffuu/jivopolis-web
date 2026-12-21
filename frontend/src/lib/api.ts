@@ -539,7 +539,8 @@ export const api = {
       | "set_limited_stock"
       | "set_crypto"
       | "broadcast"
-      | "set_city_event";
+      | "set_city_event"
+      | "finish_tower_season";
     amount?: number;
     weather_code?: number;
     item_key?: string;

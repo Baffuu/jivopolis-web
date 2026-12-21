@@ -702,7 +702,8 @@ async def test_owlpizza_delivery_success_borisov_factory_and_other_stop(
     assert p["current_place"] == "Борисовский завод"
     assert p["delivery_place"] is None
     assert p["delivery_deadline_at"] is None
-    assert p["balance"] == 500 + 225 + 75
+    rush_bonus = 45 if any("Час пик" in e for e in done.json()["events"]) else 0
+    assert p["balance"] == 500 + 225 + 75 + rush_bonus
     assert p["xp"] == 30 + 9
     assert any("Заказ доставлен" in e for e in done.json()["events"])
 
@@ -744,7 +745,8 @@ async def test_owlpizza_delivery_success_borisov_factory_and_other_stop(
 
     d2 = await client.post("/api/travel/complete", headers=h2)
     assert d2.status_code == 200
-    assert d2.json()["player"]["balance"] == 500 + 225
+    rush_bonus2 = 45 if any("Час пик" in e for e in d2.json()["events"]) else 0
+    assert d2.json()["player"]["balance"] == 500 + 225 + rush_bonus2
     ach2 = await client.get("/api/player/achievements", headers=h2)
     courier2 = next(a for a in ach2.json() if a["key"] == "courier_achieve")
     assert courier2["unlocked"] is False

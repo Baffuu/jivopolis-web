@@ -8,6 +8,7 @@ from ...core.security import TelegramUser
 from ...db import get_db
 from ...db.models import User
 from ...game_data import ITEMS, LEVEL_THRESHOLDS
+from ...game_data.story import STORY_ENDINGS
 from ...services.travel_service import settle_player_travel
 from ...services.user_service import get_user, register_user
 from ..deps import get_current_tg_user
@@ -86,6 +87,17 @@ def to_player_response(player: User) -> PlayerResponse:
         tower_run_wins=getattr(player, "tower_run_wins", 0),
         duel_wins=getattr(player, "duel_wins", 0),
         duel_losses=getattr(player, "duel_losses", 0),
+        story_ending_key=getattr(player, "story_ending_key", None),
+        story_title=(
+            STORY_ENDINGS[player.story_ending_key]["title"]
+            if getattr(player, "story_ending_key", None) in STORY_ENDINGS
+            else None
+        ),
+        story_perk_label=(
+            STORY_ENDINGS[player.story_ending_key]["perk_label"]
+            if getattr(player, "story_ending_key", None) in STORY_ENDINGS
+            else None
+        ),
         is_admin=player.telegram_id in get_settings().admin_ids,
     )
 

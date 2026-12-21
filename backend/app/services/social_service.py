@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import Clan, User, UserCooldown, UserHome
 from ..game_data import ITEMS
+from ..game_data.story import STORY_ENDINGS
 from .life_service import advance_daily_quest, record_life_event
 from .notify_service import notify_player_if_enabled
 from .user_service import (
@@ -110,6 +111,17 @@ async def get_player_card(
         "duel_wins": target.duel_wins,
         "duel_losses": target.duel_losses,
         "tower_best_floor": target.tower_best_floor,
+        "story_ending_key": target.story_ending_key,
+        "story_title": (
+            STORY_ENDINGS[target.story_ending_key]["title"]
+            if target.story_ending_key and target.story_ending_key in STORY_ENDINGS
+            else None
+        ),
+        "story_perk_label": (
+            STORY_ENDINGS[target.story_ending_key]["perk_label"]
+            if target.story_ending_key and target.story_ending_key in STORY_ENDINGS
+            else None
+        ),
     }
 
 

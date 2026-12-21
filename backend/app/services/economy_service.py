@@ -261,6 +261,8 @@ async def sell_to_state(
             earned = int(round(earned * 1.10))
         if bazaar_bonus > 1.0:
             earned = int(round(earned * bazaar_bonus))
+        if getattr(player, "story_ending_key", None) == "shadow":
+            earned = int(round(earned * 1.10))
         player.balance += earned
         fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
         events.append(f"💎 Продано {res.ru_name} x{quantity} за +${earned}{fair_tag}")
@@ -284,6 +286,8 @@ async def sell_to_state(
             earned = int(round(earned * 1.10))
         if bazaar_bonus > 1.0:
             earned = int(round(earned * bazaar_bonus))
+        if getattr(player, "story_ending_key", None) == "shadow":
+            earned = int(round(earned * 1.10))
         player.balance += earned
         fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
         events.append(f"🏣 Продано {item.emoji} {item.ru_name} x{quantity} за +${earned}{fair_tag}")

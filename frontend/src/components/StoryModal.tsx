@@ -305,6 +305,11 @@ export function StoryModal({
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#36c98e]" />
                   <span>{ending.reward_label}</span>
                 </div>
+                {ending.perk_label && (
+                  <div className="text-[11px] font-extrabold text-[#0c7248] pt-1">
+                    Постоянный бонус в мире: {ending.perk_label}
+                  </div>
+                )}
               </div>
               <button
                 type="button"

@@ -693,6 +693,18 @@ export function ZhivophoneModal({
                     Ур.{player.level} · Опыт: {player.xp}
                     {player.next_level_xp ? ` / ${player.next_level_xp}` : ""} · Оскар: {player.oscar_purchases}
                   </div>
+                  {player.story_title && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="rounded-md bg-[#36c98e]/18 border border-[#36c98e]/45 px-2 py-0.5 text-[10px] font-bold text-[#68d3a5]">
+                        ★ {player.story_title}
+                      </span>
+                      {player.story_perk_label && (
+                        <span className="text-[10px] text-[#a9a2b8]">
+                          {player.story_perk_label}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div>
                     {editingBio ? (
                       <form

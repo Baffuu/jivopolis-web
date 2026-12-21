@@ -298,46 +298,46 @@ export function SceneHub({
             const mins = Math.floor((secs % 3600) / 60);
             const timeLabel = hrs > 0 ? `${hrs}ч ${mins}м` : `${mins}м`;
             const accentMap = {
-              gold: "bg-gradient-to-r from-[#3a2a10] to-[#231926] border-[#ffbe3b]",
-              mint: "bg-gradient-to-r from-[#133328] to-[#1a1828] border-[#36c98e]",
-              sky: "bg-gradient-to-r from-[#152d44] to-[#1a1828] border-[#4cb5f5]",
-              red: "bg-gradient-to-r from-[#3d1725] to-[#1d1526] border-[#ef4459]",
+              gold: "bg-[#221c2c] border-[#f0be67]/45",
+              mint: "bg-[#172624] border-[#54d8a1]/45",
+              sky: "bg-[#182436] border-[#6cbef7]/45",
+              red: "bg-[#291926] border-[#ef5a6f]/45",
             };
             const tagMap = {
-              gold: "bg-[#ffbe3b] text-[#07060b]",
-              mint: "bg-[#36c98e] text-[#07120d]",
-              sky: "bg-[#4cb5f5] text-[#07060b]",
-              red: "bg-[#ef4459] text-[#fff8f0]",
+              gold: "bg-[#f0be67]/20 text-[#f5cf84] border-[#f0be67]/50",
+              mint: "bg-[#36c98e]/20 text-[#7be4ba] border-[#36c98e]/50",
+              sky: "bg-[#4cb5f5]/20 text-[#8cd0fa] border-[#4cb5f5]/50",
+              red: "bg-[#ef4459]/20 text-[#ff91a1] border-[#ef4459]/50",
             };
             return (
               <div
-                className={`rounded-xl border-[2.5px] shadow-[3px_3px_0_#07060b] px-3 py-2.5 flex items-center gap-2.5 ${
+                className={`rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 shadow-[0_6px_18px_rgba(0,0,0,0.35)] ${
                   accentMap[ev.accent] ?? accentMap.gold
                 }`}
               >
                 <img
                   src={getGameIcon(ev.icon_key as GameIconKey)}
                   alt=""
-                  className="w-10 h-10 object-contain comic-sticker shrink-0"
+                  className="w-9 h-9 object-contain shrink-0"
                 />
                 <div className="min-w-0 flex-1 space-y-0.5">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="font-display text-xs text-[#f5ebd4] uppercase truncate">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-display text-xs text-[#f6efe2] truncate">
                       {ev.title}
                     </span>
                     <span
-                      className={`comic-tag px-1.5 py-0.5 text-[9px] font-display shrink-0 ${
+                      className={`rounded-full border px-2 py-0.5 text-[9px] font-bold shrink-0 ${
                         tagMap[ev.accent] ?? tagMap.gold
                       }`}
                     >
-                      <span>{ev.bonus_tag}</span>
+                      {ev.bonus_tag}
                     </span>
                   </div>
-                  <div className="text-[10px] font-semibold text-[#d6d0c4] leading-snug line-clamp-2">
+                  <div className="text-[11px] text-[#c7beae] leading-snug line-clamp-2">
                     {ev.short_desc}
                   </div>
                 </div>
-                <span className="shrink-0 font-mono-num text-[10px] font-extrabold text-[#ffbe3b] bg-[#07060b]/60 rounded-md px-1.5 py-1 border border-[#07060b]">
+                <span className="shrink-0 font-mono-num text-[10px] font-bold text-[#f0be67] bg-[#0b0912]/70 rounded-lg px-2 py-1 border border-white/10">
                   {timeLabel}
                 </span>
               </div>
@@ -349,7 +349,7 @@ export function SceneHub({
             <button
               type="button"
               onClick={onOpenStory}
-              className={`w-full rounded-xl px-3 py-2.5 flex items-center gap-2.5 text-left border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b] transition ${
+              className={`w-full rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-left border-[2.5px] border-[#07060b] shadow-[3px_3px_0_#07060b] transition ${
                 story.is_finished
                   ? "bg-gradient-to-r from-[#231d36] to-[#172824]"
                   : story.can_advance
@@ -357,52 +357,52 @@ export function SceneHub({
                   : "bg-gradient-to-r from-[#2a1c36] to-[#191426]"
               }`}
             >
-              <img
-                src={getGameIcon(story.current_chapter ? "quest_board" : "arena_tower")}
-                alt=""
-                className="w-10 h-10 object-contain comic-sticker shrink-0 -rotate-3"
-              />
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                <img
+                  src={getGameIcon(story.current_chapter ? "quest_board" : "arena_tower")}
+                  alt=""
+                  className="w-10 h-10 object-contain comic-sticker shrink-0 -rotate-3"
+                />
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div
                     className={`font-display text-xs uppercase truncate ${
                       story.can_advance && !story.is_finished ? "text-[#07060b]" : "text-[#ffbe3b]"
                     }`}
                   >
                     {story.is_finished
-                      ? `Финал: ${story.ending?.title ?? "Пройдено"}`
-                      : `Сюжет · ${story.current_chapter?.title ?? "Дело 19:45"}`}
-                  </span>
-                  <span
-                    className={`comic-tag px-1.5 py-0.5 text-[9px] font-display shrink-0 ${
-                      story.is_finished
-                        ? "bg-[#36c98e] text-[#07120d]"
-                        : story.can_advance
-                        ? "bg-[#ef4459] text-[#fff8f0]"
-                        : "bg-[#ffbe3b] text-[#07060b]"
+                      ? story.ending?.title ?? "Финал пройден"
+                      : story.current_chapter?.title ?? "Дело 19:45"}
+                  </div>
+                  <div
+                    className={`text-[10px] font-bold leading-snug truncate ${
+                      story.can_advance && !story.is_finished ? "text-[#3b344b]" : "text-[#d6d0c4]"
                     }`}
                   >
-                    <span>
-                      {story.is_finished
-                        ? "ДОСЬЕ"
-                        : story.can_advance
-                        ? "ГОВОРИТЬ!"
-                        : `${story.tokens_found}/${story.tokens_total} ЖЕТ.`}
-                    </span>
-                  </span>
-                </div>
-                <div
-                  className={`text-[10px] font-bold leading-snug truncate ${
-                    story.can_advance && !story.is_finished ? "text-[#3b344b]" : "text-[#d6d0c4]"
-                  }`}
-                >
-                  {story.is_finished
-                    ? "Открой досье глав и принятых решений"
-                    : story.can_advance
-                    ? `${story.current_chapter?.act_label} · Нажми, чтобы продолжить`
-                    : story.block_reason ?? "Открой дело о Нулевой ветке"}
+                    {story.is_finished
+                      ? "Открыть досье глав и решений"
+                      : story.can_advance
+                      ? story.current_chapter?.act_label ?? "Сюжетная глава"
+                      : story.block_reason ?? "Открой дело о Нулевой ветке"}
+                  </div>
                 </div>
               </div>
+              <span
+                className={`comic-tag px-2.5 py-1 text-[10px] font-display shrink-0 ${
+                  story.is_finished
+                    ? "bg-[#36c98e] text-[#07120d]"
+                    : story.can_advance
+                    ? "bg-[#ef4459] text-[#fff8f0]"
+                    : "bg-[#ffbe3b] text-[#07060b]"
+                }`}
+              >
+                <span>
+                  {story.is_finished
+                    ? "ДОСЬЕ"
+                    : story.can_advance
+                    ? "ГОВОРИТЬ"
+                    : `${story.tokens_found}/${story.tokens_total}`}
+                </span>
+              </span>
             </button>
           )}
 

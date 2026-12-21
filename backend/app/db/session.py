@@ -67,6 +67,7 @@ async def init_db() -> None:
                 ("tower_hp", "ALTER TABLE users ADD COLUMN tower_hp INTEGER NOT NULL DEFAULT 100"),
                 ("tower_run_wins", "ALTER TABLE users ADD COLUMN tower_run_wins INTEGER NOT NULL DEFAULT 0"),
                 ("tower_claimed_milestones", "ALTER TABLE users ADD COLUMN tower_claimed_milestones TEXT NOT NULL DEFAULT '[]'"),
+                ("story_ending_key", "ALTER TABLE users ADD COLUMN story_ending_key VARCHAR(32)"),
                 ("duel_wins", "ALTER TABLE users ADD COLUMN duel_wins INTEGER NOT NULL DEFAULT 0"),
                 ("duel_losses", "ALTER TABLE users ADD COLUMN duel_losses INTEGER NOT NULL DEFAULT 0"),
             ):
@@ -78,6 +79,7 @@ async def init_db() -> None:
             for col_sql in (
                 ("active_event_key", "ALTER TABLE world_state ADD COLUMN active_event_key VARCHAR(64)"),
                 ("active_event_until", "ALTER TABLE world_state ADD COLUMN active_event_until DATETIME"),
+                ("arena_season", "ALTER TABLE world_state ADD COLUMN arena_season INTEGER NOT NULL DEFAULT 1"),
             ):
                 if col_sql[0] not in ws_cols:
                     await conn.execute(text(col_sql[1]))

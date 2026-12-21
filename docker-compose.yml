@@ -1,0 +1,24 @@
+services:
+  jivopolis:
+    build: .
+    container_name: jivopolis-web
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8010}:8010"
+    env_file:
+      - .env
+    environment:
+      ENV: prod
+      DEBUG: "false"
+      DATABASE_URL: sqlite+aiosqlite:///./data/jivopolis.db
+    volumes:
+      - jivopolis_data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  jivopolis_data:

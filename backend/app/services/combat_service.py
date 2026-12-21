@@ -453,6 +453,7 @@ async def get_tower_overview(db: AsyncSession, player: User) -> dict[str, Any]:
     ]
     return {
         "at_arena": player.current_place == "Стадион",
+        "arena_season": getattr(world, "arena_season", 1) or 1,
         "tower_floor": floor,
         "tower_best_floor": player.tower_best_floor,
         "tower_hp": max(20, min(prof["max_hp"], player.tower_hp)) if floor > 1 else prof["max_hp"],
@@ -576,8 +577,10 @@ async def play_tower_turn(
         cleared = run.floor
         world = await ensure_world_initialized(db)
         arena_bonus = 1.35 if get_active_event_key(world) == "arena_hype" else 1.0
-        reward = int(round((35 + cleared * 18 + (65 if run.enemy_is_boss else 0)) * arena_bonus))
-        xp_gain = 2 + (cleared // 3) + (3 if run.enemy_is_boss else 0)
+        ending_key = getattr(player, "story_ending_key", None)
+        destroy_mult = 1.15 if ending_key == "destroy" else 1.0
+        reward = int(round((35 + cleared * 18 + (65 if run.enemy_is_boss else 0)) * arena_bonus * destroy_mult))
+        xp_gain = 2 + (cleared // 3) + (3 if run.enemy_is_boss else 0) + (1 if ending_key == "secret" else 0)
         player.balance += reward
         await award_xp(db, player, xp_gain)
 
@@ -657,6 +660,71 @@ async def play_tower_turn(
     overview["last_outcome"] = outcome
     overview["last_round_line"] = res["line"]
     return player, overview, events
+
+
+async def finish_arena_tower_season(db: AsyncSession) -> dict[str, Any]:
+    """Award Top 3 Tower climbers, announce winners, reset floors, and start next season."""
+    world = await ensure_world_initialized(db)
+    season = getattr(world, "arena_season", 1) or 1
+    top3 = (
+        await db.execute(
+            select(User)
+            .where(User.is_banned.is_(False), User.tower_best_floor > 0)
+            .order_by(desc(User.tower_best_floor), desc(User.tower_floor), desc(User.level))
+            .limit(3)
+        )
+    ).scalars().all()
+
+    prizes = [
+        (1500, {"gold_medal": 1, "lootbox": 2}, "🥇"),
+        (900, {"silver_medal": 1, "lootbox": 1}, "🥈"),
+        (500, {"bronze_medal": 1}, "🥉"),
+    ]
+    summary_parts: list[str] = []
+    for idx, winner in enumerate(top3):
+        cash, items, medal = prizes[idx]
+        winner.balance += cash
+        for item_k, qty in items.items():
+            await add_inventory_item(db, winner.telegram_id, item_k, qty)
+        summary_parts.append(f"{medal} {winner.nickname} ({winner.tower_best_floor} эт., +${cash})")
+        await notify_player_if_enabled(
+            winner,
+            f"🏆 Итоги Сезона {season} Башни арены: вы заняли #{idx + 1} место ({winner.tower_best_floor} эт.) и получили +${cash}!",
+        )
+
+    # Reset all players' tower progress for fresh season competition
+    all_users = (await db.execute(select(User))).scalars().all()
+    for u in all_users:
+        u.tower_floor = 1
+        u.tower_best_floor = 0
+        u.tower_run_wins = 0
+    all_runs = (await db.execute(select(ArenaTowerRun))).scalars().all()
+    for r in all_runs:
+        await db.delete(r)
+
+    world.arena_season = season + 1
+    if summary_parts:
+        db.add(
+            LifeEvent(
+                user_id=None,
+                category="city",
+                text=f"🏆 Сезон {season} Башни арены завершён! Призёры: {', '.join(summary_parts)}. Стартовал Сезон {season + 1}!",
+            )
+        )
+    else:
+        db.add(
+            LifeEvent(
+                user_id=None,
+                category="city",
+                text=f"🏆 Стартовал Сезон {season + 1} Башни арены — выходите на ринг за трофеями!",
+            )
+        )
+    await db.commit()
+    return {
+        "finished_season": season,
+        "new_season": season + 1,
+        "winners": summary_parts,
+    }
 
 
 # ---------------------------------------------------------------------------

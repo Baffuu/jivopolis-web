@@ -39,6 +39,7 @@ from ...services.city_events_service import (
     get_active_city_event,
     list_available_city_events,
 )
+from ...services.combat_service import finish_arena_tower_season
 from ...services.notify_service import notify_player_if_enabled, tglog
 from ...services.user_service import (
     add_inventory_item,
@@ -167,6 +168,7 @@ class AdminWorldActionRequest(BaseModel):
         "set_crypto",
         "broadcast",
         "set_city_event",
+        "finish_tower_season",
     ]
     amount: int = Field(default=0, ge=-1_000_000_000, le=1_000_000_000)
     weather_code: int | None = Field(default=None, ge=0, le=5)
@@ -236,6 +238,7 @@ async def get_admin_overview(
             "weather_code": world.weather_code,
             "weather_today": {"code": int(w_today), "emoji": w_emoji, "label": w_label},
             "seasonal_mode": "winter" if now.month in (12, 1, 2) else "warm",
+            "arena_season": getattr(world, "arena_season", 1) or 1,
             "limited_stock": world.limited_stock_json,
             "active_event": get_active_city_event(world, now),
             "available_events": list_available_city_events(),
@@ -788,6 +791,14 @@ async def admin_world_action(
             event = f"⚡ Ивент запущен: {active_ev['title']} ({active_ev['bonus_tag']})"
         else:
             event = f"🔄 Ивент переключён на авторотацию: сейчас «{active_ev['title']}»"
+    elif payload.action == "finish_tower_season":
+        res = await finish_arena_tower_season(db)
+        event = (
+            f"🏆 Сезон {res['finished_season']} Башни завершён → стартовал Сезон {res['new_season']}!"
+            + (f" Призёры: {', '.join(res['winners'])}" if res["winners"] else "")
+        )
+        await tglog(f"🏆 AdminPanel ({admin.id}): {event}", tag="#admin_panel")
+        return {"event": event, "season": res}
     else:
         raise HTTPException(status_code=400, detail="Неизвестное мировое действие")
 

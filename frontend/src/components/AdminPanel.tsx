@@ -368,6 +368,34 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
             </div>
           </div>
 
+          {/* Arena Tower Season Management */}
+          <div className="rounded-2xl comic-inset p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold text-[#f4efe6]">🏆 Сезон Башни арены</div>
+              <span className="comic-tag bg-[#36c98e] px-2 py-0.5 text-[9px] font-display text-[#07120d]">
+                <span>СЕЗОН {overview.world.arena_season ?? 1}</span>
+              </span>
+            </div>
+            <p className="text-[10px] text-[#a9a2b8]">
+              Награждает топ-3 (🥇 $1500, 🥈 $900, 🥉 $500 + медали/лутбоксы), публикует итоги в хронику и сбрасывает этажи для нового сезона.
+            </p>
+            <button
+              disabled={busy}
+              onClick={() =>
+                void runTask(async () => {
+                  const res = await api.adminWorldAction({
+                    action: "finish_tower_season",
+                  });
+                  onNotify(res.event);
+                  await Promise.all([loadOverview(), onRefreshWorld()]);
+                })
+              }
+              className="comic-btn-gold w-full rounded-lg py-2 px-3 text-[11px] font-bold"
+            >
+              🏁 Завершить Сезон {overview.world.arena_season ?? 1} и наградить топ-3
+            </button>
+          </div>
+
           {/* Treasury, 24/7 Limited Stock & Crypto Control */}
           <div className="rounded-2xl comic-inset p-3 space-y-2.5">
             <div className="text-xs font-bold text-[#f4efe6]">Экономика и склад 24/7</div>

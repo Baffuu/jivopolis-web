@@ -223,6 +223,7 @@ async def advance_story(
     if ending_key and ending_key in STORY_ENDINGS:
         state.ending_key = ending_key
         state.current_step_key = "epilogue"
+        player.story_ending_key = ending_key
         end_meta = STORY_ENDINGS[ending_key]
         chronicle_txt = end_meta["chronicle"].format(nick=player.nickname)
         db.add(LifeEvent(user_id=None, category="city", text=chronicle_txt))
