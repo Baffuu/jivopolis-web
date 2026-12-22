@@ -260,22 +260,22 @@ export function LocalActionModal({
       : "Золото";
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08]">
           <div className="flex items-center gap-3 min-w-0 pr-2">
             <img
               src={shop ? getShopSticker(shop.key) : getLocationSticker(loc?.key ?? "")}
               alt={title}
-              className="w-10 h-10 object-contain comic-sticker shrink-0"
+              className="w-9 h-9 object-contain shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="font-display text-base sm:text-lg text-[#ffbe3b] truncate uppercase">
+              <h2 className="text-base font-semibold text-[#f5ebd4] truncate">
                 {title}
               </h2>
-              <p className="text-[11px] font-medium text-[#a9a2b8] truncate">
+              <p className="text-[11px] text-[#a9a2b8] truncate">
                 {shop ? shop.description : loc?.description} ·{" "}
-                <span className="font-mono-num font-black text-[#f5ebd4]">
+                <span className="font-mono-num font-bold text-[#ffcf56]">
                   ${player.balance.toLocaleString("ru-RU")}
                 </span>
               </p>
@@ -283,7 +283,7 @@ export function LocalActionModal({
           </div>
           <button
             onClick={onClose}
-            className="comic-btn h-9 w-9 rounded-xl bg-[#252136] flex items-center justify-center text-[#f5ebd4] shrink-0"
+            className="h-8 w-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-[#f5ebd4] shrink-0 transition"
           >
             <X className="w-4 h-4" />
           </button>

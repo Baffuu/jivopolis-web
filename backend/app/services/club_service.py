@@ -201,9 +201,9 @@ async def get_onboarding_guide(db: AsyncSession, player: User) -> dict[str, Any]
     step_work = player.xp >= 5 or player.tower_best_floor > 0 or player.duel_wins > 0
 
     steps = [
-        {"key": "walk", "title": "Прогуляйтесь по улице («ПРОЙТИСЬ»)", "done": step_walk},
-        {"key": "travel", "title": "Уедьте на любую станцию («ПУТЬ»)", "done": step_travel},
-        {"key": "encounter", "title": "Запустите уличную сценку («ВСТРЕЧА»)", "done": step_encounter},
+        {"key": "walk", "title": "Прогуляйтесь по улице («Пройтись»)", "done": step_walk},
+        {"key": "travel", "title": "Уедьте на любую станцию («Ехать»)", "done": step_travel},
+        {"key": "encounter", "title": "Пройдите уличную сценку («Пройтись»)", "done": step_encounter},
         {"key": "work", "title": "Наберите 5 XP (смена, Башня или дуэль)", "done": step_work},
     ]
     all_done = all(s["done"] for s in steps)

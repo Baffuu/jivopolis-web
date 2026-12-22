@@ -143,6 +143,31 @@ body {
   transform: skewX(8deg);
 }
 
+/* Calm minimalist dark surfaces for daily gameplay */
+.soft-card {
+  background: rgba(23, 20, 34, 0.92);
+  border: 1px solid rgba(245, 235, 212, 0.08);
+  box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.9);
+}
+
+.soft-tile {
+  background: rgba(28, 24, 41, 0.88);
+  border: 1px solid rgba(245, 235, 212, 0.09);
+  transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
+}
+.soft-tile:hover:not(:disabled) {
+  background: rgba(38, 33, 56, 0.95);
+  border-color: rgba(255, 190, 59, 0.28);
+}
+.soft-tile:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.soft-pill {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(245, 235, 212, 0.1);
+}
+
 @keyframes modalPop {
   from {
     opacity: 0;

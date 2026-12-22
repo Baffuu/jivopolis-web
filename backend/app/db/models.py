@@ -707,3 +707,41 @@ class UserFishJournal(Base):
     )
     catches_json: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
     claimed_milestones_json: Mapped[list[int]] = mapped_column(JSON, default=list)
+
+
+class CityRumorPost(Base):
+    """Player-posted short street rumor/meme in the 'ЖивоПост' feed."""
+
+    __tablename__ = "city_rumor_posts"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    author_name: Mapped[str] = mapped_column(String(64))
+    author_race: Mapped[str] = mapped_column(String(16))
+    is_anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
+    text: Mapped[str] = mapped_column(String(220))
+    likes_json: Mapped[list[int]] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, index=True
+    )
+
+
+class CityPollVote(Base):
+    """One vote per player per day on the rotating Jivopolis city poll."""
+
+    __tablename__ = "city_poll_votes"
+    __table_args__ = (
+        UniqueConstraint("day_key", "user_id", name="uq_poll_day_user"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    day_key: Mapped[str] = mapped_column(String(16), index=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    option_idx: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )

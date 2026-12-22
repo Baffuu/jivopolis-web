@@ -58,11 +58,13 @@ export function getSceneArt(place: string): string {
   if (lower.includes("морской") || lower.includes("ридиполь") || lower.includes("река")) {
     return "/art/scene-sea.jpg";
   }
+  if (lower.includes("площадь максима")) {
+    return "/art/scene-square.webp";
+  }
   if (
     lower.includes("тц") ||
     lower.includes("торговый центр") ||
     lower.includes("рынок") ||
-    lower.includes("площадь максима") ||
     lower.includes("зоопарк") ||
     lower.includes("георгиевская") ||
     lower.includes("макеевка") ||
@@ -255,6 +257,7 @@ const NPC_PORTRAIT_SET = new Set([
   "oscar",
   "warden",
   "agent_fox",
+  "dispatcher",
 ]);
 
 export function getNpcPortrait(npcKey?: string | null): string | null {

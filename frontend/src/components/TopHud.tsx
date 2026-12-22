@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Pizza, Skull } from "lucide-react";
-import { getAvatarFrameClass, getGameIcon, getTitleLabel, getWeatherRiskNote } from "../lib/art";
+import { Heart, Pizza, Skull } from "lucide-react";
+import { getAvatarFrameClass, getWeatherRiskNote } from "../lib/art";
 import { Player, WorldState } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
 
@@ -79,18 +79,17 @@ export function TopHud({
       : 0;
 
   const hpPct = Math.max(0, Math.min(100, player.health));
-  const titleLabel = getTitleLabel(player.title_key);
 
   return (
-    <header className="sticky top-0 z-30 bg-[#13101d] comic-halftone border-b-[3px] border-[#07060b] shadow-[0_5px_0_rgba(7,6,11,0.75)]">
-      <div className="max-w-lg mx-auto px-3 py-2 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          {/* Comic Character Mugshot Badge */}
+    <header className="sticky top-0 z-30 bg-[#100e17]/92 backdrop-blur-md border-b border-white/[0.08]">
+      <div className="max-w-lg mx-auto px-4 py-2.5 space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          {/* Minimal Player Identity */}
           <button
             onClick={onOpenPassport}
             className="flex items-center gap-2.5 min-w-0 text-left group"
           >
-            <div className="relative shrink-0 -rotate-2 group-hover:rotate-0 transition-transform">
+            <div className="relative shrink-0">
               <PlayerAvatar
                 race={player.race}
                 maskItemKey={player.mask_item_key}
@@ -98,109 +97,88 @@ export function TopHud({
                 photoFileId={player.photo_file_id}
                 telegramId={player.telegram_id}
                 alt={player.nickname}
-                sizeClass="h-11 w-11"
-                roundedClass="rounded-lg"
-                borderClass={getAvatarFrameClass(player.frame_key, player.pass_1945_active)}
+                sizeClass="h-10 w-10"
+                roundedClass="rounded-xl"
+                borderClass={getAvatarFrameClass(
+                  player.frame_key,
+                  player.pass_1945_active,
+                  "border border-white/15"
+                )}
                 showEffectRing
               />
               {petBadge && (
                 <span
                   title={`Питомец: ${petBadge.name}`}
-                  className="absolute -bottom-1.5 -left-1.5 h-5 w-5 rounded-full bg-[#1a1626] border-2 border-[#ffbe3b] flex items-center justify-center text-[10px] leading-none shadow-[1px_1px_0_#07060b]"
+                  className="absolute -bottom-1 -left-1 h-4 w-4 rounded-full bg-[#171422] border border-[#ffbe3b]/80 flex items-center justify-center text-[9px] leading-none"
                 >
                   {petBadge.emoji}
                 </span>
               )}
-              <span className="comic-tag absolute -bottom-1.5 -right-2 bg-[#ffbe3b] px-1.5 py-0.2 text-[9px] font-display text-[#07060b]">
-                <span>УР.{player.level}</span>
+              <span className="absolute -bottom-1 -right-1 rounded-md bg-[#171422] border border-white/20 px-1 text-[9px] font-mono-num font-bold text-[#ffbe3b] leading-tight">
+                {player.level}
               </span>
             </div>
-            <div className="min-w-0 pl-0.5">
+            <div className="min-w-0">
               <div className="flex items-center gap-1 min-w-0">
-                <span className="font-display text-sm text-[#f5ebd4] group-hover:text-[#ffbe3b] transition truncate [text-shadow:1.5px_1.5px_0_#07060b]">
+                <span className="text-sm font-semibold text-[#f5ebd4] group-hover:text-[#ffbe3b] transition truncate">
                   {player.nickname}
                 </span>
                 {player.pass_1945_active && (
-                  <span className="shrink-0 rounded bg-[#ffcf56] border border-[#07060b] px-1 py-0 text-[8px] font-display font-black text-[#07060b]">
-                    ✦19:45
+                  <span title="Золотой билет 19:45" className="text-[#ffcf56] text-[11px] shrink-0">
+                    ✦
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <div className="w-16 h-2 bg-[#0b0a10] border-2 border-[#07060b] rounded-sm overflow-hidden shrink-0">
+              <div className="flex items-center gap-1.5 mt-1">
+                <div className="w-16 h-1 bg-white/10 rounded-full overflow-hidden shrink-0">
                   <div
-                    className="h-full bg-[#ffbe3b] transition-all duration-300"
+                    className="h-full bg-[#ffbe3b] rounded-full transition-all duration-300"
                     style={{ width: `${xpPercent}%` }}
                   />
                 </div>
-                <span className="text-[10px] font-mono-num font-extrabold text-[#a9a2b8] shrink-0">
+                <span className="text-[10px] font-mono-num text-[#a9a2b8] shrink-0">
                   {player.xp} XP
                 </span>
-                {titleLabel && (
-                  <span className="hidden sm:inline text-[9px] font-bold text-[#68d3a5] truncate">
-                    · {titleLabel}
-                  </span>
-                )}
               </div>
             </div>
           </button>
 
-          {/* Sticker HUD Stats */}
+          {/* Compact Right Stats */}
           <div className="flex items-center gap-1.5 shrink-0">
             {worldState && (
               <button
                 onClick={onOpenWeather}
-                className={`comic-btn rounded-lg px-2 py-1 text-xs font-extrabold ${
+                className={`h-8 w-8 rounded-xl border flex items-center justify-center text-sm transition ${
                   weatherRisk.mode === "storm" || weatherRisk.mode === "hurricane"
-                    ? "bg-[#ef4459] text-[#fff8f0]"
-                    : "bg-[#242034] text-[#f5ebd4]"
+                    ? "bg-[#ef4459]/20 border-[#ef4459]/45"
+                    : "bg-white/[0.05] border-white/10 hover:bg-white/[0.1]"
                 }`}
                 title={weatherRisk.hint ?? worldState.weather_today?.label}
               >
-                <span className="text-sm leading-none">{worldState.weather_today?.emoji ?? "☀️"}</span>
+                <span className="leading-none">{worldState.weather_today?.emoji ?? "☀️"}</span>
               </button>
             )}
 
             <div
-              className={`comic-panel rounded-lg px-2 py-1 min-w-[60px] ${
+              className={`h-8 rounded-xl border px-2.5 flex items-center gap-1.5 text-xs font-mono-num font-semibold ${
                 player.is_dead
-                  ? "bg-[#ef4459] text-[#fff8f0] animate-pulse"
+                  ? "bg-[#ef4459]/25 border-[#ef4459]/50 text-rose-100 animate-pulse"
                   : hpPct <= 35
-                  ? "bg-[#3a1622]"
-                  : "bg-[#1c182a]"
+                  ? "bg-[#ef4459]/15 border-[#ef4459]/35 text-rose-200"
+                  : "bg-white/[0.05] border-white/10 text-[#f5ebd4]"
               }`}
+              title={`Здоровье: ${player.health}/100`}
             >
-              <div className="flex items-center justify-between gap-1 text-[11px] font-display leading-none">
-                {player.is_dead ? (
-                  <Skull className="w-4 h-4 text-[#fff8f0]" />
-                ) : (
-                  <img
-                    src={getGameIcon("hud_heart")}
-                    alt="HP"
-                    className="w-4 h-4 object-contain comic-sticker"
-                  />
-                )}
-                <span className="font-mono-num font-black">{player.health}</span>
-              </div>
-              <div className="mt-1 h-1.5 w-full bg-[#07060b] rounded-xs overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-300 ${
-                    hpPct <= 35 ? "bg-[#ef4459]" : "bg-[#36c98e]"
-                  }`}
-                  style={{ width: `${hpPct}%` }}
-                />
-              </div>
+              {player.is_dead ? (
+                <Skull className="w-3.5 h-3.5" />
+              ) : (
+                <Heart className="w-3.5 h-3.5 text-[#36c98e] fill-[#36c98e]/25" />
+              )}
+              <span>{player.health}</span>
             </div>
 
-            <div className="comic-btn-gold rounded-lg px-2.5 py-1 flex items-center gap-1.5 text-xs font-display">
-              <img
-                src={getGameIcon("hud_coin")}
-                alt="$"
-                className="w-4 h-4 object-contain comic-sticker shrink-0"
-              />
-              <span className="font-mono-num font-black">
-                ${player.balance.toLocaleString("ru-RU")}
-              </span>
+            <div className="h-8 rounded-xl bg-[#ffbe3b]/15 border border-[#ffbe3b]/35 px-2.5 flex items-center text-xs font-mono-num font-bold text-[#ffcf56]">
+              ${player.balance.toLocaleString("ru-RU")}
             </div>
           </div>
         </div>
@@ -211,48 +189,36 @@ export function TopHud({
           (player.delivery_place && deliveryLeft > 0)) && (
           <div className="flex flex-wrap items-center gap-2 text-[11px]">
             {player.is_dead && (
-              <div className="comic-btn-red rounded-lg px-2.5 py-1 font-extrabold flex items-center gap-1.5">
+              <div className="rounded-xl bg-[#ef4459]/20 border border-[#ef4459]/40 px-2.5 py-1 font-semibold text-rose-100 flex items-center gap-1.5">
                 <Skull className="w-3.5 h-3.5" />
-                <span>БЕЗ СОЗНАНИЯ — СРОЧНО В КЛИНИКУ</span>
+                <span>Без сознания — нужен врач</span>
               </div>
             )}
             {player.prison_seconds_left > 0 && (
-              <div className="comic-paper rounded-lg px-2.5 py-1 text-[#07060b] font-extrabold flex items-center gap-1.5">
-                <img
-                  src={getGameIcon("police_siren")}
-                  alt="Тюрьма"
-                  className="w-4 h-4 object-contain"
-                />
-                <span>
-                  Камера: {Math.floor(player.prison_seconds_left / 60)}м{" "}
-                  {player.prison_seconds_left % 60}с
-                </span>
+              <div className="rounded-xl bg-white/[0.06] border border-white/10 px-2.5 py-1 font-medium text-[#f5ebd4]">
+                Камера · {Math.floor(player.prison_seconds_left / 60)}м{" "}
+                {player.prison_seconds_left % 60}с
               </div>
             )}
             {player.travel_destination && travelLeft > 0 && (
-              <div className="flex-1 min-w-[200px] comic-paper rounded-lg px-3 py-1.5 font-extrabold space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="truncate flex items-center gap-1.5">
-                    <img
-                      src={getGameIcon("city_tram")}
-                      alt="В пути"
-                      className="w-4 h-4 object-contain shrink-0"
-                    />
+              <div className="flex-1 min-w-[200px] rounded-xl bg-white/[0.05] border border-white/10 px-3 py-1.5 space-y-1">
+                <div className="flex items-center justify-between gap-2 text-[#f5ebd4]">
+                  <span className="truncate font-medium">
                     В пути → {player.travel_destination}
                   </span>
-                  <span className="font-mono-num text-[#e02d44]">{travelLeft}с</span>
+                  <span className="font-mono-num font-semibold text-[#54e3a7]">{travelLeft}с</span>
                 </div>
-                <div className="relative h-2 bg-[#07060b] rounded-xs overflow-hidden">
+                <div className="h-1 bg-white/10 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-[#36c98e] transition-all duration-700"
+                    className="h-full bg-[#36c98e] rounded-full transition-all duration-700"
                     style={{ width: `${travelPct}%` }}
                   />
                 </div>
               </div>
             )}
             {player.delivery_place && deliveryLeft > 0 && (
-              <div className="comic-paper rounded-lg px-2.5 py-1 font-extrabold flex items-center gap-1.5">
-                <Pizza className="w-3.5 h-3.5 text-[#e02d44]" />
+              <div className="rounded-xl bg-amber-400/10 border border-amber-300/30 px-2.5 py-1 font-medium text-[#f5cf84] flex items-center gap-1.5">
+                <Pizza className="w-3.5 h-3.5 text-[#ffbe3b]" />
                 <span>
                   {player.delivery_place} · {Math.floor(deliveryLeft / 60)}м{" "}
                   {deliveryLeft % 60}с

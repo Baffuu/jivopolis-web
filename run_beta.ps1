@@ -78,10 +78,10 @@ try {
         if (Test-Path $sshErrFile) { Remove-Item $sshErrFile -Force }
         Write-Host "Поднимаем быстрый HTTPS-туннель Pinggy на http://127.0.0.1:$Port ..." -ForegroundColor Cyan
         $cfProc = Start-Process -FilePath $sshExe.Source `
-            -ArgumentList "-p", "443", "-T", "-o", "ExitOnForwardFailure=yes", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "0:127.0.0.1:$Port", "a.pinggy.io" `
+            -ArgumentList "-n", "-p", "443", "-T", "-o", "ExitOnForwardFailure=yes", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "0:127.0.0.1:$Port", "a.pinggy.io" `
             -RedirectStandardOutput $sshLogFile `
             -RedirectStandardError $sshErrFile `
-            -NoNewWindow -PassThru
+            -WindowStyle Hidden -PassThru
 
         for ($i = 0; $i -lt 30; $i++) {
             Start-Sleep -Milliseconds 500
@@ -100,15 +100,15 @@ try {
             Stop-Process -Id $cfProc.Id -Force -ErrorAction SilentlyContinue
         }
 
-        if (-not $tunnelUrl -and $cfExe) {
+        if (-not $tunnelUrl) {
             if (Test-Path $sshLogFile) { Remove-Item $sshLogFile -Force }
             if (Test-Path $sshErrFile) { Remove-Item $sshErrFile -Force }
             Write-Host "Пробуем запасной туннель localhost.run на http://127.0.0.1:$Port ..." -ForegroundColor Yellow
             $cfProc = Start-Process -FilePath $sshExe.Source `
-                -ArgumentList "-T", "-o", "ExitOnForwardFailure=yes", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "80:127.0.0.1:$Port", "nokey@localhost.run" `
+                -ArgumentList "-n", "-T", "-o", "ExitOnForwardFailure=yes", "-o", "StrictHostKeyChecking=no", "-o", "ServerAliveInterval=30", "-R", "80:127.0.0.1:$Port", "nokey@localhost.run" `
                 -RedirectStandardOutput $sshLogFile `
                 -RedirectStandardError $sshErrFile `
-                -NoNewWindow -PassThru
+                -WindowStyle Hidden -PassThru
 
             for ($i = 0; $i -lt 30; $i++) {
                 Start-Sleep -Milliseconds 500
@@ -150,7 +150,7 @@ try {
         }
     }
 
-    if (-not $tunnelUrl -and $cfExe) {
+    if (-not $tunnelUrl) {
         $errLog = if (Test-Path $sshLogFile) { Get-Content $sshLogFile -Raw -ErrorAction SilentlyContinue } else { "" }
         throw "Не удалось поднять HTTPS-туннель. $errLog"
     }
@@ -158,6 +158,7 @@ try {
     $env:ENV = "prod"
     $env:DEBUG = "false"
     $env:WEBAPP_URL = $tunnelUrl
+    $env:PYTHONUNBUFFERED = "1"
 
     Write-Host ""
     Write-Host "==========================================================" -ForegroundColor Green
@@ -174,7 +175,7 @@ try {
     Write-Host "==========================================================" -ForegroundColor Green
     Write-Host ""
 
-    .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port $Port
+    .\.venv\Scripts\python.exe -u -m uvicorn backend.app.main:app --host 127.0.0.1 --port $Port
 } finally {
     if ($cfProc -and -not $cfProc.HasExited) {
         Stop-Process -Id $cfProc.Id -Force -ErrorAction SilentlyContinue

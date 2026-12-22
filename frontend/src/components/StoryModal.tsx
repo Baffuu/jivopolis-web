@@ -92,22 +92,22 @@ export function StoryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[90vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        {/* Comic Header */}
-        <div className="px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b] space-y-2.5">
+    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        {/* Clean Story Header */}
+        <div className="px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08] space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <img
                 src={getGameIcon("quest_board")}
                 alt=""
-                className="w-10 h-10 object-contain comic-sticker shrink-0 -rotate-3"
+                className="w-9 h-9 object-contain shrink-0"
               />
               <div className="min-w-0">
-                <h2 className="font-display text-base sm:text-lg text-[#ffbe3b] uppercase tracking-wide truncate leading-tight">
+                <h2 className="text-base font-semibold text-[#f5ebd4] truncate leading-tight">
                   Дело о Нулевой ветке
                 </h2>
-                <p className="text-[11px] font-bold text-[#a9a2b8] truncate">
+                <p className="text-[11px] text-[#a9a2b8] truncate">
                   {story.is_finished
                     ? "Расследование завершено"
                     : `Глава ${story.completed_count + 1} из ${story.total_chapters} · Жетоны ${story.tokens_found}/${story.tokens_total}`}
@@ -117,7 +117,7 @@ export function StoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="tactile-btn h-9 w-9 shrink-0 rounded-xl bg-[#241f35] border-2 border-[#07060b] shadow-[2px_2px_0_#07060b] hover:bg-[#312b47] flex items-center justify-center text-[#fff7e6]"
+              className="h-8 w-8 shrink-0 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-[#f5ebd4] transition"
             >
               <X className="w-4 h-4" />
             </button>

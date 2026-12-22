@@ -506,29 +506,29 @@ export function ZhivophoneModal({
 
             {/* App Header Navigation (shown when an app is open) */}
             {app !== "home" && (
-              <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#191625] border-b-[2.5px] border-[#07060b] shrink-0">
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#100e17] border-b border-white/[0.08] shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     onClick={() => {
                       haptic("light");
                       setApp("home");
                     }}
-                    className="comic-btn rounded-lg bg-[#f5ebd4] text-[#07060b] px-2.5 py-1 flex items-center gap-1 text-[11px] font-display shrink-0"
+                    className="rounded-xl bg-white/[0.07] hover:bg-white/[0.12] text-[#f5ebd4] px-2.5 py-1 flex items-center gap-1 text-[11px] font-medium shrink-0 transition"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
-                    <span>ЭКРАН</span>
+                    <span>Назад</span>
                   </button>
                   <div className="min-w-0">
-                    <h2 className="font-display text-sm text-[#f5ebd4] truncate leading-tight">
+                    <h2 className="text-sm font-semibold text-[#f5ebd4] truncate leading-tight">
                       {APP_META[app].title}
                     </h2>
-                    <div className="text-[10px] font-medium text-[#a9a2b8] truncate">
+                    <div className="text-[10px] text-[#a9a2b8] truncate">
                       {APP_META[app].sub}
                     </div>
                   </div>
                 </div>
-                <div className="comic-tag bg-[#ffbe3b] px-2 py-0.5 text-[11px] font-mono-num font-black text-[#07060b] shrink-0">
-                  <span>${player.balance.toLocaleString("ru-RU")}</span>
+                <div className="rounded-lg bg-[#ffbe3b]/15 border border-[#ffbe3b]/35 px-2 py-0.5 text-[11px] font-mono-num font-bold text-[#ffcf56] shrink-0">
+                  ${player.balance.toLocaleString("ru-RU")}
                 </div>
               </div>
             )}

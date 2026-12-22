@@ -108,22 +108,22 @@ export function PlayerProfileModal({
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08]">
           <div className="flex items-center gap-2.5">
             <img
               src={getGameIcon("quest_board")}
               alt=""
-              className="h-9 w-9 object-contain comic-sticker shrink-0"
+              className="h-8 w-8 object-contain shrink-0"
             />
-            <h2 className="font-display text-lg text-[#fff7e6] uppercase tracking-wide">
-              Личное дело
+            <h2 className="text-base font-semibold text-[#f5ebd4]">
+              Профиль жителя
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] shadow-[2px_2px_0_#07060b] hover:bg-[#312b47] flex items-center justify-center text-[#fff7e6]"
+            className="h-8 w-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-[#f5ebd4] transition"
           >
             <X className="w-4 h-4" />
           </button>

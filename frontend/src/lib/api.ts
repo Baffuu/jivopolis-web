@@ -19,6 +19,7 @@ import {
   ClanSummary,
   CombatMove,
   CryptoOverviewEntry,
+  DailyCacheItem,
   DailyStreakInfo,
   DiceGameState,
   DirectTradeEntry,
@@ -49,10 +50,12 @@ import {
   QuizChallenge,
   RadioBroadcast,
   ReferralsInfo,
+  RumorsFeed,
   ShopInfo,
   StoryState,
   StreetDuel,
   StreetEncounter,
+  TerminalState,
   TitlesOverview,
   TowerLeaderEntry,
   TowerOverview,
@@ -785,4 +788,35 @@ export const api = {
     ),
   getMultiLeaderboard: (category: LeaderboardCategory) =>
     request<MultiLeaderRow[]>(`/api/club/leaderboard?category=${encodeURIComponent(category)}`),
+
+  // Fun content: 'ЖивоПост' rumors & daily poll, 'Терминал 19:45', and Hidden Caches
+  getRumors: () => request<RumorsFeed>("/api/fun/rumors"),
+  postRumor: (text: string, is_anonymous = false) =>
+    request<{ player: Player; feed: RumorsFeed; events: string[] }>("/api/fun/rumors", {
+      method: "POST",
+      body: JSON.stringify({ text, is_anonymous }),
+    }),
+  likeRumor: (post_id: number) =>
+    request<RumorsFeed>(`/api/fun/rumors/${post_id}/like`, { method: "POST" }),
+  votePoll: (option_idx: number) =>
+    request<{ player: Player; feed: RumorsFeed; events: string[] }>("/api/fun/poll/vote", {
+      method: "POST",
+      body: JSON.stringify({ option_idx }),
+    }),
+  getTerminal: () => request<TerminalState>("/api/fun/terminal"),
+  startTerminal: () =>
+    request<{ player: Player; state: TerminalState; events: string[] }>("/api/fun/terminal/start", {
+      method: "POST",
+    }),
+  guessTerminal: (code: string) =>
+    request<{ player: Player; state: TerminalState; events: string[] }>("/api/fun/terminal/guess", {
+      method: "POST",
+      body: JSON.stringify({ code }),
+    }),
+  getCaches: () => request<DailyCacheItem[]>("/api/fun/caches"),
+  claimCache: (idx: number) =>
+    request<{ player: Player; caches: DailyCacheItem[]; events: string[] }>(
+      `/api/fun/caches/${idx}/claim`,
+      { method: "POST" }
+    ),
 };

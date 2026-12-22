@@ -148,20 +148,20 @@ export function TransitModal({
 
   return (
     <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08]">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={getGameIcon("map_compass")}
               alt=""
-              className="h-10 w-10 object-contain comic-sticker shrink-0"
+              className="h-9 w-9 object-contain shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="font-display text-lg text-[#fff7e6] uppercase tracking-wide leading-tight truncate">
+              <h2 className="text-base font-semibold text-[#f5ebd4] leading-tight truncate">
                 Карта и путь
               </h2>
-              <p className="text-[11px] font-bold text-[#a69eb8] truncate">
+              <p className="text-[11px] text-[#a9a2b8] truncate">
                 Здесь: {player.current_place} ·{" "}
                 <span className="font-mono-num font-extrabold text-[#ffbe3b]">
                   ${player.balance.toLocaleString("ru-RU")}

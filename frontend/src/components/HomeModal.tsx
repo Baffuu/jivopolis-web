@@ -43,29 +43,29 @@ export function HomeModal({
     );
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[88vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08]">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={getGameIcon("home_key")}
               alt=""
-              className="h-10 w-10 object-contain comic-sticker shrink-0"
+              className="h-9 w-9 object-contain shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="font-display text-lg text-[#fff7e6] uppercase tracking-wide truncate leading-tight">
-                {home.owned ? home.level_name : "Свой дом в Живополисе"}
+              <h2 className="text-base font-semibold text-[#f5ebd4] truncate leading-tight">
+                {home.owned ? home.level_name : "Свой дом"}
               </h2>
-              <p className="text-[11px] font-bold text-[#a69eb8] truncate">
+              <p className="text-[11px] text-[#a9a2b8] truncate">
                 {home.owned
-                  ? `Адрес: ${home.district}, д. ${home.address} · Ур. ${home.level}/3`
-                  : `Построить в текущем районе: ${player.current_place}`}
+                  ? `${home.district}, д. ${home.address} · Ур. ${home.level}/3`
+                  : `Построить в «${player.current_place}»`}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] shadow-[2px_2px_0_#07060b] hover:bg-[#312b47] flex items-center justify-center text-[#fff7e6] shrink-0"
+            className="h-8 w-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-[#f5ebd4] shrink-0 transition"
           >
             <X className="w-4 h-4" />
           </button>

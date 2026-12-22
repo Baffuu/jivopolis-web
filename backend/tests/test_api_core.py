@@ -1128,7 +1128,7 @@ async def test_plus_expansion_chat_friends_trade_pet_garage_conveyor_fish_and_ar
     h2 = {"X-Dev-User-Id": "750002"}
     await client.post("/api/auth/register", headers=h1, json={"nickname": "Капитан", "race": "🐱"})
     await client.post("/api/auth/register", headers=h2, json={"nickname": "Боцман", "race": "🐶"})
-    assert len(STREET_ENCOUNTERS) == 18
+    assert len(STREET_ENCOUNTERS) >= 18
 
     async with session_factory() as db:
         u1 = await db.get(User, 750001)
@@ -1332,3 +1332,81 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     assert "Мурзик" in script
     assert "Золотого билета 19:45" in script
     assert "Северные Волки" in script
+
+
+@pytest.mark.asyncio
+async def test_fun_rumors_poll_terminal_caches_and_24_encounters(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from datetime import datetime, timezone
+    from sqlalchemy import select
+    from backend.app.db.models import MinigameSession, User
+    from backend.app.game_data.encounters import STREET_ENCOUNTERS
+    from backend.app.services.fun_service import _todays_caches
+
+    client, session_factory = api_client
+    h1 = {"X-Dev-User-Id": "770001"}
+    h2 = {"X-Dev-User-Id": "770002"}
+    await client.post("/api/auth/register", headers=h1, json={"nickname": "Шепотун", "race": "🦝"})
+    await client.post("/api/auth/register", headers=h2, json={"nickname": "Слушатель", "race": "🦉"})
+    assert len(STREET_ENCOUNTERS) == 24
+
+    # 1. 'ЖивоПост' anonymous rumor + like + daily poll vote
+    rp = await client.post("/api/fun/rumors", headers=h1, json={"text": "В 19:45 пахло шавермой!", "is_anonymous": True})
+    assert rp.status_code == 200
+    post_id = rp.json()["feed"]["posts"][0]["id"]
+    assert rp.json()["feed"]["posts"][0]["author_name"] == "Аноним с угла"
+    assert rp.json()["feed"]["posts"][0]["user_id"] is None
+
+    lk = await client.post(f"/api/fun/rumors/{post_id}/like", headers=h2)
+    assert lk.status_code == 200 and lk.json()["posts"][0]["likes_count"] == 1
+
+    pv = await client.post("/api/fun/poll/vote", headers=h1, json={"option_idx": 0})
+    assert pv.status_code == 200
+    assert pv.json()["feed"]["poll"]["my_vote"] == 0
+    assert pv.json()["feed"]["poll"]["total_votes"] == 1
+    assert pv.json()["player"]["balance"] == 80  # 50 + 30 poll reward
+
+    # 2. 'Терминал 19:45' codebreaker: first try today is FREE, wrong guess returns marks, exact guess pays!
+    ts = await client.post("/api/fun/terminal/start", headers=h1)
+    assert ts.status_code == 200 and ts.json()["state"]["active"] is True
+    assert ts.json()["player"]["balance"] == 80
+    async with session_factory() as db:
+        sess = (
+            await db.execute(
+                select(MinigameSession).where(
+                    MinigameSession.user_id == 770001, MinigameSession.kind == "terminal"
+                )
+            )
+        ).scalar_one()
+        secret = sess.state_json["secret"]
+    wrong_guess = secret[1:] + secret[0]
+    gw = await client.post("/api/fun/terminal/guess", headers=h1, json={"code": wrong_guess})
+    assert gw.status_code == 200 and gw.json()["state"]["history"][0]["marks"] == ["near", "near", "near", "near"]
+    gc = await client.post("/api/fun/terminal/guess", headers=h1, json={"code": secret})
+    assert gc.status_code == 200 and gc.json()["state"]["won"] is True
+    assert gc.json()["player"]["balance"] >= 260  # 80 + 180 (2nd attempt)
+
+    # 3. Daily Hidden Caches scavenger hunt (clue never leaks station until claimed)
+    day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    target_cache = _todays_caches(day_key)[0]
+    cl0 = await client.get("/api/fun/caches", headers=h1)
+    assert cl0.status_code == 200 and len(cl0.json()) == 3
+    assert cl0.json()[0]["place_revealed"] is None
+
+    async with session_factory() as db:
+        u = await db.get(User, 770001)
+        assert u is not None
+        u.current_place = target_cache["place"]
+        await db.commit()
+
+    cl_here = await client.get("/api/fun/caches", headers=h1)
+    assert cl_here.status_code == 200 and cl_here.json()[0]["at_cache"] is True
+    cc = await client.post("/api/fun/caches/0/claim", headers=h1)
+    assert cc.status_code == 200
+    assert cc.json()["caches"][0]["found"] is True
+    assert cc.json()["caches"][0]["place_revealed"] == target_cache["place"]
+
+    # 4. Activities status exposes 'encounter' cooldown key
+    act = await client.get("/api/activities/status", headers=h1)
+    assert act.status_code == 200 and "encounter" in act.json()["cooldowns"]

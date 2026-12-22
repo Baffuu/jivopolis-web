@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   Car,
   Fish,
+  Heart,
   MessageCircle,
   PawPrint,
   Send,
@@ -24,6 +25,7 @@ import {
   Pass1945Info,
   PetInfo,
   Player,
+  RumorsFeed,
   TitlesOverview,
 } from "../types/game";
 
@@ -35,6 +37,7 @@ interface Props {
   inventory: InventoryEntry[];
   liveChatEvent?: ChatMsg | null;
   onSync: (res: { player: Player; events: string[] }) => Promise<void>;
+  onLightPlayerSync?: (player: Player, events?: string[]) => void;
   onInspectPlayer: (id: number) => void;
   onNotify: (msg: string) => void;
   onClose: () => void;
@@ -53,13 +56,16 @@ export function CityLifePlusModal({
   inventory,
   liveChatEvent,
   onSync,
+  onLightPlayerSync,
   onInspectPlayer,
   onNotify,
   onClose,
 }: Props) {
   const [tab, setTab] = useState<PlusTab>(initialTab);
-  const [chatChannel, setChatChannel] = useState<"global" | "local">("global");
+  const [chatChannel, setChatChannel] = useState<"global" | "local" | "rumors">("global");
   const [messages, setMessages] = useState<ChatMsg[]>([]);
+  const [rumors, setRumors] = useState<RumorsFeed | null>(null);
+  const [rumorAnon, setRumorAnon] = useState(false);
   const [draft, setDraft] = useState("");
   const [friends, setFriends] = useState<FriendEntry[]>([]);
   const [trades, setTrades] = useState<DirectTradeEntry[]>([]);
@@ -82,7 +88,13 @@ export function CityLifePlusModal({
   };
 
   useEffect(() => {
-    if (tab === "chat") void loadChat(chatChannel);
+    if (tab === "chat") {
+      if (chatChannel === "rumors") {
+        void api.getRumors().then(setRumors).catch(() => {});
+      } else {
+        void loadChat(chatChannel);
+      }
+    }
     if (tab === "friends") {
       void api.getFriends().then(setFriends).catch(() => {});
       void api.getTrades().then(setTrades).catch(() => {});
@@ -129,27 +141,27 @@ export function CityLifePlusModal({
   const foodItems = inventory.filter((i) => i.type === "food" && i.quantity > 0);
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center">
-      <div className="w-full max-w-lg max-h-[90vh] comic-panel modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
-        <div className="px-4 py-3 bg-[#120f1c] border-b-[2.5px] border-[#07060b] flex items-center justify-between gap-2">
+    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+      <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        <div className="px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08] flex items-center justify-between gap-2">
           <div>
-            <h2 className="font-display text-base text-[#ffbe3b] uppercase leading-tight">
+            <h2 className="text-base font-semibold text-[#f5ebd4] leading-tight">
               Живополис+
             </h2>
-            <p className="text-[10px] font-bold text-[#a9a2b8]">
-              ЖивЧат · Друзья · Питомец · Гараж · Клуб 19:45
+            <p className="text-[11px] text-[#a9a2b8]">
+              Общение, питомец, гараж и клуб 19:45
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="tactile-btn h-9 w-9 rounded-xl bg-[#241f35] border-2 border-[#07060b] flex items-center justify-center text-[#fff7e6]"
+            className="h-8 w-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-[#f5ebd4] transition"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-6 gap-1 px-2 py-2 bg-[#161224] border-b-[2.5px] border-[#07060b]">
+        <div className="grid grid-cols-6 gap-1 px-2.5 pt-1.5 bg-[#100e17] border-b border-white/[0.08]">
           {(
             [
               { id: "chat", label: "Чат", Icon: MessageCircle },
@@ -164,12 +176,12 @@ export function CityLifePlusModal({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`rounded-xl py-1.5 text-[9px] font-display flex flex-col items-center gap-0.5 ${
+              className={`pb-2 pt-1.5 text-[10px] font-medium flex flex-col items-center gap-1 border-b-2 transition ${
                 tab === id
-                  ? "comic-btn-gold"
+                  ? "border-[#ffbe3b] text-[#ffcf56]"
                   : id === "club"
-                  ? "bg-[#2b2010] text-[#ffcf56] border border-[#ffcf56]/55"
-                  : "bg-[#1c182a] text-[#a9a2b8] border border-[#07060b]"
+                  ? "border-transparent text-[#ffcf56]/75 hover:text-[#ffcf56]"
+                  : "border-transparent text-[#a9a2b8] hover:text-[#f5ebd4]"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -179,29 +191,207 @@ export function CityLifePlusModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#14111e]">
-          {/* LIVE CHAT */}
+          {/* LIVE CHAT & CITY RUMORS FEED ('ЖивоПост') */}
           {tab === "chat" && (
             <div className="flex flex-col space-y-2.5 h-full">
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/35 p-1">
                 <button
                   type="button"
                   onClick={() => setChatChannel("global")}
-                  className={`rounded-xl py-1.5 text-[11px] font-bold border border-[#07060b] ${
-                    chatChannel === "global" ? "bg-[#ffbe3b] text-[#07060b]" : "bg-[#1c182a] text-[#a9a2b8]"
+                  className={`rounded-lg py-1.5 text-[11px] font-medium transition ${
+                    chatChannel === "global" ? "bg-[#231f33] text-[#ffcf56]" : "text-[#a9a2b8]"
                   }`}
                 >
-                  Весь город
+                  Город
                 </button>
                 <button
                   type="button"
                   onClick={() => setChatChannel("local")}
-                  className={`rounded-xl py-1.5 text-[11px] font-bold border border-[#07060b] truncate px-2 ${
-                    chatChannel === "local" ? "bg-[#36c98e] text-[#07120d]" : "bg-[#1c182a] text-[#a9a2b8]"
+                  className={`rounded-lg py-1.5 text-[11px] font-medium truncate px-1.5 transition ${
+                    chatChannel === "local" ? "bg-[#231f33] text-[#54e3a7]" : "text-[#a9a2b8]"
                   }`}
                 >
-                  {player.current_place}
+                  Район
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChatChannel("rumors")}
+                  className={`rounded-lg py-1.5 text-[11px] font-medium transition ${
+                    chatChannel === "rumors" ? "bg-[#231f33] text-[#f5ebd4]" : "text-[#a9a2b8]"
+                  }`}
+                >
+                  ЖивоПост
                 </button>
               </div>
+
+              {chatChannel === "rumors" ? (
+                <div className="space-y-3">
+                  {rumors?.poll && (
+                    <div className="soft-card rounded-2xl p-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-xs font-semibold text-[#f5ebd4]">
+                          {rumors.poll.question}
+                        </div>
+                        <span className="text-[10px] text-[#ffcf56] shrink-0">
+                          {rumors.poll.my_vote !== null ? `${rumors.poll.total_votes} гол.` : "+$30"}
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {rumors.poll.options.map((opt) => {
+                          const voted = rumors.poll.my_vote !== null;
+                          const mine = rumors.poll.my_vote === opt.idx;
+                          return (
+                            <button
+                              key={opt.idx}
+                              type="button"
+                              disabled={busy || voted}
+                              onClick={() =>
+                                void run(async () => {
+                                  const res = await api.votePoll(opt.idx);
+                                  setRumors(res.feed);
+                                  onLightPlayerSync?.(res.player, res.events);
+                                  if (!onLightPlayerSync) await onSync({ player: res.player, events: res.events });
+                                })
+                              }
+                              className={`relative w-full overflow-hidden rounded-xl border px-3 py-2 text-left text-[11px] transition ${
+                                mine
+                                  ? "border-[#ffbe3b]/60 bg-[#ffbe3b]/15 text-[#f5ebd4]"
+                                  : "border-white/10 bg-white/[0.03] text-[#e6dfd1] hover:border-white/25"
+                              }`}
+                            >
+                              {voted && (
+                                <div
+                                  className="absolute inset-y-0 left-0 bg-[#ffbe3b]/12 pointer-events-none"
+                                  style={{ width: `${opt.pct}%` }}
+                                />
+                              )}
+                              <div className="relative flex items-center justify-between gap-2">
+                                <span className="truncate">{opt.label}</span>
+                                {voted && (
+                                  <span className="font-mono-num text-[10px] text-[#ffcf56] shrink-0">
+                                    {opt.pct}%
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const clean = draft.trim();
+                      if (clean.length < 3) return;
+                      void run(async () => {
+                        const res = await api.postRumor(clean, rumorAnon);
+                        setRumors(res.feed);
+                        setDraft("");
+                        onNotify(res.events[0] ?? "Опубликовано");
+                      });
+                    }}
+                    className="space-y-1.5"
+                  >
+                    <div className="flex gap-2">
+                      <input
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        maxLength={220}
+                        placeholder="Слух, шутка или история с улицы…"
+                        className="flex-1 rounded-xl bg-black/40 border border-white/12 px-3 py-2 text-xs text-[#f5ebd4] focus:outline-none focus:border-[#ffbe3b]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busy || draft.trim().length < 3}
+                        className="rounded-xl bg-[#ffbe3b] text-[#0c0a12] px-3 py-2 disabled:opacity-35"
+                      >
+                        <Send className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <label className="inline-flex items-center gap-1.5 text-[10px] text-[#a9a2b8] cursor-pointer select-none pl-1">
+                      <input
+                        type="checkbox"
+                        checked={rumorAnon}
+                        onChange={(e) => setRumorAnon(e.target.checked)}
+                        className="accent-[#ffbe3b]"
+                      />
+                      <span>Опубликовать анонимно</span>
+                    </label>
+                  </form>
+
+                  <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+                    {(rumors?.posts ?? []).length === 0 ? (
+                      <div className="text-center text-xs text-[#a9a2b8] py-6">
+                        Лента пуста — закинь первый городской слух!
+                      </div>
+                    ) : (
+                      (rumors?.posts ?? []).map((post) => (
+                        <div
+                          key={post.id}
+                          className={`rounded-2xl p-3 space-y-1.5 border ${
+                            post.is_club
+                              ? "bg-[#2a2114]/60 border-[#ffcf56]/40"
+                              : "bg-white/[0.03] border-white/[0.07]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="font-semibold text-[#ffcf56] truncate flex items-center gap-1">
+                              <span>{post.author_race}</span>
+                              {post.user_id ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onClose();
+                                    onInspectPlayer(post.user_id!);
+                                  }}
+                                  className="hover:underline"
+                                >
+                                  {post.author_name}
+                                </button>
+                              ) : (
+                                <span className="text-[#a9a2b8]">{post.author_name}</span>
+                              )}
+                              {post.is_club && (
+                                <span className="text-[#ffcf56]">✦</span>
+                              )}
+                            </span>
+                            <span className="text-[#8e86a0] font-mono-num shrink-0">
+                              {new Date(post.created_at).toLocaleTimeString("ru-RU", {
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[#f5ebd4] leading-relaxed break-words">
+                            {post.text}
+                          </p>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                const feed = await api.likeRumor(post.id);
+                                setRumors(feed);
+                              })
+                            }
+                            className={`inline-flex items-center gap-1 text-[10px] font-mono-num transition ${
+                              post.liked_by_me ? "text-[#ef4459]" : "text-[#a9a2b8] hover:text-[#f5ebd4]"
+                            }`}
+                          >
+                            <Heart
+                              className={`w-3 h-3 ${post.liked_by_me ? "fill-[#ef4459]" : ""}`}
+                            />
+                            <span>{post.likes_count}</span>
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              ) : (
+              <>
               <div className="min-h-[220px] max-h-64 overflow-y-auto comic-inset rounded-2xl p-2.5 space-y-1.5">
                 {messages.length === 0 ? (
                   <div className="text-center text-xs text-[#a9a2b8] py-8">
@@ -273,11 +463,13 @@ export function CityLifePlusModal({
                 <button
                   type="submit"
                   disabled={busy || !draft.trim()}
-                  className="comic-btn-gold rounded-xl px-3 py-2 disabled:opacity-35"
+                  className="rounded-xl bg-[#ffbe3b] text-[#0c0a12] px-3 py-2 disabled:opacity-35"
                 >
                   <Send className="w-4 h-4" />
                 </button>
               </form>
+              </>
+              )}
             </div>
           )}
 
@@ -712,7 +904,8 @@ export function CityLifePlusModal({
                         void run(async () => {
                           const res = await api.setTitles({ mood_status: moodDraft });
                           setTitles(res.titles);
-                          await onSync({ player: res.player, events: res.events });
+                          if (onLightPlayerSync) onLightPlayerSync(res.player, res.events);
+                          else await onSync({ player: res.player, events: res.events });
                         })
                       }
                       className="comic-btn-mint rounded-lg px-2.5 text-[10px] font-display"
@@ -730,7 +923,8 @@ export function CityLifePlusModal({
                           void run(async () => {
                             const res = await api.setTitles({ title_key: t.key });
                             setTitles(res.titles);
-                            await onSync({ player: res.player, events: res.events });
+                            if (onLightPlayerSync) onLightPlayerSync(res.player, res.events);
+                            else await onSync({ player: res.player, events: res.events });
                           })
                         }
                         className={`rounded-lg px-2 py-1 text-[10px] font-bold border disabled:opacity-30 ${
@@ -753,7 +947,8 @@ export function CityLifePlusModal({
                           void run(async () => {
                             const res = await api.setTitles({ frame_key: f.key });
                             setTitles(res.titles);
-                            await onSync({ player: res.player, events: res.events });
+                            if (onLightPlayerSync) onLightPlayerSync(res.player, res.events);
+                            else await onSync({ player: res.player, events: res.events });
                           })
                         }
                         className={`rounded-lg px-2 py-1 text-[10px] font-bold border disabled:opacity-30 ${

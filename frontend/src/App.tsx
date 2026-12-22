@@ -1,6 +1,12 @@
+import {
+  Backpack,
+  Home,
+  Map as MapIcon,
+  MessageCircle,
+  Smartphone,
+} from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./lib/api";
-import { getGameIcon } from "./lib/art";
 import { playSfx } from "./lib/sounds";
 import { initTelegramApp } from "./lib/telegram";
 import { useRealtimeStream } from "./lib/useRealtimeStream";
@@ -100,7 +106,7 @@ export function App() {
   const [pendingTradesCount, setPendingTradesCount] = useState(0);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [activeEncounter, setActiveEncounter] = useState<StreetEncounter | null>(null);
-  const [miniGamesTab, setMiniGamesTab] = useState<"dice" | "mine" | "kiosk" | null>(null);
+  const [miniGamesTab, setMiniGamesTab] = useState<"dice" | "mine" | "terminal" | "caches" | "kiosk" | null>(null);
   const [plusTab, setPlusTab] = useState<"chat" | "friends" | "pet" | "garage" | "collection" | "club" | null>(null);
   const [lastChatMsg, setLastChatMsg] = useState<ChatMsg | null>(null);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
@@ -319,6 +325,32 @@ export function App() {
     };
   }, [loadPlayerData]);
 
+  const lightPlayerSync = useCallback(
+    (nextPlayer: Player, events: string[] = []) => {
+      setPlayer(nextPlayer);
+      if (events.length > 0) pushNotices(events);
+      playSfx("tap");
+    },
+    [pushNotices]
+  );
+
+  const refreshStreetLight = useCallback(async () => {
+    const [inv, actStatus, feedData, passData, onboardData, streakData] = await Promise.all([
+      api.getInventory(),
+      api.getActivitiesStatus(),
+      api.getLifeFeed(),
+      api.getWeeklyPass().catch(() => null),
+      api.getOnboarding().catch(() => null),
+      api.getDailyStreak().catch(() => null),
+    ]);
+    setInventory(inv);
+    setActivitiesStatus(actStatus);
+    setLifeFeed(feedData);
+    if (passData) setWeeklyPass(passData);
+    if (onboardData) setOnboarding(onboardData);
+    if (streakData) setStreak(streakData);
+  }, []);
+
   const syncActionResult = useCallback(
     async (res: { player: Player; events: string[] }) => {
       setPlayer(res.player);
@@ -503,16 +535,46 @@ export function App() {
           }}
           onInspectPlayer={(id) => setInspectTargetId(id)}
           onExploreStreet={async () => {
-            await withAction(() => api.exploreStreet());
+            const exploreCd = activitiesStatus?.cooldowns?.explore ?? 0;
+            const encounterCd = activitiesStatus?.cooldowns?.encounter ?? 0;
+            if (exploreCd === 0) {
+              const ok = await withAction(() => api.exploreStreet());
+              if (ok && encounterCd === 0) {
+                try {
+                  const res = await api.startEncounter();
+                  setActiveEncounter(res.encounter);
+                } catch {
+                  // Encounter unavailable right now; stroll loot already delivered
+                }
+              }
+              return;
+            }
+            if (encounterCd === 0) {
+              try {
+                const res = await api.startEncounter();
+                setActiveEncounter(res.encounter);
+              } catch (err) {
+                playSfx("error");
+                pushNotices([err instanceof Error ? err.message : "Сейчас на улице тихо"]);
+              }
+            }
           }}
           onClaimQuest={async (qKey) => {
-            await withAction(() => api.claimQuest(qKey));
+            try {
+              const res = await api.claimQuest(qKey);
+              lightPlayerSync(res.player, res.events);
+              await refreshStreetLight();
+            } catch (err) {
+              playSfx("error");
+              pushNotices([err instanceof Error ? err.message : "Ошибка задания"]);
+            }
           }}
           onClaimPassTier={async (tier) => {
             try {
               const res = await api.claimWeeklyPassTier(tier);
               setWeeklyPass(res.pass_info);
-              await syncActionResult({ player: res.player, events: res.events });
+              lightPlayerSync(res.player, res.events);
+              await refreshStreetLight();
             } catch (err) {
               playSfx("error");
               pushNotices([err instanceof Error ? err.message : "Ошибка пропуска"]);
@@ -522,7 +584,8 @@ export function App() {
             try {
               const res = await api.claimOnboarding();
               setOnboarding(res.guide);
-              await syncActionResult({ player: res.player, events: res.events });
+              lightPlayerSync(res.player, res.events);
+              await refreshStreetLight();
             } catch (err) {
               playSfx("error");
               pushNotices([err instanceof Error ? err.message : "Ошибка гида новичка"]);
@@ -532,7 +595,8 @@ export function App() {
             try {
               const res = await api.claimDailyStreak();
               setStreak(res.streak);
-              await syncActionResult({ player: res.player, events: res.events });
+              lightPlayerSync(res.player, res.events);
+              await refreshStreetLight();
             } catch (err) {
               playSfx("error");
               pushNotices([err instanceof Error ? err.message : "Ошибка ежедневной награды"]);
@@ -547,84 +611,90 @@ export function App() {
         />
       </main>
 
-      {/* Graphic Comic 4-Key Sticker Dock */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#13101d] border-t-[3px] border-[#07060b] shadow-[0_-6px_0_rgba(7,6,11,0.65)]">
-        <div className="max-w-lg mx-auto px-3 py-2 grid grid-cols-4 gap-2">
-          <button
-            onClick={() => {
-              setShowBackpack(false);
-              setShowTransit(false);
-              setShowHome(false);
-              setPhoneState(null);
-              setLocalTarget(null);
-              setInspectTargetId(null);
-            }}
-            className={`rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
-              !showBackpack && !showTransit && !showHome && !phoneState && !localTarget
-                ? "comic-btn-gold -translate-y-1"
-                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
-            }`}
-          >
-            <img
-              src={getGameIcon("city_tram")}
-              alt="Город"
-              className="w-7 h-7 object-contain comic-sticker"
-            />
-            <span>Город</span>
-          </button>
-
-          <button
-            onClick={() => setShowTransit(true)}
-            className={`rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
-              showTransit
-                ? "comic-btn-mint -translate-y-1"
-                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
-            }`}
-          >
-            <img
-              src={getGameIcon("map_compass")}
-              alt="Карта"
-              className="w-7 h-7 object-contain comic-sticker"
-            />
-            <span>Карта</span>
-          </button>
-
-          <button
-            onClick={() => setShowBackpack(true)}
-            className={`relative rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
-              showBackpack
-                ? "comic-btn-gold -translate-y-1"
-                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
-            }`}
-          >
-            <img
-              src={getGameIcon("backpack")}
-              alt="Рюкзак"
-              className="w-7 h-7 object-contain comic-sticker"
-            />
-            <span>Рюкзак</span>
-            {totalItems > 0 && (
-              <span className="absolute -top-1.5 right-1 rounded-md bg-[#ef4459] border-2 border-[#07060b] px-1.5 text-[9px] font-mono-num font-black text-[#fff8f0] shadow-[2px_2px_0_#07060b]">
-                {totalItems}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setPhoneState({ app: "home" })}
-            className={`rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-display transition ${
-              phoneState
-                ? "comic-btn-mint -translate-y-1"
-                : "comic-btn bg-[#211d30] text-[#f5ebd4]"
-            }`}
-          >
-            <img
-              src={getGameIcon("phone")}
-              alt="Живофон"
-              className="w-7 h-7 object-contain comic-sticker"
-            />
-            <span>Живофон</span>
-          </button>
+      {/* Minimal 5-tab Mobile Bottom Navigation */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#100e17]/95 backdrop-blur-md border-t border-white/[0.08]">
+        <div className="max-w-lg mx-auto px-2 py-1.5 grid grid-cols-5 gap-1">
+          {(
+            [
+              {
+                key: "city",
+                label: "Город",
+                Icon: Home,
+                active:
+                  !showBackpack && !showTransit && !showHome && !phoneState && !localTarget && !plusTab,
+                badge: 0,
+                onClick: () => {
+                  setShowBackpack(false);
+                  setShowTransit(false);
+                  setShowHome(false);
+                  setPhoneState(null);
+                  setLocalTarget(null);
+                  setInspectTargetId(null);
+                  setPlusTab(null);
+                },
+              },
+              {
+                key: "map",
+                label: "Карта",
+                Icon: MapIcon,
+                active: showTransit,
+                badge: 0,
+                onClick: () => setShowTransit(true),
+              },
+              {
+                key: "plus",
+                label: "Плюс",
+                Icon: MessageCircle,
+                active: Boolean(plusTab),
+                badge: unreadChatCount + pendingTradesCount,
+                onClick: () => {
+                  setUnreadChatCount(0);
+                  setPlusTab("chat");
+                },
+              },
+              {
+                key: "bag",
+                label: "Рюкзак",
+                Icon: Backpack,
+                active: showBackpack,
+                badge: totalItems,
+                onClick: () => setShowBackpack(true),
+              },
+              {
+                key: "phone",
+                label: "Телефон",
+                Icon: Smartphone,
+                active: Boolean(phoneState),
+                badge: 0,
+                onClick: () => setPhoneState({ app: "home" }),
+              },
+            ] as const
+          ).map(({ key, label, Icon, active, badge, onClick }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={onClick}
+              className={`relative rounded-xl py-1.5 flex flex-col items-center justify-center gap-0.5 transition ${
+                active
+                  ? "text-[#ffbe3b] bg-[#ffbe3b]/10"
+                  : "text-[#a9a2b8] hover:text-[#f5ebd4]"
+              }`}
+            >
+              <Icon className="w-5 h-5" strokeWidth={active ? 2.4 : 1.9} />
+              <span className="text-[10px] font-medium leading-none">{label}</span>
+              {badge > 0 && (
+                <span
+                  className={`absolute top-0.5 right-[20%] min-w-[16px] h-4 rounded-full px-1 flex items-center justify-center text-[9px] font-mono-num font-bold leading-none ${
+                    key === "plus"
+                      ? "bg-[#ef4459] text-white"
+                      : "bg-white/15 text-[#f5ebd4]"
+                  }`}
+                >
+                  {badge > 99 ? "99+" : badge}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       </nav>
 
@@ -666,6 +736,7 @@ export function App() {
           inventory={inventory}
           liveChatEvent={lastChatMsg}
           onSync={syncActionResult}
+          onLightPlayerSync={lightPlayerSync}
           onInspectPlayer={(id) => {
             setPlusTab(null);
             setInspectTargetId(id);
@@ -734,9 +805,7 @@ export function App() {
           onEquipMask={async (key) => {
             try {
               const updated = await api.setMask(key);
-              setPlayer(updated);
-              pushNotices([key ? "Маска надета" : "Маска снята"]);
-              await loadPlayerData(updated.current_place);
+              lightPlayerSync(updated, [key ? "Маска надета" : "Маска снята"]);
             } catch (err) {
               pushNotices([err instanceof Error ? err.message : "Ошибка"]);
             }
@@ -794,9 +863,9 @@ export function App() {
           onSwitchMetroLine={async (idx) => {
             try {
               const updated = await api.switchMetroLine(idx);
-              setPlayer(updated);
-              pushNotices([`Пересадка на линию ${idx + 1}`]);
-              await loadPlayerData(updated.current_place);
+              lightPlayerSync(updated, [`Пересадка на линию ${idx + 1}`]);
+              const freshOpts = await api.getTravelOptions();
+              setTravelOptions(freshOpts);
             } catch (err) {
               pushNotices([err instanceof Error ? err.message : "Ошибка пересадки"]);
             }
@@ -1000,9 +1069,7 @@ export function App() {
           onUpdateProfile={async (payload) => {
             try {
               const updated = await api.updateProfile(payload);
-              setPlayer(updated);
-              pushNotices(["Профиль обновлён"]);
-              await loadPlayerData(updated.current_place);
+              lightPlayerSync(updated, ["Профиль обновлён"]);
             } catch (err) {
               pushNotices([err instanceof Error ? err.message : "Ошибка"]);
             }

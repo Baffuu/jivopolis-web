@@ -1163,3 +1163,49 @@ export interface MultiLeaderRow {
   metric_label: string;
   value: number;
 }
+
+export interface RumorPost {
+  id: number;
+  author_name: string;
+  author_race: string;
+  is_anonymous: boolean;
+  is_club: boolean;
+  user_id: number | null;
+  text: string;
+  likes_count: number;
+  liked_by_me: boolean;
+  created_at: string;
+}
+
+export interface CityPoll {
+  day_key: string;
+  question: string;
+  options: { idx: number; label: string; votes: number; pct: number }[];
+  my_vote: number | null;
+  total_votes: number;
+}
+
+export interface RumorsFeed {
+  poll: CityPoll;
+  posts: RumorPost[];
+}
+
+export interface TerminalState {
+  active: boolean;
+  free_available: boolean;
+  cost: number;
+  max_attempts: number;
+  history: { guess: string; marks: ("exact" | "near" | "miss")[] }[];
+  won?: boolean;
+  secret_revealed?: string | null;
+}
+
+export interface DailyCacheItem {
+  idx: number;
+  title: string;
+  clue: string;
+  reward_label: string;
+  found: boolean;
+  at_cache: boolean;
+  place_revealed: string | null;
+}

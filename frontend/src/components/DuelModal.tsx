@@ -95,29 +95,29 @@ export function DuelModal({
   const waitLeft = Math.max(0, 25 - duel.seconds_since_turn);
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/82 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="w-full max-w-lg max-h-[90vh] comic-panel modal-pop rounded-t-2xl sm:rounded-2xl flex flex-col overflow-hidden">
-        {/* Comic VS Header */}
-        <div className="flex items-center justify-between px-4 py-3.5 bg-[#120f1c] border-b-[2.5px] border-[#07060b]">
+    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
+        {/* Clean VS Header */}
+        <div className="flex items-center justify-between px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08]">
           <div className="flex items-center gap-3 min-w-0">
             <img
               src={getGameIcon("street_duel")}
               alt="Дуэль"
-              className="w-10 h-10 object-contain comic-sticker shrink-0"
+              className="w-9 h-9 object-contain shrink-0"
             />
             <div className="min-w-0">
-              <h2 className="font-display text-base sm:text-lg text-[#ffbe3b] truncate uppercase">
-                ДУЭЛЬ · «{duel.place}»
+              <h2 className="text-base font-semibold text-[#f5ebd4] truncate">
+                Дуэль · {duel.place}
               </h2>
-              <div className="text-[11px] font-mono-num font-bold text-[#54e3a7]">
-                {duel.stake > 0 ? `Банк: $${duel.stake * 2}` : "Товарищеский бой ($0)"}
-                {duel.status === "active" && ` · РАУНД ${duel.round_num}`}
+              <div className="text-[11px] font-mono-num text-[#54e3a7]">
+                {duel.stake > 0 ? `Банк: $${duel.stake * 2}` : "Товарищеский бой"}
+                {duel.status === "active" && ` · Раунд ${duel.round_num}`}
               </div>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="comic-btn h-9 w-9 rounded-xl bg-[#252136] flex items-center justify-center text-[#f5ebd4] shrink-0"
+            className="h-8 w-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-[#f5ebd4] shrink-0 transition"
           >
             <X className="w-4 h-4" />
           </button>

@@ -224,6 +224,7 @@ async def get_activities_status(db: AsyncSession, player: User) -> dict[str, Any
             "rob_bank": rem_sec("rob_bank"),
             "odd_job": rem_sec("odd_job"),
             "explore": rem_sec("explore"),
+            "encounter": rem_sec("encounter"),
             "arena": rem_sec("arena"),
             "pvp_attack": rem_sec("pvp_attack"),
         },
