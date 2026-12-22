@@ -1,13 +1,13 @@
 export const RACE_ART: Record<string, string> = {
-  "🐱": "/art/race-cat.jpg",
-  "🐶": "/art/race-dog.jpg",
-  "🦝": "/art/race-raccoon.jpg",
-  "🐸": "/art/race-frog.jpg",
-  "🦉": "/art/race-owl.jpg",
+  "🐱": "/art/race-cat.webp",
+  "🐶": "/art/race-dog.webp",
+  "🦝": "/art/race-raccoon.webp",
+  "🐸": "/art/race-frog.webp",
+  "🦉": "/art/race-owl.webp",
 };
 
 export function getRacePortrait(raceEmoji: string): string {
-  return RACE_ART[raceEmoji] ?? "/art/race-cat.jpg";
+  return RACE_ART[raceEmoji] ?? "/art/race-cat.webp";
 }
 
 export function getSceneArt(place: string): string {
@@ -44,7 +44,7 @@ export function getSceneArt(place: string): string {
     lower.includes("максиград") ||
     lower.includes("александровская")
   ) {
-    return "/art/scene-station.jpg";
+    return "/art/scene-station.webp";
   }
   if (
     lower.includes("горный") ||
@@ -53,10 +53,10 @@ export function getSceneArt(place: string): string {
     lower.includes("завод") ||
     lower.includes("глинянка")
   ) {
-    return "/art/scene-mine.jpg";
+    return "/art/scene-mine.webp";
   }
   if (lower.includes("морской") || lower.includes("ридиполь") || lower.includes("река")) {
-    return "/art/scene-sea.jpg";
+    return "/art/scene-sea.webp";
   }
   if (lower.includes("площадь максима")) {
     return "/art/scene-square.webp";
@@ -71,7 +71,7 @@ export function getSceneArt(place: string): string {
     lower.includes("шелби") ||
     lower.includes("жодино")
   ) {
-    return "/art/scene-mall.jpg";
+    return "/art/scene-mall.webp";
   }
   if (
     lower.includes("университет") ||
@@ -83,7 +83,7 @@ export function getSceneArt(place: string): string {
     lower.includes("фап") ||
     lower.includes("ратуша")
   ) {
-    return "/art/scene-uni.jpg";
+    return "/art/scene-uni.webp";
   }
   if (
     lower.includes("роща") ||
@@ -100,9 +100,9 @@ export function getSceneArt(place: string): string {
     lower.includes("зелёный луг") ||
     lower.includes("ботаническая")
   ) {
-    return "/art/scene-farm.jpg";
+    return "/art/scene-farm.webp";
   }
-  return "/art/scene-city.jpg";
+  return "/art/scene-city.webp";
 }
 
 export const SOULFUL_WHISPERS: string[] = [

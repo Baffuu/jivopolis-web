@@ -14,6 +14,7 @@ import {
   AchievementEntry,
   ActivitiesStatus,
   AuthMeResponse,
+  BootstrapResponse,
   ChatMsg,
   ClanSummary,
   CryptoOverviewEntry,
@@ -80,6 +81,29 @@ const RaidBossModal = lazy(() =>
   import("./components/RaidBossModal").then((m) => ({ default: m.RaidBossModal }))
 );
 
+const WORLD_META_CACHE_KEY = "jivopolis_world_meta_v1";
+
+function readCachedWorldMeta(expectedVersion?: string): WorldMeta | null {
+  try {
+    const raw = window.localStorage.getItem(WORLD_META_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { version?: string; data?: WorldMeta };
+    if (!parsed?.data) return null;
+    if (expectedVersion && parsed.version !== expectedVersion) return null;
+    return parsed.data;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedWorldMeta(version: string, data: WorldMeta): void {
+  try {
+    window.localStorage.setItem(WORLD_META_CACHE_KEY, JSON.stringify({ version, data }));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -143,13 +167,45 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [notices]);
 
-  // Realtime SSE stream + gentle 30s safety refresh for background stats.
+  // Realtime SSE stream + gentle 60s safety refresh for background stats.
   const currentPid = player?.telegram_id ?? null;
   const currentPidRef = useRef<number | null>(currentPid);
   currentPidRef.current = currentPid;
   const plusTabRef = useRef(plusTab);
   plusTabRef.current = plusTab;
-  const currentPlace = player?.current_place;
+
+  const applyBootstrap = useCallback((boot: BootstrapResponse) => {
+    setAuth({
+      registered: boot.registered,
+      telegram_id: boot.telegram_id,
+      telegram_name: boot.telegram_name,
+      player: boot.player,
+      bot_username: boot.bot_username,
+      is_admin: boot.is_admin,
+    });
+    if (!boot.registered || !boot.player) return;
+    currentPidRef.current = boot.player.telegram_id;
+    setPlayer(boot.player);
+    if (boot.world_state) setWorldState(boot.world_state);
+    if (boot.inventory) setInventory(boot.inventory);
+    if (boot.travel_options) setTravelOptions(boot.travel_options);
+    if (boot.nearby_players) setNearbyPlayers(boot.nearby_players);
+    if (boot.shops) setShops(boot.shops);
+    if (boot.activities_status) setActivitiesStatus(boot.activities_status);
+    if (boot.life_feed) setLifeFeed(boot.life_feed);
+    if (boot.local_clans) setLocalClans(boot.local_clans);
+    if (boot.duels) setDuelsFeed(boot.duels);
+    if (boot.story) setStory(boot.story);
+    if (boot.weekly_pass) setWeeklyPass(boot.weekly_pass);
+    if (boot.onboarding) setOnboarding(boot.onboarding);
+    if (boot.streak) setStreak(boot.streak);
+    if (boot.pet_badge !== undefined) setPetBadge(boot.pet_badge ?? null);
+    if (typeof boot.pending_trades_count === "number") {
+      setPendingTradesCount(boot.pending_trades_count);
+    }
+    if (boot.raid_boss) setRaidBoss(boot.raid_boss);
+  }, []);
+
   useRealtimeStream(Boolean(currentPid), (ev) => {
     const toastMsg =
       typeof ev.data?.toast === "string" && ev.data.toast.trim() ? ev.data.toast : null;
@@ -165,36 +221,20 @@ export function App() {
       if (plusTabRef.current !== "chat" && msg.user_id !== currentPidRef.current) {
         setUnreadChatCount((c) => Math.min(99, c + 1));
       }
-    } else if (ev.type === "social_update") {
-      void api.getProfile().then(setPlayer).catch(() => {});
-      void api.getLifeFeed().then(setLifeFeed).catch(() => {});
-      void api.getInventory().then(setInventory).catch(() => {});
-      void api
-        .getTrades()
-        .then((rows) => {
-          setPendingTradesCount(
-            rows.filter((t) => t.status === "pending" && t.receiver_id === currentPidRef.current).length
-          );
-        })
-        .catch(() => {});
-    } else if (ev.type === "chronicle_update" || ev.type === "clan_update") {
-      void api.getWorldState().then(setWorldState).catch(() => {});
-      void api.getLifeFeed().then(setLifeFeed).catch(() => {});
+    } else if (ev.type === "social_update" || ev.type === "chronicle_update" || ev.type === "clan_update") {
+      void api.bootstrap().then(applyBootstrap).catch(() => {});
     }
   });
   useEffect(() => {
     if (!currentPid) return;
     const pulseId = window.setInterval(() => {
       if (document.hidden) return;
-      void api.getWorldState().then(setWorldState).catch(() => {});
-      void api.getLifeFeed().then(setLifeFeed).catch(() => {});
-      void api.getNearbyPlayers().then(setNearbyPlayers).catch(() => {});
-      void api.getDuels().then(setDuelsFeed).catch(() => {});
-    }, 30000);
+      void api.bootstrap().then(applyBootstrap).catch(() => {});
+    }, 60000);
     return () => {
       window.clearInterval(pulseId);
     };
-  }, [currentPid, currentPlace]);
+  }, [currentPid, applyBootstrap]);
 
   // Live 1-second cooldown & prison timer tick so modal buttons never freeze
   useEffect(() => {
@@ -226,98 +266,65 @@ export function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  const loadPlayerData = useCallback(async (placeHint?: string) => {
-    const [
-      inv,
-      ach,
-      lb,
-      state,
-      opts,
-      nearby,
-      shopList,
-      oscarData,
-      marketData,
-      cryptoData,
-      actStatus,
-      feedData,
-      clansHere,
-      duelList,
-      storyData,
-      passData,
-      onboardData,
-      streakData,
-      petData,
-      tradesData,
-      raidData,
-    ] = await Promise.all([
-      api.getInventory(),
-      api.getAchievements(),
-      api.getLeaderboard(),
-      api.getWorldState(),
-      api.getTravelOptions(),
-      api.getNearbyPlayers(),
-      api.getShops(),
-      api.getOscar(),
-      api.getMarket(),
-      api.getCrypto(),
-      api.getActivitiesStatus(),
-      api.getLifeFeed(),
-      api.listClans(placeHint, undefined, true),
-      api.getDuels(),
-      api.getStory(),
-      api.getWeeklyPass().catch(() => null),
-      api.getOnboarding().catch(() => null),
-      api.getDailyStreak().catch(() => null),
-      api.getPet().catch(() => null),
-      api.getTrades().catch(() => null),
-      api.getRaidBoss().catch(() => null),
+  const refreshSecondaryData = useCallback(async (scope: "phone" | "oscar" | "market" | "all") => {
+    if (scope === "oscar") {
+      const data = await api.getOscar().catch(() => null);
+      if (data) setOscar(data);
+      return;
+    }
+    if (scope === "market") {
+      const data = await api.getMarket().catch(() => null);
+      if (data) setMarket(data);
+      return;
+    }
+    const [ach, lb, marketData, cryptoData] = await Promise.all([
+      api.getAchievements().catch(() => null),
+      api.getLeaderboard().catch(() => null),
+      api.getMarket().catch(() => null),
+      api.getCrypto().catch(() => null),
     ]);
-    setInventory(inv);
-    setAchievements(ach);
-    setLeaderboard(lb);
-    setWorldState(state);
-    setTravelOptions(opts);
-    setNearbyPlayers(nearby);
-    setShops(shopList);
-    setOscar(oscarData);
-    setMarket(marketData);
-    setCrypto(cryptoData);
-    setActivitiesStatus(actStatus);
-    setLifeFeed(feedData);
-    setLocalClans(clansHere.filter((c) => c.addon_location));
-    setDuelsFeed(duelList);
-    setStory(storyData);
-    if (passData) setWeeklyPass(passData);
-    if (onboardData) setOnboarding(onboardData);
-    if (streakData) setStreak(streakData);
-    if (petData) {
-      setPetBadge(
-        petData.owned && petData.emoji && petData.name
-          ? { emoji: petData.emoji, name: petData.name }
-          : null
-      );
+    if (ach) setAchievements(ach);
+    if (lb) setLeaderboard(lb);
+    if (marketData) setMarket(marketData);
+    if (cryptoData) setCrypto(cryptoData);
+    if (scope === "all") {
+      const osc = await api.getOscar().catch(() => null);
+      if (osc) setOscar(osc);
     }
-    if (tradesData) {
-      setPendingTradesCount(
-        tradesData.filter((t) => t.status === "pending" && t.receiver_id === currentPidRef.current).length
-      );
-    }
-    if (raidData) setRaidBoss(raidData);
   }, []);
+
+  const loadPlayerData = useCallback(async (_placeHint?: string) => {
+    const boot = await api.bootstrap();
+    applyBootstrap(boot);
+    if (localTarget) {
+      void refreshSecondaryData("oscar");
+    }
+    if (phoneState) {
+      void refreshSecondaryData("phone");
+    }
+  }, [applyBootstrap, localTarget, phoneState, refreshSecondaryData]);
 
   useEffect(() => {
     initTelegramApp();
     let cancelled = false;
     (async () => {
       try {
-        const [me, meta] = await Promise.all([api.authMe(), api.getWorldMeta()]);
+        const cachedMeta = readCachedWorldMeta();
+        if (cachedMeta) {
+          setWorldMeta(cachedMeta);
+        }
+        const boot = await api.bootstrap();
         if (cancelled) return;
-        setAuth(me);
-        setWorldMeta(meta);
-        if (me.registered && me.player) {
-          currentPidRef.current = me.player.telegram_id;
-          setPlayer(me.player);
-          await loadPlayerData(me.player.current_place);
+        applyBootstrap(boot);
+
+        const freshCached = readCachedWorldMeta(boot.meta_version);
+        if (freshCached) {
+          setWorldMeta(freshCached);
+        } else {
+          const meta = await api.getWorldMeta();
+          if (cancelled) return;
+          setWorldMeta(meta);
+          writeCachedWorldMeta(boot.meta_version, meta);
         }
       } catch (err) {
         if (!cancelled) {
@@ -332,7 +339,24 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [loadPlayerData]);
+  }, [applyBootstrap]);
+
+  useEffect(() => {
+    if (!currentPid) return;
+    if (phoneState) void refreshSecondaryData("phone");
+  }, [currentPid, phoneState, refreshSecondaryData]);
+
+  useEffect(() => {
+    if (!currentPid) return;
+    if (localTarget?.kind === "location" && localTarget.loc.key === "oscar_shop") {
+      void refreshSecondaryData("oscar");
+    }
+  }, [currentPid, localTarget, refreshSecondaryData]);
+
+  useEffect(() => {
+    if (!currentPid) return;
+    if (plusTab === "market") void refreshSecondaryData("market");
+  }, [currentPid, plusTab, refreshSecondaryData]);
 
   const lightPlayerSync = useCallback(
     (nextPlayer: Player, events: string[] = []) => {
@@ -344,21 +368,9 @@ export function App() {
   );
 
   const refreshStreetLight = useCallback(async () => {
-    const [inv, actStatus, feedData, passData, onboardData, streakData] = await Promise.all([
-      api.getInventory(),
-      api.getActivitiesStatus(),
-      api.getLifeFeed(),
-      api.getWeeklyPass().catch(() => null),
-      api.getOnboarding().catch(() => null),
-      api.getDailyStreak().catch(() => null),
-    ]);
-    setInventory(inv);
-    setActivitiesStatus(actStatus);
-    setLifeFeed(feedData);
-    if (passData) setWeeklyPass(passData);
-    if (onboardData) setOnboarding(onboardData);
-    if (streakData) setStreak(streakData);
-  }, []);
+    const boot = await api.bootstrap();
+    applyBootstrap(boot);
+  }, [applyBootstrap]);
 
   const syncActionResult = useCallback(
     async (res: { player: Player; events: string[] }) => {
@@ -623,7 +635,7 @@ export function App() {
       </main>
 
       {/* Minimal 5-tab Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#100e17]/95 backdrop-blur-md border-t border-white/[0.08]">
+      <nav className="fixed bottom-0 inset-x-0 z-30 bg-[#100e17]/97 border-t border-white/[0.08]">
         <div className="max-w-lg mx-auto px-2 py-1.5 grid grid-cols-5 gap-1">
           {(
             [
@@ -1145,11 +1157,9 @@ export function App() {
             setInspectTargetId(id);
           }}
           onRefreshAll={async () => {
-            const me = await api.authMe();
-            if (me.player) {
-              setPlayer(me.player);
-              await loadPlayerData(me.player.current_place);
-            }
+            const boot = await api.bootstrap();
+            applyBootstrap(boot);
+            if (phoneState) await refreshSecondaryData("phone");
           }}
         />
       )}

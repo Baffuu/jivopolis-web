@@ -68,6 +68,26 @@ export interface AuthMeResponse {
   is_admin?: boolean;
 }
 
+export interface BootstrapResponse extends AuthMeResponse {
+  meta_version: string;
+  world_state?: WorldState;
+  inventory?: InventoryEntry[];
+  travel_options?: TravelOptionsResponse;
+  nearby_players?: NearbyPlayer[];
+  shops?: ShopInfo[];
+  activities_status?: ActivitiesStatus;
+  life_feed?: LifeFeedResponse;
+  local_clans?: ClanSummary[];
+  duels?: DuelsFeed;
+  story?: StoryState;
+  weekly_pass?: WeeklyPassOverview;
+  onboarding?: OnboardingGuide;
+  streak?: DailyStreakInfo;
+  pet_badge?: { emoji: string; name: string } | null;
+  pending_trades_count?: number;
+  raid_boss?: RaidBossInfo;
+}
+
 export interface InventoryEntry {
   item_key: string;
   quantity: number;

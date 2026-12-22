@@ -83,7 +83,7 @@ export function getMaskAssetPath(maskKey: string | null): string | null {
   return `/art/masks/${maskKey}.webp`;
 }
 
-// Calibrated to the 5 illustrated 1024x1024 portraits in frontend/public/art/race-*.jpg
+// Calibrated to the 5 illustrated 1:1 portraits in frontend/public/art/race-*.webp
 export const RACE_ANCHORS: Record<string, RaceAnchors> = {
   "🐱": {
     head: {

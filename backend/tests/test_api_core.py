@@ -1576,3 +1576,57 @@ async def test_lottery_draw_radio_bounties_gear_and_express_race(
     assert "Лотереи 19:45" in script
     assert "Чёрном рынке +30%" in script
     assert "рейд-босс" in script or "бродит" in script
+
+
+@pytest.mark.asyncio
+async def test_bootstrap_etag_and_gzip_headers(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    """Ensure /api/world/meta supports ETag 304 + GZip and /api/bootstrap replaces 21 calls."""
+    client, _ = api_client
+    h = {"X-Dev-User-Id": "799001"}
+
+    # Unregistered bootstrap returns meta_version immediately
+    b0 = await client.get("/api/bootstrap", headers=h)
+    assert b0.status_code == 200
+    assert b0.json()["registered"] is False
+    meta_ver = b0.json()["meta_version"]
+    assert isinstance(meta_ver, str) and len(meta_ver) >= 8
+
+    # /api/world/meta returns ETag, Cache-Control, and gzip when requested
+    m1 = await client.get("/api/world/meta", headers={"Accept-Encoding": "gzip"})
+    assert m1.status_code == 200
+    assert m1.headers.get("etag") == f'"{meta_ver}"'
+    assert "max-age=" in (m1.headers.get("cache-control") or "")
+    assert m1.headers.get("content-encoding") == "gzip"
+
+    # Revalidation with matching ETag returns 304 Not Modified
+    m2 = await client.get("/api/world/meta", headers={"If-None-Match": f'"{meta_ver}"'})
+    assert m2.status_code == 304
+
+    # Registered bootstrap returns full main-screen payload in one round-trip
+    reg = await client.post("/api/auth/register", headers=h, json={"nickname": "Спидран", "race": "🐱"})
+    assert reg.status_code == 200
+    b1 = await client.get("/api/bootstrap", headers={**h, "Accept-Encoding": "gzip"})
+    assert b1.status_code == 200
+    body = b1.json()
+    assert body["registered"] is True
+    assert body["player"]["nickname"] == "Спидран"
+    for key in (
+        "world_state",
+        "inventory",
+        "travel_options",
+        "nearby_players",
+        "shops",
+        "activities_status",
+        "life_feed",
+        "local_clans",
+        "duels",
+        "story",
+        "weekly_pass",
+        "onboarding",
+        "streak",
+        "pending_trades_count",
+        "raid_boss",
+    ):
+        assert key in body, f"missing {key} in /api/bootstrap"

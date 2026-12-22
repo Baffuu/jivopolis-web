@@ -81,7 +81,7 @@ export function TopHud({
   const hpPct = Math.max(0, Math.min(100, player.health));
 
   return (
-    <header className="sticky top-0 z-30 bg-[#100e17]/92 backdrop-blur-md border-b border-white/[0.08]">
+    <header className="sticky top-0 z-30 bg-[#100e17]/97 border-b border-white/[0.08]">
       <div className="max-w-lg mx-auto px-4 py-2.5 space-y-2">
         <div className="flex items-center justify-between gap-3">
           {/* Minimal Player Identity */}

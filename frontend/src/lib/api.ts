@@ -12,6 +12,7 @@ import {
   AuthMeResponse,
   BlackMarketInfo,
   BlackjackState,
+  BootstrapResponse,
   BountyBoard,
   BusinessInfo,
   CareerInfo,
@@ -107,6 +108,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   authMe: () => request<AuthMeResponse>("/api/auth/me"),
+  bootstrap: () => request<BootstrapResponse>("/api/bootstrap"),
   register: (payload: { nickname?: string; race: string; inviter_id?: number }) =>
     request<Player>("/api/auth/register", {
       method: "POST",

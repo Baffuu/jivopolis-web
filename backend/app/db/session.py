@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator
 
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
     async_sessionmaker,
@@ -16,6 +17,23 @@ engine = create_async_engine(
     echo=settings.debug,
     future=True,
 )
+
+
+@event.listens_for(engine.sync_engine, "connect")
+def _configure_sqlite_pragmas(dbapi_conn: object, _conn_record: object) -> None:
+    if engine.dialect.name != "sqlite":
+        return
+    cursor = dbapi_conn.cursor()  # type: ignore[attr-defined]
+    try:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+        cursor.execute("PRAGMA busy_timeout=5000")
+        cursor.execute("PRAGMA temp_store=MEMORY")
+        cursor.execute("PRAGMA cache_size=-32000")
+        cursor.execute("PRAGMA mmap_size=134217728")
+        cursor.execute("PRAGMA foreign_keys=ON")
+    finally:
+        cursor.close()
 
 async_session_factory = async_sessionmaker(
     bind=engine,
@@ -101,3 +119,12 @@ async def init_db() -> None:
                 await conn.execute(
                     text("ALTER TABLE user_homes ADD COLUMN decor_json TEXT NOT NULL DEFAULT '[]'")
                 )
+
+            # Hot-path indexes for faster nearby, chronicle, and market queries
+            for idx_sql in (
+                "CREATE INDEX IF NOT EXISTS ix_users_current_place ON users (current_place)",
+                "CREATE INDEX IF NOT EXISTS ix_life_events_user_id_id ON life_events (user_id, id)",
+                "CREATE INDEX IF NOT EXISTS ix_market_listings_created_at ON market_listings (created_at)",
+                "CREATE INDEX IF NOT EXISTS ix_direct_trades_receiver_status ON direct_trades (receiver_id, status)",
+            ):
+                await conn.execute(text(idx_sql))

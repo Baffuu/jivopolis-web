@@ -201,6 +201,8 @@ export function SceneHub({
         <img
           src={sceneUrl}
           alt={player.current_place}
+          fetchPriority="high"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
         />
 
@@ -234,7 +236,7 @@ export function SceneHub({
         {/* Top Floating Pills */}
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className="rounded-full bg-black/45 backdrop-blur-md border border-white/15 px-2 py-1 text-[10px] font-medium text-[#f5ebd4]/90 shrink-0">
+            <span className="rounded-full bg-black/60 border border-white/15 px-2 py-1 text-[10px] font-medium text-[#f5ebd4]/90 shrink-0">
               {tod.label}
             </span>
             {home?.owned && home.at_home && (
@@ -250,7 +252,7 @@ export function SceneHub({
               <button
                 type="button"
                 onClick={onOpenRadio}
-                className="max-w-[215px] rounded-full bg-black/50 backdrop-blur-md border border-white/15 px-2.5 py-1 flex items-center gap-1.5 text-[10px] text-[#f5ebd4] hover:border-[#ffbe3b]/50 transition"
+                className="max-w-[215px] rounded-full bg-black/65 border border-white/15 px-2.5 py-1 flex items-center gap-1.5 text-[10px] text-[#f5ebd4] hover:border-[#ffbe3b]/50 transition"
                 title={weatherRisk.hint ?? activeEv?.short_desc}
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-[#ffbe3b] shrink-0" />
@@ -269,7 +271,7 @@ export function SceneHub({
               <button
                 type="button"
                 onClick={() => onInspectPlayer(nearbyPlayers[0].telegram_id)}
-                className="rounded-full bg-black/50 backdrop-blur-md border border-white/15 px-2.5 py-1 flex items-center gap-1 text-[11px] font-medium text-[#f5ebd4]"
+                className="rounded-full bg-black/65 border border-white/15 px-2.5 py-1 flex items-center gap-1 text-[11px] font-medium text-[#f5ebd4]"
               >
                 <Users className="w-3 h-3 text-[#ffbe3b]" />
                 <span>{nearbyPlayers.length}</span>
@@ -278,7 +280,7 @@ export function SceneHub({
             <button
               type="button"
               onClick={onOpenRadio}
-              className="h-7 w-7 rounded-full bg-black/50 backdrop-blur-md border border-white/15 flex items-center justify-center text-[#f5ebd4] hover:text-[#ffbe3b] transition"
+              className="h-7 w-7 rounded-full bg-black/65 border border-white/15 flex items-center justify-center text-[#f5ebd4] hover:text-[#ffbe3b] transition"
               title="Радио 71.0 FM"
             >
               <Radio className="w-3.5 h-3.5" />
@@ -329,7 +331,7 @@ export function SceneHub({
               <button
                 type="button"
                 onClick={onOpenTransit}
-                className="rounded-2xl bg-black/50 hover:bg-black/65 backdrop-blur-md border border-white/20 text-[#f5ebd4] py-3 px-4 flex items-center justify-center gap-2 text-sm font-semibold active:scale-[0.985] transition"
+                className="rounded-2xl bg-black/65 hover:bg-black/75 border border-white/20 text-[#f5ebd4] py-3 px-4 flex items-center justify-center gap-2 text-sm font-semibold active:scale-[0.985] transition"
               >
                 <Compass className="w-4 h-4 text-[#54e3a7] shrink-0" />
                 <span>Ехать</span>
@@ -528,6 +530,8 @@ export function SceneHub({
                     <img
                       src={getLocationSticker(loc.key)}
                       alt=""
+                      loading="lazy"
+                      decoding="async"
                       className="w-7 h-7 object-contain"
                     />
                   </span>
@@ -559,6 +563,8 @@ export function SceneHub({
                   <img
                     src={getShopSticker(shop.key)}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="w-7 h-7 object-contain"
                   />
                 </span>
@@ -588,6 +594,8 @@ export function SceneHub({
                   <img
                     src={getGameIcon("clan_hq")}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="w-7 h-7 object-contain"
                   />
                 </span>

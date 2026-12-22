@@ -11,14 +11,17 @@ from aiogram.enums import ParseMode
 from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .api.routes import (
     activities,
     admin,
     auth,
+    bootstrap,
     clans,
     club,
     content,
@@ -123,6 +126,56 @@ async def lifespan(app_instance: FastAPI) -> AsyncGenerator[None, None]:
             await bot.session.close()
 
 
+class _SmartGZipMiddleware:
+    """Apply GZip compression to JSON/HTML/JS/CSS while bypassing SSE streams and MP3 audio."""
+
+    def __init__(self, app: ASGIApp, minimum_size: int = 500) -> None:
+        self.app = app
+        self.gzip = GZipMiddleware(app, minimum_size=minimum_size)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            path = scope.get("path", "")
+            if path.startswith("/api/events/stream") or path.startswith("/api/world/radio/audio"):
+                await self.app(scope, receive, send)
+                return
+        await self.gzip(scope, receive, send)
+
+
+class _CacheControlMiddleware:
+    """Set aggressive caching for hashed bundles and art assets; no-cache for SPA shell."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        cache_header: bytes | None = None
+        if path.startswith("/assets/"):
+            cache_header = b"public, max-age=31536000, immutable"
+        elif path.startswith("/art/"):
+            cache_header = b"public, max-age=604800, stale-while-revalidate=86400"
+        elif not path.startswith("/api/") and not path.startswith("/health"):
+            cache_header = b"no-cache"
+
+        if cache_header is None:
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_cache(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or [])
+                if not any(k.lower() == b"cache-control" for k, _ in headers):
+                    headers.append((b"cache-control", cache_header))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_cache)
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
@@ -145,8 +198,11 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(_CacheControlMiddleware)
+    app.add_middleware(_SmartGZipMiddleware, minimum_size=500)
 
     app.include_router(auth.router, prefix="/api")
+    app.include_router(bootstrap.router, prefix="/api")
     app.include_router(player.router, prefix="/api")
     app.include_router(travel.router, prefix="/api")
     app.include_router(economy.router, prefix="/api")

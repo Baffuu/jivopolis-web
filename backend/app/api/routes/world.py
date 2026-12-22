@@ -1,9 +1,11 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
+import hashlib
+import json
 import os
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,31 +49,56 @@ async def _warm_radio_audio(tts_script: str) -> None:
         pass
 
 
+_WORLD_META_CACHE: tuple[bytes, str] | None = None
+
+
+def _build_world_meta_cached() -> tuple[bytes, str]:
+    global _WORLD_META_CACHE
+    if _WORLD_META_CACHE is None:
+        payload = {
+            "races": [r.model_dump() for r in RACES.values()],
+            "items": {k: v.model_dump() for k, v in ITEMS.items()},
+            "resources": {k: v.model_dump() for k, v in RESOURCES.items()},
+            "achievements": {k: v.model_dump() for k, v in ACHIEVEMENTS.items()},
+            "locations": [loc.model_dump() for loc in LOCATIONS],
+            "metro_lines": [
+                {"index": i, "name": METRO_LINE_NAMES[i], "stations": line}
+                for i, line in enumerate(METRO_LINES)
+            ],
+            "city_stations": CITY_STATIONS,
+            "regtrain_stations": REGTRAIN_STATIONS,
+            "village_bus_stations": VILLAGE_BUS_STATIONS,
+            "autostations": AUTOSTATIONS,
+            "express_train_stations": EXPRESS_TRAIN_STATIONS,
+            "tram_route": TRAM_ROUTE,
+            "walk_links": [w.model_dump() for w in WALK_LINKS],
+            "transport_costs": TRANSPORT_COSTS,
+            "transport_intervals": TRANSPORT_INTERVALS,
+            "level_thresholds": LEVEL_THRESHOLDS,
+            "level_descriptions": LEVEL_DESCRIPTIONS,
+        }
+        raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        etag = hashlib.sha1(raw).hexdigest()[:12]
+        _WORLD_META_CACHE = (raw, etag)
+    return _WORLD_META_CACHE
+
+
+def get_world_meta_version() -> str:
+    return _build_world_meta_cached()[1]
+
+
 @router.get("/meta")
-async def get_world_meta() -> dict:
-    """Static game registries for the Mini App client."""
-    return {
-        "races": [r.model_dump() for r in RACES.values()],
-        "items": {k: v.model_dump() for k, v in ITEMS.items()},
-        "resources": {k: v.model_dump() for k, v in RESOURCES.items()},
-        "achievements": {k: v.model_dump() for k, v in ACHIEVEMENTS.items()},
-        "locations": [loc.model_dump() for loc in LOCATIONS],
-        "metro_lines": [
-            {"index": i, "name": METRO_LINE_NAMES[i], "stations": line}
-            for i, line in enumerate(METRO_LINES)
-        ],
-        "city_stations": CITY_STATIONS,
-        "regtrain_stations": REGTRAIN_STATIONS,
-        "village_bus_stations": VILLAGE_BUS_STATIONS,
-        "autostations": AUTOSTATIONS,
-        "express_train_stations": EXPRESS_TRAIN_STATIONS,
-        "tram_route": TRAM_ROUTE,
-        "walk_links": [w.model_dump() for w in WALK_LINKS],
-        "transport_costs": TRANSPORT_COSTS,
-        "transport_intervals": TRANSPORT_INTERVALS,
-        "level_thresholds": LEVEL_THRESHOLDS,
-        "level_descriptions": LEVEL_DESCRIPTIONS,
+async def get_world_meta(request: Request) -> Response:
+    """Static game registries for the Mini App client (pre-serialized + ETag cached)."""
+    raw, etag = _build_world_meta_cached()
+    quoted = f'"{etag}"'
+    headers = {
+        "ETag": quoted,
+        "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
     }
+    if request.headers.get("if-none-match") == quoted:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    return Response(content=raw, media_type="application/json", headers=headers)
 
 
 @router.get("/state")

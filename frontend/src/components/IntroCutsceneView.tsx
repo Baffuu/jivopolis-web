@@ -252,9 +252,9 @@ export function IntroCutsceneView({
   };
 
   const scenesArt = [
-    { src: "/art/scene-station.jpg", pos: "50% 42%" },
+    { src: "/art/scene-station.webp", pos: "50% 42%" },
     { src: getRaceCutsceneArt(player.race), pos: mood.artFocus },
-    { src: "/art/scene-city.jpg", pos: "50% 45%" },
+    { src: "/art/scene-city.webp", pos: "50% 45%" },
   ];
 
   return (
