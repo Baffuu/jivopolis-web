@@ -1410,3 +1410,95 @@ async def test_fun_rumors_poll_terminal_caches_and_24_encounters(
     # 4. Activities status exposes 'encounter' cooldown key
     act = await client.get("/api/activities/status", headers=h1)
     assert act.status_code == 200 and "encounter" in act.json()["cooldowns"]
+
+
+@pytest.mark.asyncio
+async def test_mega_pack_raid_bm_blackjack_memory_career_garden_lottery_arc3(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from datetime import datetime, timedelta, timezone
+    from backend.app.db.models import User, UserGarden, UserStoryState
+    from backend.app.services.user_service import add_inventory_item
+
+    client, session_factory = api_client
+    h = {"X-Dev-User-Id": "780001"}
+    await client.post("/api/auth/register", headers=h, json={"nickname": "Рейдер", "race": "🐱"})
+    async with session_factory() as db:
+        u = await db.get(User, 780001)
+        assert u is not None
+        u.balance = 1500
+        u.story_ending_key = "people"
+        db.add(UserStoryState(user_id=780001, current_step_key="epilogue", tokens_found=5, ending_key="people"))
+        await db.commit()
+
+    # 1. Co-op Raid Boss
+    rb = await client.get("/api/mega/raid", headers=h)
+    assert rb.status_code == 200 and rb.json()["hp"] > 0
+    atk = await client.post("/api/mega/raid/attack", headers=h, json={"move": "heavy"})
+    assert atk.status_code == 200 and atk.json()["raid"]["my_damage"] > 0
+
+    # 2. Rotating Black Market buy + hot demand sell
+    bm = await client.get("/api/mega/black-market", headers=h)
+    assert bm.status_code == 200 and len(bm.json()["deals"]) == 3
+    bb = await client.post("/api/mega/black-market/buy/0", headers=h)
+    assert bb.status_code == 200 and bb.json()["market"]["deals"][0]["bought"] is True
+    hot_key = bm.json()["hot_demand"]["item_key"]
+    async with session_factory() as db:
+        await add_inventory_item(db, 780001, hot_key, 2)
+        await db.commit()
+    bs = await client.post("/api/mega/black-market/sell-hot", headers=h, json={"qty": 1})
+    assert bs.status_code == 200
+
+    # 3. Blackjack 21
+    bjs = await client.post("/api/mega/blackjack/start", headers=h, json={"stake": 20})
+    assert bjs.status_code == 200
+    if bjs.json()["state"]["active"]:
+        bja = await client.post("/api/mega/blackjack/action", headers=h, json={"action": "stand"})
+        assert bja.status_code == 200 and bja.json()["state"]["active"] is False
+
+    # 4. Archive Memory (free today)
+    ms = await client.post("/api/mega/memory/start", headers=h)
+    assert ms.status_code == 200 and len(ms.json()["state"]["tiles"]) == 12
+    mf = await client.post("/api/mega/memory/flip", headers=h, json={"idx": 0})
+    assert mf.status_code == 200 and mf.json()["state"]["flips"] == 1
+
+    # 5. Careers & Professions
+    cs = await client.post("/api/mega/career/select", headers=h, json={"career_key": "guard"})
+    assert cs.status_code == 200 and cs.json()["career"]["level"] == 1
+    sh = await client.post("/api/mega/career/shift", headers=h)
+    assert sh.status_code == 200 and sh.json()["career"]["shifts_done"] == 1
+
+    # 6. Home Garden & Buff Meal
+    gp = await client.post("/api/mega/garden/plant", headers=h, json={"bed_idx": 0, "crop_key": "mint"})
+    assert gp.status_code == 200 and gp.json()["garden"]["beds"][0]["empty"] is False
+    async with session_factory() as db:
+        g = await db.get(UserGarden, 780001)
+        assert g is not None
+        g.beds_json = [{"crop_key": "mint", "ready_at": (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()}, {}, {}]
+        await db.commit()
+    gh = await client.post("/api/mega/garden/harvest", headers=h, json={"idx": 0})
+    assert gh.status_code == 200 and gh.json()["garden"]["crops"]["mint"] >= 1
+    gb = await client.post("/api/mega/garden/brew", headers=h, json={"meal_key": "xp_10"})
+    assert gb.status_code == 200 and gb.json()["player"]["active_buff_key"] == "xp_10"
+
+    # 7. City Lottery 19:45
+    lb = await client.post("/api/mega/lottery/buy", headers=h)
+    assert lb.status_code == 200 and lb.json()["lottery"]["my_tickets"] == 1
+
+    # 8. Story Arc 3 ('Последний Рейс 71.0 FM', 5 chapters -> title 'radio_keeper')
+    for place, step, ch in (
+        ("Площадь Максима", "fm_1_tomorrow_news", "record_clip"),
+        ("Университет", "fm_2_square_echo", "borrow_ledger"),
+        ("Вокзальная", "fm_3_dispatcher_tape", "laugh_together"),
+        ("Первоапрельская", "fm_4_antenna_vault", "keep_easter"),
+        ("Первоапрельская", "fm_5_final_broadcast", "warm_outro"),
+    ):
+        async with session_factory() as db:
+            u2 = await db.get(User, 780001)
+            assert u2 is not None
+            u2.current_place = place
+            await db.commit()
+        r3 = await client.post("/api/mega/arc3/advance", headers=h, json={"step_key": step, "choice_id": ch})
+        assert r3.status_code == 200
+    assert r3.json()["arc3"]["is_finished"] is True
+    assert r3.json()["player"]["title_key"] == "radio_keeper"

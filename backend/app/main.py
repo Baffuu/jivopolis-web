@@ -27,6 +27,7 @@ from .api.routes import (
     expansion,
     fun,
     life,
+    mega,
     player,
     social,
     story,
@@ -158,6 +159,7 @@ def create_app() -> FastAPI:
     app.include_router(content.router, prefix="/api")
     app.include_router(club.router, prefix="/api")
     app.include_router(fun.router, prefix="/api")
+    app.include_router(mega.router, prefix="/api")
     app.include_router(expansion.router, prefix="/api")
     app.include_router(events.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")

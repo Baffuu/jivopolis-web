@@ -89,6 +89,9 @@ class PlayerResponse(BaseModel):
     pass_1945_active: bool = False
     pass_1945_until: datetime | None = None
     login_streak: int = 0
+    active_buff_key: str | None = None
+    active_buff_label: str | None = None
+    active_buff_until: datetime | None = None
     is_admin: bool = False
 
 

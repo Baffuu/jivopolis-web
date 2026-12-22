@@ -95,6 +95,10 @@ class User(Base):
     )
     login_streak: Mapped[int] = mapped_column(Integer, default=0)
     last_checkin_day: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    active_buff_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    active_buff_until: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     duel_wins: Mapped[int] = mapped_column(Integer, default=0)
     duel_losses: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -742,6 +746,69 @@ class CityPollVote(Base):
         BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
     )
     option_idx: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class CityRaidBoss(Base):
+    """Daily cooperative server-wide raid boss."""
+
+    __tablename__ = "city_raid_bosses"
+
+    day_key: Mapped[str] = mapped_column(String(16), primary_key=True)
+    boss_key: Mapped[str] = mapped_column(String(32))
+    name: Mapped[str] = mapped_column(String(80))
+    emoji: Mapped[str] = mapped_column(String(16))
+    place: Mapped[str] = mapped_column(String(64))
+    hp: Mapped[int] = mapped_column(Integer, default=1200)
+    max_hp: Mapped[int] = mapped_column(Integer, default=1200)
+    defeated: Mapped[bool] = mapped_column(Boolean, default=False)
+    rewards_paid: Mapped[bool] = mapped_column(Boolean, default=False)
+    damage_json: Mapped[dict[str, dict[str, Any]]] = mapped_column(JSON, default=dict)
+    log_json: Mapped[list[str]] = mapped_column(JSON, default=list)
+
+
+class UserCareer(Base):
+    """Player chosen profession with levels 1..5 and shift progression."""
+
+    __tablename__ = "user_careers"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), primary_key=True
+    )
+    career_key: Mapped[str] = mapped_column(String(32))
+    xp: Mapped[int] = mapped_column(Integer, default=0)
+    level: Mapped[int] = mapped_column(Integer, default=1)
+    shifts_done: Mapped[int] = mapped_column(Integer, default=0)
+    last_shift_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+
+class UserGarden(Base):
+    """Three home garden beds for growing crops and brewing buff meals."""
+
+    __tablename__ = "user_gardens"
+
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), primary_key=True
+    )
+    beds_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    crops_json: Mapped[dict[str, int]] = mapped_column(JSON, default=dict)
+
+
+class LotteryTicket(Base):
+    """Shared daily City Lottery 19:45 ticket pool."""
+
+    __tablename__ = "lottery_tickets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    day_key: Mapped[str] = mapped_column(String(16), index=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    nickname: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )

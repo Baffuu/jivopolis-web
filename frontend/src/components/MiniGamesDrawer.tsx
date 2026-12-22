@@ -1,18 +1,20 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Dices, MapPin, Pickaxe, Store, Terminal, X } from "lucide-react";
+import { Brain, CheckCircle2, Dices, MapPin, Pickaxe, Spade, Store, Terminal, X } from "lucide-react";
 import { api } from "../lib/api";
 import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 import {
+  BlackjackState,
   BusinessInfo,
   DailyCacheItem,
   DiceGameState,
+  MemoryState,
   MineGridState,
   Player,
   TerminalState,
 } from "../types/game";
 
-export type LeisureTab = "dice" | "mine" | "terminal" | "caches" | "kiosk";
+export type LeisureTab = "dice" | "mine" | "terminal" | "blackjack" | "memory" | "caches" | "kiosk";
 
 interface Props {
   initialTab?: LeisureTab;
@@ -44,6 +46,8 @@ export function MiniGamesModal({
   const [mine, setMine] = useState<MineGridState | null>(null);
   const [biz, setBiz] = useState<BusinessInfo | null>(null);
   const [terminal, setTerminal] = useState<TerminalState | null>(null);
+  const [bj, setBj] = useState<BlackjackState | null>(null);
+  const [mem, setMem] = useState<MemoryState | null>(null);
   const [codeDraft, setCodeDraft] = useState("");
   const [caches, setCaches] = useState<DailyCacheItem[]>([]);
   const [stake, setStake] = useState<20 | 50 | 100>(20);
@@ -54,6 +58,8 @@ export function MiniGamesModal({
     void api.getMineGrid().then(setMine).catch(() => {});
     void api.getBusiness().then(setBiz).catch(() => {});
     void api.getTerminal().then(setTerminal).catch(() => {});
+    void api.getBlackjack().then(setBj).catch(() => {});
+    void api.getMemory().then(setMem).catch(() => {});
     void api.getCaches().then(setCaches).catch(() => {});
   }, []);
 
@@ -94,10 +100,12 @@ export function MiniGamesModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-5 gap-1 px-2.5 pt-1.5 bg-[#100e17] border-b border-white/[0.08]">
+        <div className="flex gap-1 overflow-x-auto no-scrollbar px-2.5 pt-1.5 bg-[#100e17] border-b border-white/[0.08]">
           {(
             [
               { id: "dice", label: "Кости", Icon: Dices },
+              { id: "blackjack", label: "21", Icon: Spade },
+              { id: "memory", label: "Мемори", Icon: Brain },
               { id: "mine", label: "Шахта", Icon: Pickaxe },
               { id: "terminal", label: "Код", Icon: Terminal },
               { id: "caches", label: "Тайник", Icon: MapPin },
@@ -108,7 +116,7 @@ export function MiniGamesModal({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`pb-2 pt-1.5 text-[10px] font-medium flex flex-col items-center gap-1 border-b-2 transition ${
+              className={`shrink-0 px-2.5 pb-2 pt-1.5 text-[10px] font-medium flex flex-col items-center gap-1 border-b-2 transition ${
                 tab === id
                   ? "border-[#ffbe3b] text-[#ffcf56]"
                   : "border-transparent text-[#a9a2b8] hover:text-[#f5ebd4]"
@@ -121,6 +129,107 @@ export function MiniGamesModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#14111e]">
+          {tab === "blackjack" && (
+            <div className="space-y-3">
+              <div className="soft-card rounded-2xl p-3.5 space-y-1">
+                <div className="text-xs font-semibold text-[#ffcf56]">21 у Енота (Блэкджек)</div>
+                <p className="text-[11px] text-[#a9a2b8]">Наберите ближе к 21, чем дилер. Натуральный блэкджек платит ×2.5!</p>
+              </div>
+              {bj && (bj.player_cards?.length ?? 0) > 0 && (
+                <div className="soft-card rounded-2xl p-4 space-y-3">
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-[#a9a2b8]">
+                      Дилер {bj.dealer_total != null ? `(${bj.dealer_total})` : ""}
+                    </div>
+                    <div className="flex gap-2">
+                      {(bj.dealer_cards ?? []).map((c, i) => (
+                        <span key={i} className="h-12 w-10 rounded-xl bg-[#f5ebd4] text-[#0c0a12] font-mono-num font-bold text-sm flex items-center justify-center">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] text-[#54e3a7]">
+                      Вы ({bj.player_total ?? 0}) · Ставка ${bj.stake ?? stake}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(bj.player_cards ?? []).map((c, i) => (
+                        <span key={i} className="h-12 w-10 rounded-xl bg-[#ffcf56] text-[#0c0a12] font-mono-num font-bold text-sm flex items-center justify-center">
+                          {c}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {bj.result && (
+                    <div className="text-xs font-semibold text-[#ffcf56]">{bj.result}</div>
+                  )}
+                </div>
+              )}
+              {bj?.active ? (
+                <div className="grid grid-cols-3 gap-2">
+                  <button type="button" disabled={busy} onClick={() => void run(async () => { const r = await api.actionBlackjack("hit"); setBj(r.state); await onSync(r); })} className="rounded-xl bg-[#36c98e] text-[#07120d] py-2.5 text-xs font-bold">Ещё</button>
+                  <button type="button" disabled={busy} onClick={() => void run(async () => { const r = await api.actionBlackjack("stand"); setBj(r.state); await onSync(r); })} className="rounded-xl bg-[#ffbe3b] text-[#0c0a12] py-2.5 text-xs font-bold">Хватит</button>
+                  <button type="button" disabled={busy || (bj.player_cards?.length ?? 0) !== 2 || player.balance < (bj.stake ?? 20)} onClick={() => void run(async () => { const r = await api.actionBlackjack("double"); setBj(r.state); await onSync(r); })} className="rounded-xl bg-white/10 text-[#f5ebd4] py-2.5 text-xs font-bold disabled:opacity-35">×2</button>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    {([20, 50, 100] as const).map((s) => (
+                      <button key={s} type="button" onClick={() => setStake(s)} className={`rounded-xl py-2 text-xs font-mono-num font-bold border ${stake === s ? "bg-[#ffbe3b] text-[#0c0a12] border-[#ffbe3b]" : "bg-white/[0.04] text-[#f5ebd4] border-white/10"}`}>
+                        ${s}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" disabled={busy || player.balance < stake} onClick={() => void run(async () => { const r = await api.startBlackjack(stake); setBj(r.state); await onSync(r); })} className="w-full rounded-xl bg-[#ffbe3b] text-[#0c0a12] py-2.5 text-xs font-bold disabled:opacity-35">
+                    Сдать карты (${stake})
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tab === "memory" && (
+            <div className="space-y-3">
+              <div className="soft-card rounded-2xl p-3.5 space-y-1">
+                <div className="text-xs font-semibold text-[#54e3a7]">Архивное Мемори (6 пар)</div>
+                <p className="text-[11px] text-[#a9a2b8]">Откройте все пары. Уложитесь в 18 ходов — получите +$120 и жетон метро!</p>
+              </div>
+              {mem?.tiles?.length ? (
+                <>
+                  <div className="flex justify-between text-[11px] text-[#a9a2b8] px-1">
+                    <span>Ходов: <b className="font-mono-num text-[#f5ebd4]">{mem.flips ?? 0}</b></span>
+                    {mem.won && <span className="text-[#54e3a7] font-semibold">Победа!</span>}
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {mem.tiles.map((t) => (
+                      <button
+                        key={t.idx}
+                        type="button"
+                        disabled={busy || !mem.active || t.matched}
+                        onClick={() => void run(async () => { const r = await api.flipMemory(t.idx); setMem(r.state); if (r.state.won) playSfx("win"); await onSync(r); })}
+                        className={`h-16 rounded-2xl border text-2xl flex items-center justify-center transition ${
+                          t.matched
+                            ? "bg-[#36c98e]/20 border-[#36c98e]/50"
+                            : t.emoji
+                            ? "bg-[#ffbe3b]/20 border-[#ffbe3b]/60"
+                            : "bg-white/[0.05] border-white/10 hover:border-white/25"
+                        }`}
+                      >
+                        {t.emoji ?? "✦"}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : null}
+              {!mem?.active && (
+                <button type="button" disabled={busy || (!mem?.free_available && player.balance < (mem?.cost ?? 10))} onClick={() => void run(async () => { const r = await api.startMemory(); setMem(r.state); await onSync(r); })} className="w-full rounded-xl bg-[#ffbe3b] text-[#0c0a12] py-2.5 text-xs font-bold disabled:opacity-35">
+                  {mem?.free_available ? "Начать бесплатно сегодня" : `Играть ($${mem?.cost ?? 10})`}
+                </button>
+              )}
+            </div>
+          )}
+
           {tab === "terminal" && (
             <div className="space-y-3">
               <div className="soft-card rounded-2xl p-3.5 space-y-1">

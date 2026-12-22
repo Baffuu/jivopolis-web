@@ -27,6 +27,7 @@ import {
   OnboardingGuide,
   OscarOverview,
   Player,
+  RaidBossInfo,
   ShopInfo,
   StoryState,
   StreetEncounter,
@@ -75,6 +76,9 @@ const MiniGamesModal = lazy(() =>
 const CityLifePlusModal = lazy(() =>
   import("./components/CityLifePlusModal").then((m) => ({ default: m.CityLifePlusModal }))
 );
+const RaidBossModal = lazy(() =>
+  import("./components/RaidBossModal").then((m) => ({ default: m.RaidBossModal }))
+);
 
 export function App() {
   const [loading, setLoading] = useState(true);
@@ -105,9 +109,11 @@ export function App() {
   const [petBadge, setPetBadge] = useState<{ emoji: string; name: string } | null>(null);
   const [pendingTradesCount, setPendingTradesCount] = useState(0);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [raidBoss, setRaidBoss] = useState<RaidBossInfo | null>(null);
+  const [showRaidModal, setShowRaidModal] = useState(false);
   const [activeEncounter, setActiveEncounter] = useState<StreetEncounter | null>(null);
-  const [miniGamesTab, setMiniGamesTab] = useState<"dice" | "mine" | "terminal" | "caches" | "kiosk" | null>(null);
-  const [plusTab, setPlusTab] = useState<"chat" | "friends" | "pet" | "garage" | "collection" | "club" | null>(null);
+  const [miniGamesTab, setMiniGamesTab] = useState<"dice" | "mine" | "terminal" | "blackjack" | "memory" | "caches" | "kiosk" | null>(null);
+  const [plusTab, setPlusTab] = useState<"chat" | "friends" | "pet" | "garage" | "market" | "career" | "collection" | "club" | null>(null);
   const [lastChatMsg, setLastChatMsg] = useState<ChatMsg | null>(null);
   const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
 
@@ -242,6 +248,7 @@ export function App() {
       streakData,
       petData,
       tradesData,
+      raidData,
     ] = await Promise.all([
       api.getInventory(),
       api.getAchievements(),
@@ -263,6 +270,7 @@ export function App() {
       api.getDailyStreak().catch(() => null),
       api.getPet().catch(() => null),
       api.getTrades().catch(() => null),
+      api.getRaidBoss().catch(() => null),
     ]);
     setInventory(inv);
     setAchievements(ach);
@@ -294,6 +302,7 @@ export function App() {
         tradesData.filter((t) => t.status === "pending" && t.receiver_id === currentPidRef.current).length
       );
     }
+    if (raidData) setRaidBoss(raidData);
   }, []);
 
   useEffect(() => {
@@ -505,6 +514,7 @@ export function App() {
           lifeFeed={lifeFeed}
           story={story}
           activeDuel={duelsFeed.active}
+          raidBoss={raidBoss}
           weeklyPass={weeklyPass}
           onboarding={onboarding}
           streak={streak}
@@ -518,6 +528,7 @@ export function App() {
           onOpenRadio={() => setPhoneState({ app: "radio" })}
           onOpenStory={() => setShowStory(true)}
           onOpenDuel={() => setShowDuelModal(true)}
+          onOpenRaid={() => setShowRaidModal(true)}
           onOpenEncounter={async () => {
             try {
               const res = await api.startEncounter();
@@ -719,6 +730,17 @@ export function App() {
         />
       )}
 
+      {showRaidModal && raidBoss && (
+        <RaidBossModal
+          player={player}
+          raid={raidBoss}
+          onUpdateRaid={setRaidBoss}
+          onSync={(res) => lightPlayerSync(res.player, res.events)}
+          onNotify={(msg) => pushNotices([msg])}
+          onClose={() => setShowRaidModal(false)}
+        />
+      )}
+
       {miniGamesTab && (
         <MiniGamesModal
           initialTab={miniGamesTab}
@@ -900,6 +922,8 @@ export function App() {
           onBuyDecor={async (decorKey, mode) => {
             await withAction(() => api.buyHomeDecor(decorKey, mode));
           }}
+          onLightPlayerSync={lightPlayerSync}
+          onNotify={(msg) => pushNotices([msg])}
         />
       )}
 

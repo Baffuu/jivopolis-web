@@ -1,7 +1,9 @@
-import { useState } from "react";
-import { BedDouble, ChefHat, Hammer, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BedDouble, ChefHat, Hammer, Sparkles, Sprout, X } from "lucide-react";
+import { api } from "../lib/api";
 import { getGameIcon } from "../lib/art";
-import { HomeInfo, Player } from "../types/game";
+import { GardenInfo, HomeInfo, Player } from "../types/game";
+import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 
 interface Props {
@@ -12,6 +14,8 @@ interface Props {
   onRestHome: () => Promise<void>;
   onCookHome: (recipeKey: string) => Promise<void>;
   onBuyDecor?: (decorKey: string, mode: "cash" | "materials") => Promise<void>;
+  onLightPlayerSync?: (player: Player, events?: string[]) => void;
+  onNotify?: (msg: string) => void;
 }
 
 export function HomeModal({
@@ -22,8 +26,15 @@ export function HomeModal({
   onRestHome,
   onCookHome,
   onBuyDecor,
+  onLightPlayerSync,
+  onNotify,
 }: Props) {
   const [busy, setBusy] = useState(false);
+  const [garden, setGarden] = useState<GardenInfo | null>(null);
+
+  useEffect(() => {
+    void api.getGarden().then(setGarden).catch(() => {});
+  }, []);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -285,6 +296,124 @@ export function HomeModal({
             <div className="rounded-2xl bg-[#7ecba1]/10 border border-[#7ecba1]/30 p-3.5 text-xs text-[#7ecba1] flex items-center gap-2 font-bold">
               <Sparkles className="w-4 h-4" />
               <span>Ваш особняк построен на максимум (бонус +1 порция при готовке)!</span>
+            </div>
+          )}
+
+          {/* Home Garden & Buff Meals */}
+          {garden && (
+            <div className="soft-card rounded-2xl p-3.5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-semibold text-[#54e3a7] flex items-center gap-1.5">
+                  <Sprout className="w-4 h-4" />
+                  <span>Огород и бафф-кухня</span>
+                </div>
+                {player.active_buff_label && (
+                  <span className="rounded-full bg-[#ffbe3b]/15 border border-[#ffbe3b]/40 px-2 py-0.5 text-[9px] font-semibold text-[#ffcf56]">
+                    {player.active_buff_label}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {garden.beds.map((bed) => (
+                  <div key={bed.idx} className="rounded-xl bg-white/[0.03] border border-white/[0.08] p-2.5 text-center space-y-1.5">
+                    {bed.empty ? (
+                      <>
+                        <div className="text-[10px] text-[#a9a2b8]">Грядка {bed.idx + 1}</div>
+                        <div className="space-y-1">
+                          {garden.seed_catalog.map((s) => (
+                            <button
+                              key={s.key}
+                              type="button"
+                              disabled={busy || player.balance < s.cost}
+                              onClick={() =>
+                                void run(async () => {
+                                  try {
+                                    const res = await api.plantBed(bed.idx, s.key);
+                                    setGarden(res.garden);
+                                    onLightPlayerSync?.(res.player, res.events);
+                                  } catch (err) {
+                                    playSfx("error");
+                                    onNotify?.(err instanceof Error ? err.message : "Ошибка");
+                                  }
+                                })
+                              }
+                              className="w-full rounded-lg bg-white/[0.06] hover:bg-white/[0.12] py-1 text-[10px] text-[#f5ebd4] disabled:opacity-35"
+                            >
+                              {s.emoji} ${s.cost}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    ) : bed.ready ? (
+                      <>
+                        <div className="text-2xl leading-none">{bed.emoji}</div>
+                        <div className="text-[10px] text-[#54e3a7] font-semibold">{bed.name}</div>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () => {
+                              try {
+                                const res = await api.harvestBed(bed.idx);
+                                setGarden(res.garden);
+                                playSfx("win");
+                                onLightPlayerSync?.(res.player, res.events);
+                              } catch (err) {
+                                playSfx("error");
+                                onNotify?.(err instanceof Error ? err.message : "Ошибка");
+                              }
+                            })
+                          }
+                          className="w-full rounded-lg bg-[#36c98e] text-[#07120d] py-1 text-[10px] font-bold"
+                        >
+                          Собрать
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="text-2xl opacity-70">{bed.emoji}</div>
+                        <div className="text-[10px] text-[#f5ebd4]">{bed.name}</div>
+                        <div className="text-[10px] font-mono-num text-[#ffcf56]">
+                          {Math.ceil((bed.seconds_left ?? 0) / 60)} мин.
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1.5">
+                {garden.meals.map((m) => {
+                  const have = garden.crops[m.crop] ?? 0;
+                  return (
+                    <div key={m.key} className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-[#f5ebd4] truncate">{m.emoji} {m.name}</div>
+                        <div className="text-[10px] text-[#a9a2b8] truncate">{m.perk} · есть: {have}/{m.need}</div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={busy || have < m.need}
+                        onClick={() =>
+                          void run(async () => {
+                            try {
+                              const res = await api.brewBuffMeal(m.key);
+                              setGarden(res.garden);
+                              playSfx("coin");
+                              onLightPlayerSync?.(res.player, res.events);
+                            } catch (err) {
+                              playSfx("error");
+                              onNotify?.(err instanceof Error ? err.message : "Ошибка");
+                            }
+                          })
+                        }
+                        className="rounded-lg bg-[#ffbe3b] text-[#0c0a12] px-2.5 py-1 text-[10px] font-bold shrink-0 disabled:opacity-30"
+                      >
+                        Сварить
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

@@ -62,6 +62,7 @@ TITLE_DEFS: dict[str, dict[str, Any]] = {
     "fish_master": {"key": "fish_master", "label": "Король Морского", "desc": "Поймать все 5 видов улова"},
     "story_hero": {"key": "story_hero", "label": "Герой 19:45", "desc": "Пройти «Дело о Нулевой ветке»"},
     "port_captain": {"key": "port_captain", "label": "Капитан Причала", "desc": "Пройти арку №2 «Тайна Старого Порта»"},
+    "radio_keeper": {"key": "radio_keeper", "label": "Хранитель Эфира", "desc": "Пройти арку №3 «Последний Рейс 71.0 FM»"},
 }
 
 FRAME_DEFS: dict[str, dict[str, Any]] = {

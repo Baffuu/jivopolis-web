@@ -51,6 +51,9 @@ export interface Player {
   pass_1945_active?: boolean;
   pass_1945_until?: string | null;
   login_streak?: number;
+  active_buff_key?: string | null;
+  active_buff_label?: string | null;
+  active_buff_until?: string | null;
   is_admin?: boolean;
 }
 
@@ -1208,4 +1211,102 @@ export interface DailyCacheItem {
   found: boolean;
   at_cache: boolean;
   place_revealed: string | null;
+}
+
+export interface RaidBossInfo {
+  day_key: string;
+  boss_key: string;
+  name: string;
+  emoji: string;
+  place: string;
+  hp: number;
+  max_hp: number;
+  defeated: boolean;
+  my_damage: number;
+  my_hits: number;
+  max_hits: number;
+  hits_left: number;
+  leaderboard: { user_id: number; nickname: string; race: string; damage: number; hits: number }[];
+  log: string[];
+}
+
+export interface BlackMarketInfo {
+  window_key: string;
+  seconds_left: number;
+  night_bonus_active: boolean;
+  deals: {
+    slot: number;
+    item_key: string;
+    name: string;
+    emoji: string;
+    qty: number;
+    price: number;
+    discount_pct: number;
+    bought: boolean;
+  }[];
+  hot_demand: {
+    item_key: string;
+    name: string;
+    emoji: string;
+    price_each: number;
+    have: number;
+  };
+}
+
+export interface BlackjackState {
+  active: boolean;
+  stake?: number;
+  player_cards?: string[];
+  player_total?: number;
+  dealer_cards?: string[];
+  dealer_total?: number | null;
+  result?: string | null;
+  payout?: number;
+}
+
+export interface MemoryState {
+  active: boolean;
+  free_available: boolean;
+  cost: number;
+  tiles: { idx: number; emoji: string | null; matched: boolean }[];
+  flips?: number;
+  won?: boolean;
+}
+
+export interface CareerInfo {
+  chosen: boolean;
+  career_key: string | null;
+  name: string | null;
+  emoji: string | null;
+  perk: string | null;
+  level: number;
+  xp: number;
+  next_xp: number | null;
+  shifts_done: number;
+  cooldown_seconds: number;
+  catalog: { key: string; name: string; emoji: string; perk: string }[];
+}
+
+export interface GardenInfo {
+  beds: {
+    idx: number;
+    empty: boolean;
+    crop_key?: string;
+    name?: string;
+    emoji?: string;
+    seconds_left?: number;
+    ready?: boolean;
+  }[];
+  crops: Record<string, number>;
+  seed_catalog: { key: string; name: string; emoji: string; grow_sec: number; cost: number }[];
+  meals: { key: string; name: string; emoji: string; crop: string; need: number; perk: string }[];
+}
+
+export interface LotteryInfo {
+  day_key: string;
+  ticket_price: number;
+  pot: number;
+  total_tickets: number;
+  my_tickets: number;
+  max_per_day: number;
 }

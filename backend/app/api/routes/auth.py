@@ -113,6 +113,49 @@ def to_player_response(player: User) -> PlayerResponse:
         ),
         pass_1945_until=getattr(player, "pass_1945_until", None),
         login_streak=int(getattr(player, "login_streak", 0) or 0),
+        active_buff_key=(
+            getattr(player, "active_buff_key", None)
+            if (
+                getattr(player, "active_buff_until", None)
+                and (
+                    player.active_buff_until
+                    if player.active_buff_until.tzinfo is not None
+                    else player.active_buff_until.replace(tzinfo=timezone.utc)
+                )
+                > now
+            )
+            else None
+        ),
+        active_buff_label=(
+            {
+                "income_15": "Раф Бодрости (+15% $)",
+                "xp_10": "Мятный настой (+10% XP)",
+                "raid_25": "Ночной Суп (+25% рейд)",
+            }.get(getattr(player, "active_buff_key", None) or "")
+            if (
+                getattr(player, "active_buff_until", None)
+                and (
+                    player.active_buff_until
+                    if player.active_buff_until.tzinfo is not None
+                    else player.active_buff_until.replace(tzinfo=timezone.utc)
+                )
+                > now
+            )
+            else None
+        ),
+        active_buff_until=(
+            getattr(player, "active_buff_until", None)
+            if (
+                getattr(player, "active_buff_until", None)
+                and (
+                    player.active_buff_until
+                    if player.active_buff_until.tzinfo is not None
+                    else player.active_buff_until.replace(tzinfo=timezone.utc)
+                )
+                > now
+            )
+            else None
+        ),
         is_admin=player.telegram_id in get_settings().admin_ids,
     )
 

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import {
+  Briefcase,
   Car,
   Fish,
   Heart,
   MessageCircle,
   PawPrint,
   Send,
+  ShoppingBag,
   Ticket,
   Users,
   X,
@@ -14,6 +16,8 @@ import { api } from "../lib/api";
 import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 import {
+  BlackMarketInfo,
+  CareerInfo,
   ChatMsg,
   CityOrderItem,
   DailyStreakInfo,
@@ -22,6 +26,7 @@ import {
   FriendEntry,
   GarageInfo,
   InventoryEntry,
+  LotteryInfo,
   Pass1945Info,
   PetInfo,
   Player,
@@ -29,7 +34,7 @@ import {
   TitlesOverview,
 } from "../types/game";
 
-export type PlusTab = "chat" | "friends" | "pet" | "garage" | "collection" | "club";
+export type PlusTab = "chat" | "friends" | "pet" | "garage" | "market" | "career" | "collection" | "club";
 
 interface Props {
   initialTab?: PlusTab;
@@ -77,6 +82,9 @@ export function CityLifePlusModal({
   const [club, setClub] = useState<Pass1945Info | null>(null);
   const [streak, setStreak] = useState<DailyStreakInfo | null>(null);
   const [orders, setOrders] = useState<CityOrderItem[]>([]);
+  const [bm, setBm] = useState<BlackMarketInfo | null>(null);
+  const [lottery, setLottery] = useState<LotteryInfo | null>(null);
+  const [career, setCareer] = useState<CareerInfo | null>(null);
   const [moodDraft, setMoodDraft] = useState(player.mood_status ?? "");
   const [conveyorSeq, setConveyorSeq] = useState<string[] | null>(null);
   const [conveyorAns, setConveyorAns] = useState<string[]>([]);
@@ -112,6 +120,13 @@ export function CityLifePlusModal({
       void api.getPass1945().then(setClub).catch(() => {});
       void api.getDailyStreak().then(setStreak).catch(() => {});
       void api.getCityOrders().then(setOrders).catch(() => {});
+    }
+    if (tab === "market") {
+      void api.getBlackMarket().then(setBm).catch(() => {});
+      void api.getLottery().then(setLottery).catch(() => {});
+    }
+    if (tab === "career") {
+      void api.getCareer().then(setCareer).catch(() => {});
     }
   }, [tab, chatChannel]);
 
@@ -161,13 +176,15 @@ export function CityLifePlusModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-6 gap-1 px-2.5 pt-1.5 bg-[#100e17] border-b border-white/[0.08]">
+        <div className="flex gap-1 overflow-x-auto no-scrollbar px-2.5 pt-1.5 bg-[#100e17] border-b border-white/[0.08]">
           {(
             [
               { id: "chat", label: "Чат", Icon: MessageCircle },
               { id: "friends", label: "Люди", Icon: Users },
               { id: "pet", label: "Зверь", Icon: PawPrint },
               { id: "garage", label: "Гараж", Icon: Car },
+              { id: "market", label: "Рынок", Icon: ShoppingBag },
+              { id: "career", label: "Карьера", Icon: Briefcase },
               { id: "collection", label: "Архив", Icon: Fish },
               { id: "club", label: "19:45", Icon: Ticket },
             ] as const
@@ -176,7 +193,7 @@ export function CityLifePlusModal({
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`pb-2 pt-1.5 text-[10px] font-medium flex flex-col items-center gap-1 border-b-2 transition ${
+              className={`shrink-0 px-2.5 pb-2 pt-1.5 text-[10px] font-medium flex flex-col items-center gap-1 border-b-2 transition ${
                 tab === id
                   ? "border-[#ffbe3b] text-[#ffcf56]"
                   : id === "club"
@@ -963,6 +980,138 @@ export function CityLifePlusModal({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* BLACK MARKET & LOTTERY 19:45 */}
+          {tab === "market" && (
+            <div className="space-y-3">
+              {bm && (
+                <div className="soft-card rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-[#ffcf56]">
+                      Тайный Чёрный Рынок {bm.night_bonus_active ? "· Ночь -5%" : ""}
+                    </div>
+                    <span className="text-[10px] font-mono-num text-[#a9a2b8]">
+                      Обновится через {Math.ceil(bm.seconds_left / 60)}м
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {bm.deals.map((d) => (
+                      <div key={d.slot} className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-medium text-[#f5ebd4] truncate">{d.emoji} {d.name} ×{d.qty}</div>
+                          <div className="text-[10px] text-[#54e3a7]">Скидка -{d.discount_pct}%</div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={busy || d.bought || player.balance < d.price}
+                          onClick={() => void run(async () => { const r = await api.buyBlackMarketDeal(d.slot); setBm(r.market); await onSync({ player: r.player, events: r.events }); })}
+                          className="rounded-lg bg-[#ffbe3b] text-[#0c0a12] px-3 py-1.5 text-[11px] font-mono-num font-bold shrink-0 disabled:opacity-35"
+                        >
+                          {d.bought ? "Куплено" : `$${d.price}`}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="rounded-xl bg-rose-500/10 border border-rose-400/25 px-3 py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-semibold text-rose-200">
+                        Горячий спрос (+55%): {bm.hot_demand.emoji} {bm.hot_demand.name}
+                      </div>
+                      <div className="text-[10px] text-[#a9a2b8]">
+                        ${bm.hot_demand.price_each}/шт. · в рюкзаке: {bm.hot_demand.have}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy || bm.hot_demand.have < 1}
+                      onClick={() => void run(async () => { const r = await api.sellHotDemand(1); setBm(r.market); await onSync({ player: r.player, events: r.events }); })}
+                      className="rounded-lg bg-[#36c98e] text-[#07120d] px-2.5 py-1.5 text-[10px] font-bold shrink-0 disabled:opacity-35"
+                    >
+                      Сдать 1
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {lottery && (
+                <div className="soft-card rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-semibold text-[#f5ebd4]">Лотерея 19:45</div>
+                    <span className="font-mono-num text-xs font-bold text-[#ffcf56]">
+                      Банк: ${lottery.pot}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#a9a2b8]">
+                    Билетов всего: {lottery.total_tickets} · Ваших сегодня: {lottery.my_tickets}/{lottery.max_per_day}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || lottery.my_tickets >= lottery.max_per_day || player.balance < lottery.ticket_price}
+                    onClick={() => void run(async () => { const r = await api.buyLotteryTicket(); setLottery(r.lottery); if (onLightPlayerSync) onLightPlayerSync(r.player, r.events); else await onSync({ player: r.player, events: r.events }); })}
+                    className="w-full rounded-xl bg-[#ffbe3b] text-[#0c0a12] py-2 text-xs font-bold disabled:opacity-35"
+                  >
+                    Купить билет (${lottery.ticket_price})
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* CAREERS & PROFESSIONS */}
+          {tab === "career" && career && (
+            <div className="space-y-3">
+              {career.chosen && (
+                <div className="soft-card rounded-2xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-semibold text-[#f5ebd4]">
+                        {career.emoji} {career.name} · Ур. {career.level}/5
+                      </div>
+                      <div className="text-[11px] text-[#54e3a7]">{career.perk}</div>
+                    </div>
+                    <span className="text-[10px] font-mono-num text-[#a9a2b8]">
+                      Смен: {career.shifts_done}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || career.cooldown_seconds > 0}
+                    onClick={() => void run(async () => { const r = await api.doCareerShift(); setCareer(r.career); await onSync({ player: r.player, events: r.events }); })}
+                    className="w-full rounded-xl bg-[#36c98e] text-[#07120d] py-2 text-xs font-bold disabled:opacity-40"
+                  >
+                    {career.cooldown_seconds > 0
+                      ? `Перерыв (${career.cooldown_seconds}с)`
+                      : "Выйти на проф. смену"}
+                  </button>
+                </div>
+              )}
+              <div className="space-y-2">
+                {career.catalog.map((c) => {
+                  const isCurr = career.career_key === c.key;
+                  return (
+                    <div key={c.key} className="soft-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#f5ebd4]">{c.emoji} {c.name}</div>
+                        <div className="text-[10px] text-[#a9a2b8] truncate">{c.perk}</div>
+                      </div>
+                      {isCurr ? (
+                        <span className="text-[10px] font-semibold text-[#54e3a7] shrink-0">Активна</span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy || (career.chosen && player.balance < 150)}
+                          onClick={() => void run(async () => { const r = await api.selectCareer(c.key); setCareer(r.career); await onSync({ player: r.player, events: r.events }); })}
+                          className="rounded-lg bg-[#ffbe3b] text-[#0c0a12] px-2.5 py-1 text-[10px] font-bold shrink-0 disabled:opacity-35"
+                        >
+                          {career.chosen ? "$150" : "Выбрать"}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
 

@@ -10,7 +10,10 @@ import {
   Arc2State,
   ArenaStatus,
   AuthMeResponse,
+  BlackMarketInfo,
+  BlackjackState,
   BusinessInfo,
+  CareerInfo,
   CasinoSpinResponse,
   ChatMsg,
   CityOrderItem,
@@ -29,13 +32,16 @@ import {
   FishPullResponse,
   FriendEntry,
   GarageInfo,
+  GardenInfo,
   HomeInfo,
   InventoryEntry,
   LeaderboardCategory,
   LeaderboardEntry,
   LifeFeedResponse,
+  LotteryInfo,
   MapMarkers,
   MarketListingEntry,
+  MemoryState,
   MineGridState,
   MultiLeaderRow,
   NearbyPlayer,
@@ -49,6 +55,7 @@ import {
   QuizAnswerResponse,
   QuizChallenge,
   RadioBroadcast,
+  RaidBossInfo,
   ReferralsInfo,
   RumorsFeed,
   ShopInfo,
@@ -818,5 +825,82 @@ export const api = {
     request<{ player: Player; caches: DailyCacheItem[]; events: string[] }>(
       `/api/fun/caches/${idx}/claim`,
       { method: "POST" }
+    ),
+
+  // Mega pack: Raid Boss, Black Market, Blackjack 21, Memory, Careers, Garden, Lottery & Arc 3
+  getRaidBoss: () => request<RaidBossInfo>("/api/mega/raid"),
+  attackRaidBoss: (move: CombatMove) =>
+    request<{ player: Player; raid: RaidBossInfo; events: string[] }>("/api/mega/raid/attack", {
+      method: "POST",
+      body: JSON.stringify({ move }),
+    }),
+  getBlackMarket: () => request<BlackMarketInfo>("/api/mega/black-market"),
+  buyBlackMarketDeal: (slot: number) =>
+    request<{ player: Player; market: BlackMarketInfo; events: string[] }>(
+      `/api/mega/black-market/buy/${slot}`,
+      { method: "POST" }
+    ),
+  sellHotDemand: (qty = 1) =>
+    request<{ player: Player; market: BlackMarketInfo; events: string[] }>(
+      "/api/mega/black-market/sell-hot",
+      { method: "POST", body: JSON.stringify({ qty }) }
+    ),
+  getBlackjack: () => request<BlackjackState>("/api/mega/blackjack"),
+  startBlackjack: (stake: 20 | 50 | 100) =>
+    request<{ player: Player; state: BlackjackState; events: string[] }>(
+      "/api/mega/blackjack/start",
+      { method: "POST", body: JSON.stringify({ stake }) }
+    ),
+  actionBlackjack: (action: "hit" | "stand" | "double") =>
+    request<{ player: Player; state: BlackjackState; events: string[] }>(
+      "/api/mega/blackjack/action",
+      { method: "POST", body: JSON.stringify({ action }) }
+    ),
+  getMemory: () => request<MemoryState>("/api/mega/memory"),
+  startMemory: () =>
+    request<{ player: Player; state: MemoryState; events: string[] }>("/api/mega/memory/start", {
+      method: "POST",
+    }),
+  flipMemory: (idx: number) =>
+    request<{ player: Player; state: MemoryState; events: string[] }>("/api/mega/memory/flip", {
+      method: "POST",
+      body: JSON.stringify({ idx }),
+    }),
+  getCareer: () => request<CareerInfo>("/api/mega/career"),
+  selectCareer: (career_key: string) =>
+    request<{ player: Player; career: CareerInfo; events: string[] }>("/api/mega/career/select", {
+      method: "POST",
+      body: JSON.stringify({ career_key }),
+    }),
+  doCareerShift: () =>
+    request<{ player: Player; career: CareerInfo; events: string[] }>("/api/mega/career/shift", {
+      method: "POST",
+    }),
+  getGarden: () => request<GardenInfo>("/api/mega/garden"),
+  plantBed: (bed_idx: number, crop_key: string) =>
+    request<{ player: Player; garden: GardenInfo; events: string[] }>("/api/mega/garden/plant", {
+      method: "POST",
+      body: JSON.stringify({ bed_idx, crop_key }),
+    }),
+  harvestBed: (idx: number) =>
+    request<{ player: Player; garden: GardenInfo; events: string[] }>("/api/mega/garden/harvest", {
+      method: "POST",
+      body: JSON.stringify({ idx }),
+    }),
+  brewBuffMeal: (meal_key: string) =>
+    request<{ player: Player; garden: GardenInfo; events: string[] }>("/api/mega/garden/brew", {
+      method: "POST",
+      body: JSON.stringify({ meal_key }),
+    }),
+  getLottery: () => request<LotteryInfo>("/api/mega/lottery"),
+  buyLotteryTicket: () =>
+    request<{ player: Player; lottery: LotteryInfo; events: string[] }>("/api/mega/lottery/buy", {
+      method: "POST",
+    }),
+  getArc3: () => request<Arc2State>("/api/mega/arc3"),
+  advanceArc3: (step_key: string, choice_id: string) =>
+    request<{ player: Player; arc3: Arc2State; events: string[]; npc_reply: string }>(
+      "/api/mega/arc3/advance",
+      { method: "POST", body: JSON.stringify({ step_key, choice_id }) }
     ),
 };

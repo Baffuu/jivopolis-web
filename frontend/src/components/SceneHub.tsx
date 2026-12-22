@@ -18,6 +18,7 @@ import {
   getLocationSticker,
   getSceneArt,
   getShopSticker,
+  getTimeOfDayMood,
   getWeatherRiskNote,
 } from "../lib/art";
 import {
@@ -29,6 +30,7 @@ import {
   NearbyPlayer,
   OnboardingGuide,
   Player,
+  RaidBossInfo,
   ShopInfo,
   StoryState,
   StreetDuel,
@@ -48,6 +50,7 @@ interface Props {
   lifeFeed: LifeFeedResponse | null;
   story?: StoryState | null;
   activeDuel?: StreetDuel | null;
+  raidBoss?: RaidBossInfo | null;
   weeklyPass?: WeeklyPassOverview | null;
   onboarding?: OnboardingGuide | null;
   streak?: DailyStreakInfo | null;
@@ -61,8 +64,9 @@ interface Props {
   onOpenRadio: () => void;
   onOpenStory?: () => void;
   onOpenDuel?: () => void;
+  onOpenRaid?: () => void;
   onOpenEncounter?: () => void;
-  onOpenMiniGames?: (tab: "dice" | "mine" | "kiosk") => void;
+  onOpenMiniGames?: (tab: "dice" | "mine" | "terminal" | "caches" | "kiosk" | "blackjack" | "memory") => void;
   onOpenPlus?: (tab?: "chat" | "friends" | "pet" | "garage" | "collection" | "club") => void;
   onInspectPlayer: (targetId: number) => void;
   onExploreStreet: () => Promise<void>;
@@ -99,6 +103,7 @@ export function SceneHub({
   lifeFeed,
   story,
   activeDuel,
+  raidBoss,
   weeklyPass,
   onboarding,
   streak,
@@ -111,6 +116,7 @@ export function SceneHub({
   onOpenRadio,
   onOpenStory,
   onOpenDuel,
+  onOpenRaid,
   onOpenMiniGames,
   onInspectPlayer,
   onExploreStreet,
@@ -126,6 +132,7 @@ export function SceneHub({
 
   const sceneUrl = getSceneArt(player.current_place);
   const weatherRisk = getWeatherRiskNote(worldState?.weather_today?.code);
+  const tod = getTimeOfDayMood();
   const mailboxReady =
     (activitiesStatus?.cooldowns?.box ?? 1) === 0 ||
     (activitiesStatus?.inventory_counts?.lootbox ?? 0) > 0;
@@ -222,11 +229,14 @@ export function SceneHub({
           </div>
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0c0914] via-[#0c0914]/40 to-black/20" />
+        <div className={`absolute inset-0 ${tod.overlayClass}`} />
 
         {/* Top Floating Pills */}
         <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
+            <span className="rounded-full bg-black/45 backdrop-blur-md border border-white/15 px-2 py-1 text-[10px] font-medium text-[#f5ebd4]/90 shrink-0">
+              {tod.label}
+            </span>
             {home?.owned && home.at_home && (
               <button
                 type="button"
@@ -391,8 +401,30 @@ export function SceneHub({
       )}
 
       {/* Contextual Alerts (shown only when actually active) */}
-      {(activeDuel || (mailboxReady && !player.is_dead && !player.is_imprisoned) || (player.balance < 25 && !player.is_dead)) && (
+      {(activeDuel || (raidBoss && !raidBoss.defeated && onOpenRaid) || (mailboxReady && !player.is_dead && !player.is_imprisoned) || (player.balance < 25 && !player.is_dead)) && (
         <div className="space-y-2">
+          {raidBoss && !raidBoss.defeated && onOpenRaid && (
+            <button
+              type="button"
+              onClick={onOpenRaid}
+              className="w-full rounded-2xl bg-gradient-to-r from-[#2c1523] to-[#1a1324] border border-rose-400/35 px-4 py-2.5 flex items-center justify-between gap-3 text-left"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-xl leading-none shrink-0">{raidBoss.emoji}</span>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[#f5ebd4] truncate">
+                    Рейд: {raidBoss.name}
+                  </div>
+                  <div className="text-[10px] font-mono-num text-rose-200/80">
+                    {raidBoss.hp}/{raidBoss.max_hp} HP · Попыток: {raidBoss.hits_left}
+                  </div>
+                </div>
+              </div>
+              <span className="rounded-lg bg-rose-500/85 px-2.5 py-1 text-[11px] font-bold text-white shrink-0">
+                Атака
+              </span>
+            </button>
+          )}
           {activeDuel && onOpenDuel && (
             <button
               type="button"

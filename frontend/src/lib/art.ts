@@ -289,9 +289,44 @@ const TITLE_LABELS: Record<string, string> = {
   fish_master: "Король Морского",
   story_hero: "Герой 19:45",
   port_captain: "Капитан Причала",
+  radio_keeper: "Хранитель Эфира",
 };
 
 export function getTitleLabel(titleKey?: string | null): string | null {
   if (!titleKey || titleKey === "novice") return null;
   return TITLE_LABELS[titleKey] ?? null;
+}
+
+export function getTimeOfDayMood(date = new Date()): {
+  label: string;
+  overlayClass: string;
+  isNight: boolean;
+} {
+  const h = date.getHours();
+  if (h >= 6 && h < 12) {
+    return {
+      label: "Утро",
+      overlayClass: "bg-gradient-to-t from-[#100e17] via-[#2a1f1c]/20 to-amber-200/12",
+      isNight: false,
+    };
+  }
+  if (h >= 12 && h < 18) {
+    return {
+      label: "День",
+      overlayClass: "bg-gradient-to-t from-[#100e17] via-[#121622]/25 to-sky-200/8",
+      isNight: false,
+    };
+  }
+  if (h >= 18 && h < 23) {
+    return {
+      label: "Вечер",
+      overlayClass: "bg-gradient-to-t from-[#0c0914] via-[#241226]/35 to-rose-400/12",
+      isNight: true,
+    };
+  }
+  return {
+    label: "Ночь",
+    overlayClass: "bg-gradient-to-t from-[#08070f] via-[#0c0a18]/45 to-indigo-950/35",
+    isNight: true,
+  };
 }
