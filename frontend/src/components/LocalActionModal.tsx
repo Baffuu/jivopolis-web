@@ -1078,13 +1078,13 @@ export function LocalActionModal({
           {loc?.key === "resource_factory" && (
             <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="text-xs text-[#9aa0b4]">
-                Булыжника: {counts.cobble ?? 0}/20 · Стоимость запуска: $50
+                Булыжника: {counts.cobble ?? 0}/20 · Стоимость запуска: $10
               </div>
               <button
                 disabled={
                   busy ||
                   (counts.cobble ?? 0) < 20 ||
-                  player.balance < 50 ||
+                  player.balance < 10 ||
                   (cds.proc ?? 0) > 0
                 }
                 onClick={() => void run(onProcess)}
@@ -1211,7 +1211,7 @@ export function LocalActionModal({
           {loc?.key === "owlpizza" && (
             <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="text-xs text-[#9aa0b4]">
-                Доставка по Борисовскому району за 7 минут ($150–$300{player.race === "🦉" ? " +$25 сове" : ""})
+                Доставка по Борисовскому району за 7 минут ($35–$65{player.race === "🦉" ? " +$6 сове" : ""})
               </div>
               <button
                 disabled={busy || activeDelivery || (cds.owlpizza ?? 0) > 0}
@@ -1274,12 +1274,12 @@ export function LocalActionModal({
                 <>
                   <div className="text-xs text-[#9aa0b4]">
                     {quizGame === "gears"
-                      ? `Смен сегодня: ${player.gears_today}/10 · Награда +$15`
-                      : `Награда: +${player.race === "🦉" ? 5 : 4} XP (штраф -$10 при ошибке)`}
+                      ? `Смен сегодня: ${player.gears_today}/10 · Награда +$6`
+                      : `Награда: +${player.race === "🦉" ? 5 : 4} XP (штраф -$3 при ошибке)`}
                   </div>
                   <button
                     disabled={
-                      busy || player.balance < 10 || gearsExhausted || quizCd > 0
+                      busy || player.balance < 3 || gearsExhausted || quizCd > 0
                     }
                     onClick={() =>
                       void run(async () => {
@@ -1293,8 +1293,8 @@ export function LocalActionModal({
                       ? "Лимит смен на сегодня исчерпан (10/10)"
                       : quizCd > 0
                       ? `Отстранение (${Math.ceil(quizCd / 60)} мин)`
-                      : player.balance < 10
-                      ? "Нужно минимум $10 на балансе"
+                      : player.balance < 3
+                      ? "Нужно минимум $3 на балансе"
                       : "Начать испытание"}
                   </button>
                 </>
@@ -1398,7 +1398,7 @@ export function LocalActionModal({
                       btn:
                         player.health < 40
                           ? "🩺 Бесплатный медосмотр (+20 ❤️, +1 XP)"
-                          : "🩺 Экспресс-медосмотр ($8 · +20 ❤️, +1 XP)",
+                          : "🩺 Экспресс-медосмотр ($3 · +20 ❤️, +1 XP)",
                       sub: "Лечебная диагностика и восстановление здоровья для гостей.",
                     },
                     history_museum: {
@@ -1416,7 +1416,7 @@ export function LocalActionModal({
                           cdSec > 0 ||
                           (loc.key === "med_institute" &&
                             player.health >= 40 &&
-                            player.balance < 8)
+                            player.balance < 3)
                         }
                         onClick={() => void run(() => onVisitLocation(loc.key))}
                         className="tactile-btn w-full rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-3 text-xs"

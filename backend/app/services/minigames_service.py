@@ -264,7 +264,7 @@ async def go_mining(db: AsyncSession, player: User) -> tuple[User, list[str]]:
     _check_not_in_transit(player)
     if player.current_place != "Посёлок Горный":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Шахта находится в Посёлке Горный")
-    await _check_and_set_cooldown(db, player.telegram_id, "mine", 60)
+    await _check_and_set_cooldown(db, player.telegram_id, "mine", 120)
     await add_inventory_item(db, player.telegram_id, "pickaxe", -1)
 
     loot: list[str] = []
@@ -282,7 +282,7 @@ async def go_mining(db: AsyncSession, player: User) -> tuple[User, list[str]]:
     await award_xp(db, player, points)
     vein_note = ""
     if gold_vein:
-        vein_cash = random.randint(20, 45)
+        vein_cash = random.randint(4, 10)
         player.balance += vein_cash
         vein_note = f" +${vein_cash} (Золотая жила!)"
 
@@ -302,12 +302,12 @@ async def process_resources(db: AsyncSession, player: User) -> tuple[User, list[
     _check_not_in_transit(player)
     if player.current_place != "Уголь":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Завод переработки находится в местности Уголь")
-    if player.balance < 50:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно $50 для переработки")
+    if player.balance < 10:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно $10 для переработки")
 
     await _check_and_set_cooldown(db, player.telegram_id, "proc", 120)
     await add_inventory_item(db, player.telegram_id, "cobble", -20)
-    player.balance -= 50
+    player.balance -= 10
 
     coal = random.randint(1, 10)
     await add_inventory_item(db, player.telegram_id, "coal", coal)
@@ -407,7 +407,7 @@ async def cast_fishing_qte(db: AsyncSession, player: User) -> dict[str, Any]:
     _check_not_in_transit(player)
     if player.current_place != "Морской":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Рыболовная тоня находится в местности Морской")
-    await _check_and_set_cooldown(db, player.telegram_id, "fish", 45)
+    await _check_and_set_cooldown(db, player.telegram_id, "fish", 60)
     await add_inventory_item(db, player.telegram_id, "fishing_rod", -1)
 
     bite_delay_ms = random.randint(2200, 3800)
@@ -548,8 +548,8 @@ async def start_quiz(
     db: AsyncSession, player: User, game: str
 ) -> dict[str, Any]:
     _check_not_in_transit(player)
-    if player.balance < 10:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно минимум $10 на балансе для игры")
+    if player.balance < 3:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно минимум $3 на балансе для игры")
 
     now = datetime.now(timezone.utc)
     await _reset_gears_if_needed(db, player)
@@ -571,7 +571,7 @@ async def start_quiz(
             {"value": "right", "label": "↪ По часовой"},
         ]
         duration = 12
-        reward_text = "+$40 за верный ответ (штраф -$10)"
+        reward_text = "+$6 за верный ответ (штраф -$3)"
     elif game == "math":
         if player.current_place not in ("Борисовская гимназия", "Средняя школа Смиловичей"):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Математика доступна в Борисовской гимназии и Школе Смиловичей")
@@ -591,7 +591,7 @@ async def start_quiz(
         question = f"Верно ли утверждение?\n{n1} {op} {n2} = {suggestion}"
         options = [{"value": "yes", "label": "Да"}, {"value": "no", "label": "Нет"}]
         duration = 12
-        reward_text = "+4 XP за верный ответ (штраф -$10 и бан 4ч)"
+        reward_text = "+4 XP за верный ответ (штраф -$3 и бан 4ч)"
     elif game == "geo":
         if player.current_place != "Университет":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="География доступна в местности Университет")
@@ -611,7 +611,7 @@ async def start_quiz(
         question = f"Верно ли, что столица государства {country} — {capital}?"
         options = [{"value": "yes", "label": "Да"}, {"value": "no", "label": "Нет"}]
         duration = 10
-        reward_text = "+4 XP за верный ответ (штраф -$10 и бан 4ч)"
+        reward_text = "+4 XP за верный ответ (штраф -$3 и бан 4ч)"
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Неизвестная мини-игра")
 
@@ -668,26 +668,26 @@ async def answer_quiz(
                     detail="Вы отстранены от этой викторины на 4 часа за прошлую ошибку",
                 )
         if game == "gears":
-            player.balance += 40
+            player.balance += 6
             bonus_xp = 1 if player.race == "🦉" else 0
             if bonus_xp:
                 await award_xp(db, player, bonus_xp)
-                events = ["✅ Верно! Получено +$40 (+1 XP совы)"]
+                events = ["✅ Верно! Получено +$6 (+1 XP совы)"]
             else:
-                events = ["✅ Верно! Получено +$40"]
+                events = ["✅ Верно! Получено +$6"]
         else:
             xp_gain = 5 if player.race == "🦉" else 4
             await award_xp(db, player, xp_gain)
             events = [f"✅ Верно! Получено +{xp_gain} XP"]
         await advance_daily_quest(db, player.telegram_id, "work_shift", 1)
     else:
-        player.balance = max(0, player.balance - 10)
+        player.balance = max(0, player.balance - 3)
         reason = "Время вышло!" if not is_timely else "Неверный ответ!"
         if game in ("math", "geo"):
             await _set_or_extend_cooldown(db, player.telegram_id, game, 4 * 3600)
-            events = [f"❌ {reason} Штраф -$10 и перерыв 4 часа."]
+            events = [f"❌ {reason} Штраф -$3 и перерыв 4 часа."]
         else:
-            events = [f"❌ {reason} Штраф -$10."]
+            events = [f"❌ {reason} Штраф -$3."]
 
     record_life_event(db, player.telegram_id, "life", events[0])
     await db.commit()
@@ -728,15 +728,15 @@ async def open_lootbox(db: AsyncSession, player: User) -> tuple[User, list[str]]
 
     roll = random.randint(1, 100)
     if roll < 50:
-        amount = random.randint(1, 75)
+        amount = random.randint(1, 14)
         player.balance += amount
         msg = f"📤 На дне ящика лежала пачка денег: +${amount}"
     elif roll < 60:
-        amount = random.randint(100, 300)
+        amount = random.randint(20, 60)
         player.balance += amount
         msg = f"🤩 Крупный куш из лутбокса: +${amount}"
     elif roll < 65:
-        steal = random.randint(1, 20)
+        steal = random.randint(1, 4)
         player.balance = max(0, player.balance - steal)
         msg = f"💩 Из ящика вылез Большой Шлёпа и украл ${steal}!"
     elif roll < 70:
@@ -772,13 +772,13 @@ async def open_lootbox(db: AsyncSession, player: User) -> tuple[User, list[str]]
 
 
 async def spin_casino(db: AsyncSession, player: User) -> tuple[User, dict[str, Any], list[str]]:
-    if player.balance < 10:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Недостаточно денег (ставка $10)")
+    if player.balance < 2:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Недостаточно денег (ставка $2)")
 
     await _check_and_set_cooldown(db, player.telegram_id, "gameclub", 10)
     world = await ensure_world_initialized(db)
-    player.balance -= 10
-    world.treasury += 10
+    player.balance -= 2
+    world.treasury += 2
 
     roll = random.randint(1, 64)
     prize = 0
@@ -786,11 +786,11 @@ async def spin_casino(db: AsyncSession, player: User) -> tuple[User, dict[str, A
     events: list[str] = []
 
     if roll == 1:
-        prize = random.randint(70, 80)
+        prize = random.randint(14, 16)
     elif roll in (22, 43):
-        prize = random.randint(120, 140)
+        prize = random.randint(24, 28)
     elif roll == 64:
-        prize = random.randint(250, 280)
+        prize = random.randint(50, 56)
         jackpot = True
 
     if prize > 0:
@@ -859,7 +859,7 @@ async def visit_special_location(
         if player.current_place != "Котайский Мединститут":
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Вы не в Котайском Мединституте")
         await _check_and_set_cooldown(db, player.telegram_id, "visit_med_institute", 20 * 60)
-        fee = 0 if player.health < 40 else 8
+        fee = 0 if player.health < 40 else 3
         if fee > 0 and player.balance < fee:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Нужно ${fee} за медосмотр")
         player.balance -= fee

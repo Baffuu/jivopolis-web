@@ -643,7 +643,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ choice_id }) }
     ),
   getDice: () => request<DiceGameState>("/api/content/dice"),
-  startDice: (stake: 20 | 50 | 100) =>
+  startDice: (stake: 5 | 15 | 30) =>
     request<{ player: Player; state: DiceGameState; events: string[] }>(
       "/api/content/dice/start",
       { method: "POST", body: JSON.stringify({ stake }) }
@@ -850,7 +850,7 @@ export const api = {
       { method: "POST", body: JSON.stringify({ qty }) }
     ),
   getBlackjack: () => request<BlackjackState>("/api/mega/blackjack"),
-  startBlackjack: (stake: 20 | 50 | 100) =>
+  startBlackjack: (stake: 5 | 15 | 30) =>
     request<{ player: Player; state: BlackjackState; events: string[] }>(
       "/api/mega/blackjack/start",
       { method: "POST", body: JSON.stringify({ stake }) }

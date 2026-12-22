@@ -122,12 +122,12 @@ async def register_user(
     initial_rank = 3 if tg_user.id in settings.admin_ids else 0
 
     valid_inviter_id: int | None = None
-    starting_balance = 50
+    starting_balance = 25
     if inviter_id and inviter_id != tg_user.id:
         inviter = await get_user(db, inviter_id)
         if inviter is not None:
             valid_inviter_id = inviter.telegram_id
-            starting_balance = 100
+            starting_balance = 50
             await add_inventory_item(db, inviter.telegram_id, "lootbox", 1)
 
     user = User(
@@ -395,7 +395,7 @@ async def respawn_player(db: AsyncSession, user: User) -> tuple[User, list[str]]
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Вы живы и не нуждаетесь в воскрешении",
         )
-    fee = 25 if user.balance >= 25 else 0
+    fee = 8 if user.balance >= 8 else 0
     user.balance -= fee
     user.health = 50
     msg = (
@@ -410,11 +410,11 @@ async def respawn_player(db: AsyncSession, user: User) -> tuple[User, list[str]]
 
 
 async def do_odd_job(db: AsyncSession, user: User) -> tuple[User, list[str]]:
-    """Small emergency hustle (+$25 or +$29 for Cat, 5m cooldown) when balance < $25."""
-    if user.balance >= 25:
+    """Small emergency hustle (+$8 or +$9 for Cat, 5m cooldown) when balance < $15."""
+    if user.balance >= 15:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Подработка доступна, когда в кармане меньше $25",
+            detail="Подработка доступна, когда в кармане меньше $15",
         )
     now = datetime.now(timezone.utc)
     cd = (
@@ -443,7 +443,7 @@ async def do_odd_job(db: AsyncSession, user: User) -> tuple[User, list[str]]:
             )
         )
     world = await ensure_world_initialized(db)
-    base_wage = 29 if user.race == "🐱" else 25
+    base_wage = 9 if user.race == "🐱" else 8
     patrol_bonus = get_active_event_key(world) == "police_patrol"
     wage = int(round(base_wage * 1.2)) if patrol_bonus else base_wage
     user.balance += wage

@@ -38,14 +38,14 @@ PASS_METRIC_XP: dict[str, int] = {
 }
 
 PASS_TIERS: list[dict[str, Any]] = [
-    {"tier": 1, "xp_req": 80, "title": "Уличный пропуск", "money": 120, "xp": 4, "items": {"apple": 2}, "reward_label": "+$120, +4 XP, 2 яблока"},
-    {"tier": 2, "xp_req": 180, "title": "Кофейный тайм", "money": 180, "xp": 6, "items": {"coffee": 1}, "reward_label": "+$180, +6 XP, кофе"},
-    {"tier": 3, "xp_req": 300, "title": "Посылка с вокзала", "money": 250, "xp": 8, "items": {"lootbox": 1}, "reward_label": "+$250, +8 XP, лутбокс"},
-    {"tier": 4, "xp_req": 440, "title": "Бронза недели", "money": 320, "xp": 10, "items": {"bronze_medal": 1}, "reward_label": "+$320, +10 XP, Бронзовая медаль"},
-    {"tier": 5, "xp_req": 600, "title": "Деловой запас", "money": 420, "xp": 12, "items": {"lootbox": 1, "cake": 1}, "reward_label": "+$420, +12 XP, лутбокс и торт"},
-    {"tier": 6, "xp_req": 780, "title": "Серебряный ритм", "money": 550, "xp": 15, "items": {"silver_medal": 1}, "reward_label": "+$550, +15 XP, Серебряная медаль"},
-    {"tier": 7, "xp_req": 980, "title": "Ночной фаворит", "money": 750, "xp": 18, "items": {"lootbox": 2}, "reward_label": "+$750, +18 XP, 2 лутбокса"},
-    {"tier": 8, "xp_req": 1200, "title": "Легенда недели", "money": 1100, "xp": 25, "items": {"gold_medal": 1, "owl": 1}, "reward_label": "+$1100, +25 XP, Золотая медаль и маска Совы"},
+    {"tier": 1, "xp_req": 80, "title": "Уличный пропуск", "money": 20, "xp": 4, "items": {"apple": 2}, "reward_label": "+$20, +4 XP, 2 яблока"},
+    {"tier": 2, "xp_req": 180, "title": "Кофейный тайм", "money": 30, "xp": 6, "items": {"coffee": 1}, "reward_label": "+$30, +6 XP, кофе"},
+    {"tier": 3, "xp_req": 300, "title": "Посылка с вокзала", "money": 42, "xp": 8, "items": {"lootbox": 1}, "reward_label": "+$42, +8 XP, лутбокс"},
+    {"tier": 4, "xp_req": 440, "title": "Бронза недели", "money": 55, "xp": 10, "items": {"bronze_medal": 1}, "reward_label": "+$55, +10 XP, Бронзовая медаль"},
+    {"tier": 5, "xp_req": 600, "title": "Деловой запас", "money": 70, "xp": 12, "items": {"lootbox": 1, "cake": 1}, "reward_label": "+$70, +12 XP, лутбокс и торт"},
+    {"tier": 6, "xp_req": 780, "title": "Серебряный ритм", "money": 90, "xp": 15, "items": {"silver_medal": 1}, "reward_label": "+$90, +15 XP, Серебряная медаль"},
+    {"tier": 7, "xp_req": 980, "title": "Ночной фаворит", "money": 120, "xp": 18, "items": {"lootbox": 1}, "reward_label": "+$120, +18 XP, лутбокс"},
+    {"tier": 8, "xp_req": 1200, "title": "Легенда недели", "money": 180, "xp": 25, "items": {"gold_medal": 1, "owl": 1}, "reward_label": "+$180, +25 XP, Золотая медаль и маска Совы"},
 ]
 
 

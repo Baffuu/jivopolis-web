@@ -136,13 +136,13 @@ async def settle_player_travel(db: AsyncSession, player: User) -> list[str]:
         deadline = _ensure_aware(player.delivery_deadline_at)
         if arrival_time <= deadline and player.delivery_place == destination:
             world = await ensure_world_initialized(db)
-            rush_bonus = 45 if get_active_event_key(world) == "pizza_rush" else 0
-            wage = random.randint(150, 300) + (25 if player.race == "🦉" else 0) + rush_bonus
+            rush_bonus = 10 if get_active_event_key(world) == "pizza_rush" else 0
+            wage = random.randint(35, 65) + (6 if player.race == "🦉" else 0) + rush_bonus
             player.balance += wage
             target = player.delivery_place
             player.delivery_place = None
             player.delivery_deadline_at = None
-            rush_note = " (🔥 Час пик +$45!)" if rush_bonus > 0 else ""
+            rush_note = " (🔥 Час пик +$10!)" if rush_bonus > 0 else ""
             events.append(f"🍕 Заказ доставлен! Зарплата: +${wage}{rush_note}")
             if target == "Борисовский завод":
                 c_ach = await unlock_achievement(db, player, "courier_achieve")

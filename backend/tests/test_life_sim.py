@@ -61,8 +61,8 @@ async def test_home_cooking_street_explore_and_daily_quests(
         assert u is not None
         u.balance = 500
         u.health = 50
-        await add_inventory_item(db, 500101, "brick", 2)
-        await add_inventory_item(db, 500101, "window", 1)
+        await add_inventory_item(db, 500101, "brick", 5)
+        await add_inventory_item(db, 500101, "window", 2)
         await add_inventory_item(db, 500101, "door", 1)
         await add_inventory_item(db, 500101, "shrimp", 1)
         await db.commit()
@@ -202,12 +202,12 @@ async def test_social_heal_resurrect_transfer_gift_attack_and_clans(
         json={"nickname": "Пациент", "race": "🐱", "inviter_id": 500201},
     )
 
-    # Referral gave inviter 1 lootbox and invitee $100
+    # Referral gave inviter 1 lootbox and invitee $50
     async with session_factory() as db:
         doc = await db.get(User, 500201)
         pat = await db.get(User, 500202)
         assert doc and pat
-        assert pat.balance == 100
+        assert pat.balance == 50
         doc.balance = 5000
         doc.xp = 45
         doc.level = 6
@@ -406,15 +406,15 @@ async def test_legacy_clan_full_lifecycle(
     assert sold_b.status_code == 200
     assert sold_b.json()["clan"]["balance"] == bal_before_sell + 750
 
-    # Clan GameClub spin ($10 bet: +$5 clan, +$5 city treasury; jackpot pays 225..275 from treasury + achievements)
-    monkeypatch.setattr("random.randint", lambda a, b: 250 if b == 275 else 64)
+    # Clan GameClub spin ($5 bet: +$1 clan, +$4 city treasury; jackpot pays 100..120 from treasury + achievements)
+    monkeypatch.setattr("random.randint", lambda a, b: 110 if b == 120 else 64)
     before_p = sold_b.json()["player"]["balance"]
     before_c = sold_b.json()["clan"]["balance"]
     sp = await client.post("/api/clans/casino/spin", headers=h_lead)
     assert sp.status_code == 200
-    assert sp.json()["spin"]["total_win"] == 250
+    assert sp.json()["spin"]["total_win"] == 110
     assert sp.json()["spin"]["jackpot"] is True
-    assert sp.json()["player"]["balance"] == before_p - 10 + 250 + 50  # +50 from luck_achieve
+    assert sp.json()["player"]["balance"] == before_p - 5 + 110 + 10  # +10 from luck_achieve
     assert sp.json()["player"]["total_jackpots"] == 1
     assert sp.json()["clan"]["balance"] == before_c + 1
 
@@ -638,19 +638,19 @@ async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
         await add_inventory_item(db, 700101, "apple", 2)
         await db.commit()
 
-        # Bind Telegram group clan + roll GameClub 777 dice ($10 bet -> +5 clan, treasury payout + jackpot ach)
+        # Bind Telegram group clan + roll GameClub 777 dice ($5 bet -> +1 clan, treasury payout + jackpot ach)
         clan, created, _ = await bind_or_get_group_clan(db, -100999888, "Чат Тест", u1)
         assert created is True
         clan.addon_gameclub = True
         await db.commit()
 
-        monkeypatch.setattr("random.randint", lambda a, b: 250 if b == 275 else a)
+        monkeypatch.setattr("random.randint", lambda a, b: 110 if b == 120 else a)
         handled, spin_txt = await roll_group_gameclub_dice(db, u1, -100999888, 64)
-        assert handled is True and "250" in spin_txt
+        assert handled is True and "110" in spin_txt
         await db.refresh(u1)
         await db.refresh(clan)
         assert clan.balance == 1
-        assert u1.balance == 500 - 10 + 250 + 50  # +50 from luck_achieve
+        assert u1.balance == 500 - 5 + 110 + 10  # +10 from luck_achieve
         assert u1.total_jackpots == 1
 
         # Claim cheque once, double-claim rejected

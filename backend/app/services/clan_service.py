@@ -25,7 +25,7 @@ from .user_service import (
 )
 
 MINIMUM_PUBLIC_CLAN_LEVEL = 5
-CLAN_ADDON_COSTS = {"addon_location": 1200, "addon_gameclub": 700}
+CLAN_ADDON_COSTS = {"addon_location": 400, "addon_gameclub": 250}
 CLAN_WITHDRAW_COOLDOWN = timedelta(hours=2)
 CLAN_CALL_COOLDOWN = timedelta(minutes=15)
 GAMECLUB_TIMEOUT_CHOICES = (5, 10, 15, 20, 30, 45, 60, 90, 300)
@@ -36,27 +36,27 @@ CLAN_WEEKLY_GOALS: list[dict[str, Any]] = [
         "title": "Контроль улиц",
         "desc": "Совершите 5 совместных патрулей района",
         "target": 5,
-        "member_cash": 180,
+        "member_cash": 35,
         "member_xp": 6,
-        "clan_cash": 250,
+        "clan_cash": 60,
     },
     {
         "key": "tower_wins",
         "title": "Штурм Башни",
         "desc": "Зачистите суммарно 8 этажей Башни арены",
         "target": 8,
-        "member_cash": 260,
+        "member_cash": 55,
         "member_xp": 8,
-        "clan_cash": 400,
+        "clan_cash": 100,
     },
     {
         "key": "city_work",
         "title": "Движ Живополиса",
         "desc": "Выполните 12 смен, рыбалок, доставок или квизов",
         "target": 12,
-        "member_cash": 220,
+        "member_cash": 45,
         "member_xp": 8,
-        "clan_cash": 350,
+        "clan_cash": 80,
     },
 ]
 _CLAN_GOAL_MAP = {g["key"]: g for g in CLAN_WEEKLY_GOALS}
@@ -225,7 +225,7 @@ async def get_clan_battle_leaderboard(
     return {
         "week_key": wk,
         "seconds_left": week_seconds_left(),
-        "prizes_note": "Топ-3 недели: +$1500 / +$900 / +$500 в казну клана и запись в архив!",
+        "prizes_note": "Топ-3 недели: +$350 / +$200 / +$100 в казну клана и запись в архив!",
         "standings": entries,
         "history": [
             {
@@ -250,7 +250,7 @@ async def finish_clan_weekly_battle(db: AsyncSession) -> dict[str, Any]:
             .limit(3)
         )
     ).all()
-    prizes = [(1500, "🥇"), (900, "🥈"), (500, "🥉")]
+    prizes = [(350, "🥇"), (200, "🥈"), (100, "🥉")]
     winners_archive: list[dict[str, Any]] = []
     summary: list[str] = []
     for idx, (prog, clan) in enumerate(top3):
@@ -681,9 +681,9 @@ async def buy_clan_building_item(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Клан не найден")
 
     catalog = {
-        "juice": ("canteen", 20),
-        "fondue": ("canteen", 20),
-        "pill": ("pharmacy", 400),
+        "juice": ("canteen", 4),
+        "fondue": ("canteen", 4),
+        "pill": ("pharmacy", 70),
     }
     if item_key not in catalog:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Товар не продаётся в клане")
@@ -920,8 +920,8 @@ async def run_clan_patrol(
             )
         ).scalars().all()
     )
-    clan_gain = random.randint(45, 95) + b_count * 15 + min(50, clan.cows * 5)
-    player_gain = 65 + b_count * 10
+    clan_gain = random.randint(20, 45) + b_count * 5 + min(25, clan.cows * 2)
+    player_gain = 15 + b_count * 3
     clan.balance += clan_gain
     player.balance += player_gain
     await award_xp(db, player, 2)
@@ -1248,8 +1248,8 @@ async def spin_clan_gameclub(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Клан не найден")
     if not clan.addon_gameclub:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="В клане не подключён аддон «Игровой клуб»")
-    if player.balance < 10:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно $10 на ставку в клубе")
+    if player.balance < 5:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно $5 на ставку в клубе")
 
     cooldown_seconds = max(5, min(300, clan.game_timeout or 10))
     now = _utc_now()
@@ -1275,24 +1275,24 @@ async def spin_clan_gameclub(
         cd.ready_at = next_ready
 
     world = await ensure_world_initialized(db)
-    player.balance -= 10
+    player.balance -= 5
     clan.balance += 1
-    world.treasury += 9
+    world.treasury += 4
 
     roll = random.randint(1, 64)
     prize = 0
     jackpot = False
     if roll == 64:
         symbols = ["7️⃣", "7️⃣", "7️⃣"]
-        prize = random.randint(225, 275)
+        prize = random.randint(100, 120)
         jackpot = True
     elif roll in (22, 43):
         sym = "🍇" if roll == 22 else "🍋"
         symbols = [sym, sym, sym]
-        prize = random.randint(100, 125)
+        prize = random.randint(45, 55)
     elif roll == 1:
         symbols = ["BAR", "BAR", "BAR"]
-        prize = random.randint(50, 75)
+        prize = random.randint(25, 35)
     else:
         pool = ["BAR", "🍇", "🍋", "7️⃣"]
         a, b = random.sample(pool, 2)
@@ -1327,7 +1327,7 @@ async def spin_clan_gameclub(
                 events.append(msg)
                 record_life_event(db, player.telegram_id, "social", msg)
     else:
-        events.append(f"🎰 [{' '.join(symbols)}] Мимо! Ставка $10 (+$1 в казну клана, +$9 городу). КД {cooldown_seconds}с.")
+        events.append(f"🎰 [{' '.join(symbols)}] Мимо! Ставка $5 (+$1 в казну клана, +$4 городу). КД {cooldown_seconds}с.")
 
     await db.commit()
     await db.refresh(player)
@@ -1339,7 +1339,7 @@ async def spin_clan_gameclub(
         "total_win": prize,
         "jackpot": jackpot,
         "clan_tax": 1,
-        "treasury_tax": 9,
+        "treasury_tax": 4,
         "cooldown_seconds": cooldown_seconds,
     }
     return player, detail, spin_payload, events

@@ -189,7 +189,7 @@ async def attack_raid_boss(
     events: list[str] = [f"💥 Вы нанесли {dmg} урона «{boss.name}»!"]
 
     # Instant participation reward
-    hit_cash = int(round(random.randint(12, 22) * _income_mult(player)))
+    hit_cash = int(round(random.randint(3, 5) * _income_mult(player)))
     player.balance += hit_cash
     xp_gain = 4 + (1 if _has_active_buff(player, "xp_10") else 0)
     await award_xp(db, player, xp_gain)
@@ -201,13 +201,13 @@ async def attack_raid_boss(
         boss.rewards_paid = True
         ranked = sorted(dmg_map.items(), key=lambda kv: int(kv[1].get("damage", 0)), reverse=True)
         total_dmg = max(1, sum(int(kv[1].get("damage", 0)) for kv in ranked))
-        pool = 400
+        pool = 100
         for rank_idx, (uid_s, info) in enumerate(ranked):
             uid = int(uid_s)
             u_row = await db.get(User, uid)
             if u_row is None:
                 continue
-            share = max(50, int(round(pool * (int(info.get("damage", 0)) / total_dmg))))
+            share = max(12, int(round(pool * (int(info.get("damage", 0)) / total_dmg))))
             u_row.balance += share
             if rank_idx < 3:
                 await add_inventory_item(db, uid, "lootbox", 1)
@@ -427,8 +427,8 @@ async def get_blackjack(db: AsyncSession, player: User) -> dict[str, Any]:
 async def start_blackjack(
     db: AsyncSession, player: User, stake: int
 ) -> tuple[User, dict[str, Any], list[str]]:
-    if stake not in (20, 50, 100):
-        raise HTTPException(status_code=400, detail="Ставка может быть 20, 50 или 100")
+    if stake not in (5, 15, 30):
+        raise HTTPException(status_code=400, detail="Ставка может быть 5, 15 или 30")
     if player.balance < stake:
         raise HTTPException(status_code=400, detail=f"Для ставки нужно ${stake}")
 
@@ -603,7 +603,7 @@ async def _is_mem_free(db: AsyncSession, uid: int) -> bool:
 
 def _mem_public(sess: MinigameSession | None, free_ok: bool) -> dict[str, Any]:
     if sess is None:
-        return {"active": False, "free_available": free_ok, "cost": 0 if free_ok else 10, "tiles": []}
+        return {"active": False, "free_available": free_ok, "cost": 0 if free_ok else 5, "tiles": []}
     d = sess.state_json or {}
     board: list[str] = d.get("board", [])
     matched: list[int] = d.get("matched", [])
@@ -615,7 +615,7 @@ def _mem_public(sess: MinigameSession | None, free_ok: bool) -> dict[str, Any]:
     return {
         "active": bool(d.get("active", False)),
         "free_available": free_ok,
-        "cost": 0 if free_ok else 10,
+        "cost": 0 if free_ok else 5,
         "tiles": tiles,
         "flips": d.get("flips", 0),
         "won": d.get("won", False),
@@ -635,9 +635,9 @@ async def get_memory(db: AsyncSession, player: User) -> dict[str, Any]:
 
 async def start_memory(db: AsyncSession, player: User) -> tuple[User, dict[str, Any], list[str]]:
     free_ok = await _is_mem_free(db, player.telegram_id)
-    cost = 0 if free_ok else 10
+    cost = 0 if free_ok else 5
     if player.balance < cost:
-        raise HTTPException(status_code=400, detail="Для игры нужно $10")
+        raise HTTPException(status_code=400, detail="Для игры нужно $5")
     if cost > 0:
         now = _utc_now()
         cd = (
@@ -717,10 +717,10 @@ async def flip_memory(
                 was_free = bool(data.get("was_free", False))
                 bonus = flips <= 18
                 if was_free:
-                    base_cash = 75 if bonus else 45
+                    base_cash = 15 if bonus else 9
                     xp_gain = 4 if bonus else 2
                 else:
-                    base_cash = 45 if bonus else 25
+                    base_cash = 8 if bonus else 5
                     xp_gain = 2 if bonus else 1
                 cash = int(round(base_cash * _income_mult(player)))
                 player.balance += cash
@@ -756,7 +756,7 @@ CAREER_DEFS: dict[str, dict[str, Any]] = {
 async def _serialize_career(player: User, row: UserCareer | None) -> dict[str, Any]:
     cd = 0
     if row and row.last_shift_at:
-        cd = max(0, int((_ensure_aware(row.last_shift_at) + timedelta(seconds=60) - _utc_now()).total_seconds()))
+        cd = max(0, int((_ensure_aware(row.last_shift_at) + timedelta(seconds=120) - _utc_now()).total_seconds()))
     return {
         "chosen": row is not None,
         "career_key": row.career_key if row else None,
@@ -789,11 +789,11 @@ async def select_career(
     elif row.career_key == career_key:
         raise HTTPException(status_code=400, detail="Эта профессия уже выбрана")
     else:
-        if player.balance < 150:
-            raise HTTPException(status_code=400, detail="Смена профессии стоит $150")
-        player.balance -= 150
+        if player.balance < 50:
+            raise HTTPException(status_code=400, detail="Смена профессии стоит $50")
+        player.balance -= 50
         row.career_key = career_key
-        msg = f"{CAREER_DEFS[career_key]['emoji']} Переквалификация в «{CAREER_DEFS[career_key]['name']}» (-$150)"
+        msg = f"{CAREER_DEFS[career_key]['emoji']} Переквалификация в «{CAREER_DEFS[career_key]['name']}» (-$50)"
     await db.commit()
     await db.refresh(player)
     return player, await _serialize_career(player, row), [msg]
@@ -807,11 +807,11 @@ async def do_career_shift(
         raise HTTPException(status_code=400, detail="Сначала выберите профессию")
     now = _utc_now()
     if row.last_shift_at:
-        rem = int((_ensure_aware(row.last_shift_at) + timedelta(seconds=60) - now).total_seconds())
+        rem = int((_ensure_aware(row.last_shift_at) + timedelta(seconds=120) - now).total_seconds())
         if rem > 0:
             raise HTTPException(status_code=400, detail=f"Следующая смена через {rem} сек.")
 
-    base = 22 + row.level * 6
+    base = 4 + row.level
     cash = int(round(base * _income_mult(player)))
     if getattr(player, "gear_tool_key", None) == "fishing_rod":
         cash = int(round(cash * 1.15))
@@ -842,9 +842,9 @@ async def do_career_shift(
 # ---------------------------------------------------------------------------
 
 CROPS: dict[str, dict[str, Any]] = {
-    "mint": {"key": "mint", "name": "Мята", "emoji": "🌿", "grow_sec": 120, "cost": 15},
-    "coffee_bean": {"key": "coffee_bean", "name": "Кофе-зёрна", "emoji": "🫘", "grow_sec": 180, "cost": 25},
-    "night_pepper": {"key": "night_pepper", "name": "Ночной перец", "emoji": "🌶", "grow_sec": 240, "cost": 35},
+    "mint": {"key": "mint", "name": "Мята", "emoji": "🌿", "grow_sec": 120, "cost": 3},
+    "coffee_bean": {"key": "coffee_bean", "name": "Кофе-зёрна", "emoji": "🫘", "grow_sec": 180, "cost": 5},
+    "night_pepper": {"key": "night_pepper", "name": "Ночной перец", "emoji": "🌶", "grow_sec": 240, "cost": 7},
 }
 
 BUFF_MEALS: dict[str, dict[str, Any]] = {
@@ -975,7 +975,7 @@ async def brew_buff_meal(
 # 7. City Lottery 19:45
 # ---------------------------------------------------------------------------
 
-LOTTERY_TICKET_PRICE = 25
+LOTTERY_TICKET_PRICE = 10
 LOTTERY_SEED = 0
 
 
@@ -1081,7 +1081,7 @@ async def buy_lottery_ticket(
     if info["my_tickets"] >= 5:
         raise HTTPException(status_code=400, detail="Лимит 5 билетов в день")
     if player.balance < LOTTERY_TICKET_PRICE:
-        raise HTTPException(status_code=400, detail="Билет стоит $25")
+        raise HTTPException(status_code=400, detail="Билет стоит $10")
     player.balance -= LOTTERY_TICKET_PRICE
     db.add(LotteryTicket(day_key=info["day_key"], user_id=player.telegram_id, nickname=player.nickname))
     await db.commit()
@@ -1148,14 +1148,14 @@ async def advance_arc3(
     if idx == len(ARC3_ORDER) - 1:
         choices["arc3_done"] = True
         choices["arc3_idx"] = len(ARC3_ORDER)
-        player.balance += 320
+        player.balance += 70
         await award_xp(db, player, 25)
         await add_inventory_item(db, player.telegram_id, "lootbox", 1)
         player.title_key = "radio_keeper"
-        events.append("📻 Арка 3 пройдена! +$320, +25 XP, Лутбокс и титул «Хранитель Эфира»!")
+        events.append("📻 Арка 3 пройдена! +$70, +25 XP, Лутбокс и титул «Хранитель Эфира»!")
     else:
         choices["arc3_idx"] = idx + 1
-        cash = 85 + idx * 20
+        cash = 18 + idx * 4
         player.balance += cash
         await award_xp(db, player, 9 + idx)
         if choice_id in ("brew_tea_arch",):
@@ -1225,8 +1225,8 @@ async def create_bounty(
         raise HTTPException(status_code=400, detail="Неизвестный предмет")
     if not (1 <= qty <= 20):
         raise HTTPException(status_code=400, detail="Количество: от 1 до 20")
-    if not (20 <= reward_cash <= 50000):
-        raise HTTPException(status_code=400, detail="Награда: от $20 до $50 000")
+    if not (5 <= reward_cash <= 50000):
+        raise HTTPException(status_code=400, detail="Награда: от $5 до $50 000")
     if player.balance < reward_cash:
         raise HTTPException(status_code=400, detail="Не хватает денег для резерва награды")
     player.balance -= reward_cash

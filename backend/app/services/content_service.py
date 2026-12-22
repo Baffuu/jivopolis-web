@@ -23,24 +23,24 @@ BUSINESS_CATALOG: dict[str, dict[str, Any]] = {
         "key": "shawarma_cart",
         "name": "Тележка с шаурмой",
         "emoji": "🌯",
-        "cost": 600,
-        "hourly_income": 18,
+        "cost": 750,
+        "hourly_income": 12,
         "bonus_desc": "Стабильная выручка в любом квартале",
     },
     "coffee_corner": {
         "key": "coffee_corner",
         "name": "Кофе-точка 71.0",
         "emoji": "☕",
-        "cost": 950,
-        "hourly_income": 28,
+        "cost": 1400,
+        "hourly_income": 22,
         "bonus_desc": "Шанс получить стаканчик кофе при сборе",
     },
     "arcade_booth": {
         "key": "arcade_booth",
         "name": "Мини-зал автоматов",
         "emoji": "🕹",
-        "cost": 1500,
-        "hourly_income": 45,
+        "cost": 2600,
+        "hourly_income": 40,
         "bonus_desc": "+30% к выручке в ивент «Жаркая Башня»",
     },
 }
@@ -48,8 +48,8 @@ BUSINESS_CATALOG: dict[str, dict[str, Any]] = {
 _DICE_MULTS = [1.0, 1.37, 1.95, 2.78, 3.95, 5.60]
 _MINE_TILE_COUNT = 20
 _MINE_TRAP_COUNT = 4
-_MINE_ENTRY_COST = 50
-_MINE_CASH_MAP = {"cobble": 10, "iron": 20, "gold": 35, "gem": 60, "topaz": 100}
+_MINE_ENTRY_COST = 10
+_MINE_CASH_MAP = {"cobble": 2, "iron": 4, "gold": 7, "gem": 12, "topaz": 20}
 
 
 def _utc_now() -> datetime:
@@ -189,7 +189,7 @@ async def resolve_encounter(
                 await add_inventory_item(db, player.telegram_id, "coffee", 1)
                 outcome_text = "Джаз удался на славу — бариста напротив угостил кофе (+6 XP, ☕ Кофе)!"
         elif choice_id == "dance":
-            cash = int(random.randint(18, 42) * (1.5 if r == "🐱" else 1.0))
+            cash = int(random.randint(2, 5) * (1.5 if r == "🐱" else 1.0))
             player.balance += cash
             await award_xp(db, player, 3)
             outcome_text = f"Прохожие зааплодировали вашему шагу — доля выручки +${cash} (+3 XP)!"
@@ -204,8 +204,8 @@ async def resolve_encounter(
                 await add_inventory_item(db, player.telegram_id, "lootbox", 1)
                 outcome_text = "В коробке оказался редкий 📦 Лутбокс!"
             elif roll < 0.65:
-                player.balance += 75
-                outcome_text = "Внутри пачка редких марок — перепродали соседу за +$75!"
+                player.balance += 9
+                outcome_text = "Внутри пачка редких марок — перепродали соседу за +$9!"
             else:
                 await add_inventory_item(db, player.telegram_id, "apple", 2)
                 await add_inventory_item(db, player.telegram_id, "chocolate", 1)
@@ -213,11 +213,11 @@ async def resolve_encounter(
             await award_xp(db, player, 3)
         elif choice_id == "haggle":
             if r == "🦝" or random.random() < 0.55:
-                player.balance += 25
+                player.balance += 3
                 await award_xp(db, player, 4)
-                outcome_text = "Торг удался! Енот уважительно кивнул и докинул +$25 сверху (+4 XP)!"
+                outcome_text = "Торг удался! Енот уважительно кивнул и докинул +$3 сверху (+4 XP)!"
             else:
-                loss = min(player.balance, 15)
+                loss = min(player.balance, 2)
                 player.balance -= loss
                 outcome_text = f"Енот надул вас на мелкой монете (-${loss}). Зато наука!"
         else:
@@ -225,15 +225,15 @@ async def resolve_encounter(
             outcome_text = "Вы спокойно прошли мимо сомнительной сделки (+2 XP)."
     elif ek == "ghost_tram":
         if choice_id == "photo":
-            cash = 65 if r == "🦉" else 45
+            cash = 8 if r == "🦉" else 6
             player.balance += cash
             await award_xp(db, player, 4)
             outcome_text = f"Редакция 71.0 FM в восторге от снимка: +${cash} и +4 XP!"
         elif choice_id == "hop_in":
             if random.random() < 0.58:
-                player.balance += 90
+                player.balance += 11
                 await award_xp(db, player, 5)
-                outcome_text = "На сиденье лежал забытый конверт старого контролёра: +$90, +5 XP!"
+                outcome_text = "На сиденье лежал забытый конверт старого контролёра: +$11, +5 XP!"
             else:
                 player.health = max(10, player.health - 10)
                 await award_xp(db, player, 3)
@@ -246,55 +246,55 @@ async def resolve_encounter(
     elif ek == "crypto_whisper":
         if choice_id == "bet_40":
             if random.random() < 0.52:
-                player.balance += 110
+                player.balance += 14
                 await award_xp(db, player, 4)
-                outcome_text = "Инсайд сработал! Вы сорвали +$110 (+4 XP)!"
+                outcome_text = "Инсайд сработал! Вы сорвали +$14 (+4 XP)!"
             else:
                 await award_xp(db, player, 2)
-                outcome_text = "Курс дёрнулся не туда — $40 ушли в воздух (+2 XP за урок)."
+                outcome_text = "Курс дёрнулся не туда — $5 ушли в воздух (+2 XP за урок)."
         elif choice_id == "eavesdrop":
             await award_xp(db, player, 3)
             if r == "🐶":
-                player.balance += 25
-                outcome_text = "Чуткий нюх вывел на забытую купюру у обменника: +$25, +3 XP!"
+                player.balance += 3
+                outcome_text = "Чуткий нюх вывел на забытую купюру у обменника: +$3, +3 XP!"
             else:
                 outcome_text = "Вы услышали полезный слух о КотоБите и намотали на ус (+3 XP)."
         else:
-            cash = random.randint(12, 25)
+            cash = random.randint(2, 3)
             player.balance += cash
             await award_xp(db, player, 2)
             outcome_text = f"Шутка зашла — прохожий угостил мелочью на чай: +${cash} (+2 XP)!"
     elif ek == "stray_kitten":
         if choice_id == "climb":
-            player.balance += 30
+            player.balance += 4
             if r == "🐸":
                 player.health = min(100, player.health + 10)
             await award_xp(db, player, 5)
-            outcome_text = "Котёнок спасён! Жители собрали вам +$30 благодарности (+5 XP)!"
+            outcome_text = "Котёнок спасён! Жители собрали вам +$4 благодарности (+5 XP)!"
         elif choice_id == "feed":
             await add_inventory_item(db, player.telegram_id, "milk", 1)
             await award_xp(db, player, 6)
             outcome_text = "Соседи растрогались и дали бутылку свежего молока (+6 XP)!"
         else:
-            player.balance += 20
+            player.balance += 2
             await award_xp(db, player, 3)
-            outcome_text = "Слаженная команда с пледом сработала идеально (+$20, +3 XP)!"
+            outcome_text = "Слаженная команда с пледом сработала идеально (+$2, +3 XP)!"
     elif ek == "abandoned_case":
         if choice_id == "police":
-            player.balance += 50
+            player.balance += 6
             await award_xp(db, player, 4)
-            outcome_text = "Дежурный поблагодарил за честность: +$50 премии и +4 XP!"
+            outcome_text = "Дежурный поблагодарил за честность: +$6 премии и +4 XP!"
         elif choice_id == "pry":
             if random.random() < 0.56:
                 await add_inventory_item(db, player.telegram_id, "lootbox", 1)
                 await award_xp(db, player, 4)
                 outcome_text = "Замок щёлкнул — внутри редкий 📦 Лутбокс (+4 XP)!"
             else:
-                fine = min(player.balance, 20)
+                fine = min(player.balance, 2)
                 player.balance -= fine
                 outcome_text = f"Внутри сработала краска и рядом оказался патруль (-${fine})!"
         else:
-            cash = random.randint(35, 65)
+            cash = random.randint(4, 8)
             player.balance += cash
             await award_xp(db, player, 3)
             outcome_text = f"Запыхавшийся хозяин отблагодарил от души: +${cash} (+3 XP)!"
@@ -306,36 +306,36 @@ async def resolve_encounter(
             outcome_text = "Выгодно! Получено: 3 жетона метро и 1 билет на электричку (+3 XP)."
         elif choice_id == "quiz_him":
             if r == "🦉" or random.random() < 0.55:
-                player.balance += 40
+                player.balance += 5
                 await award_xp(db, player, 4)
-                outcome_text = "Точно в год чеканки! Ворон отсыпал +$40 (+4 XP)!"
+                outcome_text = "Точно в год чеканки! Ворон отсыпал +$5 (+4 XP)!"
             else:
                 await award_xp(db, player, 2)
                 outcome_text = "Немного промахнулись, но узнали классную байку (+2 XP)."
         else:
-            player.balance += 15
+            player.balance += 2
             await award_xp(db, player, 3)
-            outcome_text = "Душевная беседа о старых кварталах (+$15, +3 XP)."
+            outcome_text = "Душевная беседа о старых кварталах (+$2, +3 XP)."
     elif ek == "pizza_shortcut":
         if choice_id == "guide":
-            player.balance += 32
+            player.balance += 4
             await award_xp(db, player, 3)
-            outcome_text = "Курьер успел к двери и скинул +$32 чаевых (+3 XP)!"
+            outcome_text = "Курьер успел к двери и скинул +$4 чаевых (+3 XP)!"
         elif choice_id == "help_carry":
-            cash = 65 if r == "🐶" else 45
+            cash = 8 if r == "🐶" else 6
             player.balance += cash
             player.health = min(100, player.health + 10)
             await award_xp(db, player, 4)
             outcome_text = f"Доставили горячей! +${cash}, кусок пиццы (+10 HP) и +4 XP!"
         else:
-            player.balance += 18
+            player.balance += 2
             await award_xp(db, player, 2)
-            outcome_text = "Курьер просигналил на прощание (+$18, +2 XP)."
+            outcome_text = "Курьер просигналил на прощание (+$2, +2 XP)."
     else:
         # Weather & district specialized encounters (10 new scenes)
         bonus_hit = choice.get("race_bonus") == r
-        cash = random.randint(24, 48) + (18 if bonus_hit else 0)
-        xp_gain = random.randint(3, 5)
+        cash = random.randint(3, 6) + (18 if bonus_hit else 0)
+        xp_gain = random.randint(2, 3)
         player.balance += cash
         if choice_id in {"share_tea", "step_back", "skip_stone", "rest_tunnel", "listen_warm", "tune_back", "taste_both"}:
             player.health = min(100, player.health + 9)
@@ -364,7 +364,7 @@ async def resolve_encounter(
             )
         )
     ).scalar_one_or_none()
-    next_ready = now + timedelta(seconds=45)
+    next_ready = now + timedelta(seconds=90)
     if cd is None:
         db.add(UserCooldown(user_id=player.telegram_id, action_key="encounter", ready_at=next_ready))
     else:
@@ -394,8 +394,8 @@ async def get_dice_state(db: AsyncSession, player: User) -> dict[str, Any]:
 async def start_dice_game(
     db: AsyncSession, player: User, stake: int
 ) -> tuple[User, dict[str, Any], list[str]]:
-    if stake not in (20, 50, 100):
-        raise HTTPException(status_code=400, detail="Ставка: $20, $50 или $100")
+    if stake not in (5, 15, 30):
+        raise HTTPException(status_code=400, detail="Ставка: $5, $15 или $30")
     if player.balance < stake:
         raise HTTPException(status_code=400, detail=f"Недостаточно средств (нужно ${stake})")
     existing = await _get_session(db, player.telegram_id, "dice")

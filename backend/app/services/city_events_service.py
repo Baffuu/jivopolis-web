@@ -35,7 +35,7 @@ CITY_EVENTS: list[dict[str, str]] = [
         "key": "pizza_rush",
         "title": "Час пик Owlpizza",
         "short_desc": "Горячие заказы разлетаются молниеносно — увеличенные чаевые за доставку в срок.",
-        "bonus_tag": "+$45 ПИЦЦА",
+        "bonus_tag": "+$10 ПИЦЦА",
         "icon_key": "shop_diner",
         "accent": "gold",
     },

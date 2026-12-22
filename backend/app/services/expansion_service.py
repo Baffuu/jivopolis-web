@@ -36,25 +36,25 @@ from .user_service import add_inventory_item, award_xp, get_inventory_map
 # ---------------------------------------------------------------------------
 
 PET_CATALOG: dict[str, dict[str, Any]] = {
-    "kitten": {"key": "kitten", "name": "Дворовый Котёнок", "emoji": "🐱", "cost": 280, "perk": "+$8 бонус к подработкам и ларьку"},
-    "corgi": {"key": "corgi", "name": "Корги-Сыщик", "emoji": "🐶", "cost": 350, "perk": "+2 XP за кормёжку и прогулки"},
-    "raven": {"key": "raven", "name": "Ворон-Связной", "emoji": "🐦‍⬛", "cost": 420, "perk": "Шанс найти жетон при кормёжке"},
-    "froglet": {"key": "froglet", "name": "Лягушонок-Рыбак", "emoji": "🐸", "cost": 320, "perk": "+5 HP при отдыхе и заботе"},
+    "kitten": {"key": "kitten", "name": "Дворовый Котёнок", "emoji": "🐱", "cost": 350, "perk": "+$3 бонус за заботу"},
+    "corgi": {"key": "corgi", "name": "Корги-Сыщик", "emoji": "🐶", "cost": 480, "perk": "+2 XP за кормёжку"},
+    "raven": {"key": "raven", "name": "Ворон-Связной", "emoji": "🐦‍⬛", "cost": 600, "perk": "Шанс найти жетон при кормёжке"},
+    "froglet": {"key": "froglet", "name": "Лягушонок-Рыбак", "emoji": "🐸", "cost": 420, "perk": "+5 HP при отдыхе и заботе"},
 }
 
 GARAGE_CARS: dict[str, dict[str, Any]] = {
-    "scooter": {"key": "scooter", "name": "Городской самокат", "emoji": "🛴", "min_level": 1, "base_pay": 18},
-    "taxi_pro": {"key": "taxi_pro", "name": "Ночной кэб Котая", "emoji": "🚕", "min_level": 4, "base_pay": 32},
-    "red_car": {"key": "red_car", "name": "Красный седан", "emoji": "🚗", "item_req": "red_car", "base_pay": 55},
-    "blue_car": {"key": "blue_car", "name": "Синий универсал", "emoji": "🚙", "item_req": "blue_car", "base_pay": 70},
-    "racing_car": {"key": "racing_car", "name": "Гоночный болид", "emoji": "🏎️", "item_req": "racing_car", "base_pay": 95},
+    "scooter": {"key": "scooter", "name": "Городской самокат", "emoji": "🛴", "min_level": 1, "base_pay": 3},
+    "taxi_pro": {"key": "taxi_pro", "name": "Ночной кэб Котая", "emoji": "🚕", "min_level": 4, "base_pay": 6},
+    "red_car": {"key": "red_car", "name": "Красный седан", "emoji": "🚗", "item_req": "red_car", "base_pay": 10},
+    "blue_car": {"key": "blue_car", "name": "Синий универсал", "emoji": "🚙", "item_req": "blue_car", "base_pay": 14},
+    "racing_car": {"key": "racing_car", "name": "Гоночный болид", "emoji": "🏎️", "item_req": "racing_car", "base_pay": 20},
 }
 
 FISH_SPECIES = ["seashell", "blue_fish", "tropical_fish", "blowfish", "shrimp"]
 FISH_MILESTONES: list[dict[str, Any]] = [
-    {"count": 2, "title": "Любитель пирса", "money": 150, "xp": 6, "items": {"fishing_rod": 2}},
-    {"count": 4, "title": "Мастер тони", "money": 320, "xp": 12, "items": {"lootbox": 1}},
-    {"count": 5, "title": "Король Морского", "money": 650, "xp": 20, "items": {"gold_medal": 1, "walrus": 1}},
+    {"count": 2, "title": "Любитель пирса", "money": 35, "xp": 6, "items": {"fishing_rod": 2}},
+    {"count": 4, "title": "Мастер тони", "money": 75, "xp": 12, "items": {"lootbox": 1}},
+    {"count": 5, "title": "Король Морского", "money": 150, "xp": 20, "items": {"gold_medal": 1, "walrus": 1}},
 ]
 
 TITLE_DEFS: dict[str, dict[str, Any]] = {
@@ -548,8 +548,8 @@ async def feed_pet(
             await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
             bonus = " (+🎫 Ворон принёс жетон!)"
         elif pet.pet_key == "kitten":
-            player.balance += 8
-            bonus = " (+$8 на удачу!)"
+            player.balance += 3
+            bonus = " (+$3 на удачу!)"
     else:
         bonus = " (бонус питомца перезаряжается)"
     await db.commit()
@@ -584,7 +584,7 @@ async def get_garage_info(db: AsyncSession, player: User) -> dict[str, Any]:
     return {
         "active_car": g.active_car,
         "level": g.level,
-        "upgrade_cost": 350 * g.level if g.level < 3 else None,
+        "upgrade_cost": 250 * g.level if g.level < 3 else None,
         "rides_done": g.rides_done,
         "cooldown_seconds": cd_left,
         "cars": cars,
@@ -606,7 +606,7 @@ async def upgrade_or_select_garage(
     elif action == "upgrade":
         if g.level >= 3:
             raise HTTPException(status_code=400, detail="Гараж уже 3 уровня!")
-        cost = 350 * g.level
+        cost = 250 * g.level
         if player.balance < cost:
             raise HTTPException(status_code=400, detail=f"Нужно ${cost}")
         player.balance -= cost
@@ -631,7 +631,7 @@ async def run_taxi_gig(
             detail=f"Следующий заказ такси через {info['cooldown_seconds']} сек.",
         )
     cdef = GARAGE_CARS.get(g.active_car, GARAGE_CARS["scooter"])
-    pay = int(round(cdef["base_pay"] * (1 + (g.level - 1) * 0.25))) + random.randint(0, 18)
+    pay = int(round(cdef["base_pay"] * (1 + (g.level - 1) * 0.25))) + random.randint(0, 2)
     player.balance += pay
     g.rides_done += 1
     g.last_ride_at = _utc_now()
@@ -664,7 +664,7 @@ async def start_conveyor(db: AsyncSession, player: User) -> dict[str, Any]:
     if cd and _ensure_aware(cd.ready_at) > now:
         rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
         raise HTTPException(status_code=400, detail=f"Следующая смена на конвейере через {rem} сек.")
-    ready = now + timedelta(seconds=120)
+    ready = now + timedelta(seconds=180)
     if cd is None:
         db.add(UserCooldown(user_id=player.telegram_id, action_key="conveyor", ready_at=ready))
     else:
@@ -704,7 +704,7 @@ async def finish_conveyor(
         raise HTTPException(status_code=404, detail="Запустите смену на конвейере")
     seq: list[str] = list(row.state_json.get("sequence", []))
     correct = sum(1 for a, b in zip(seq, answers) if a == b)
-    payout = correct * 7 + (12 if correct == len(seq) else 0)
+    payout = correct * 1 + (4 if correct == len(seq) else 0)
     xp_gain = 2 + (1 if correct >= 5 else 0)
     player.balance += payout
     await award_xp(db, player, xp_gain)

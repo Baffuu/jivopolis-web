@@ -1760,7 +1760,7 @@ export function ZhivophoneModal({
                 </div>
               )}
               <div className="flex items-center justify-between text-xs text-[#9aa0b4]">
-                <span>Ставка: $10 · Джекпотов: {player.total_jackpots}</span>
+                <span>Ставка: $2 · Джекпотов: {player.total_jackpots}</span>
                 <span>Призовой фонд: ${worldState?.treasury ?? 0}</span>
               </div>
               <button
@@ -1768,7 +1768,7 @@ export function ZhivophoneModal({
                   busy ||
                   player.is_dead ||
                   player.is_imprisoned ||
-                  player.balance < 10 ||
+                  player.balance < 2 ||
                   (activitiesStatus?.cooldowns?.gameclub ?? 0) > 0
                 }
                 onClick={() =>
@@ -1789,7 +1789,7 @@ export function ZhivophoneModal({
               >
                 {(activitiesStatus?.cooldowns?.gameclub ?? 0) > 0
                   ? `Подождите (${activitiesStatus?.cooldowns?.gameclub}с)`
-                  : "Крутить автомат ($10)"}
+                  : "Крутить автомат ($2)"}
               </button>
             </div>
           )}

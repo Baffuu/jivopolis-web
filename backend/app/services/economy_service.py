@@ -564,10 +564,10 @@ async def rob_bank(db: AsyncSession, player: User) -> tuple[User, int, list[str]
         success_chance = max(0.25, success_chance - 0.12)
 
     if random.random() < min(0.85, success_chance):
-        base_loot = min(1500, max(50, int(world.treasury * 0.15)))
-        if inv.get("bomb", 0) > 0 and world.treasury >= base_loot + 300:
+        base_loot = min(300, max(15, int(world.treasury * 0.12)))
+        if inv.get("bomb", 0) > 0 and world.treasury >= base_loot + 100:
             await add_inventory_item(db, player.telegram_id, "bomb", -1)
-            bonus = min(500, max(150, int((world.treasury - base_loot) * 0.10)))
+            bonus = min(120, max(30, int((world.treasury - base_loot) * 0.08)))
             loot = base_loot + bonus
             note = " (💣 Бомба вскрыла главный сейф!)"
         else:

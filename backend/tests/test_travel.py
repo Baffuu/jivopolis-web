@@ -53,14 +53,14 @@ async def test_metro_tickets_switch_and_travel_cycle(
         json={"nickname": "Путешественник", "race": "🐱"},
     )
 
-    # Buy 1 metro ticket ($25 out of $50 starting balance)
+    # Buy 1 metro ticket ($3 out of $25 starting balance)
     buy_res = await client.post(
         "/api/travel/tickets/buy",
         headers=headers,
         json={"item_key": "metrotoken", "quantity": 1},
     )
     assert buy_res.status_code == 200
-    assert buy_res.json()["balance"] == 25
+    assert buy_res.json()["balance"] == 22
 
     opts = await client.get("/api/travel/options", headers=headers)
     assert opts.status_code == 200
@@ -161,7 +161,7 @@ async def test_plane_walk_taxi_and_tram_crash(
         json={"mode": "plane", "destination": "Аэропорт Борисов"},
     )
     assert fly.status_code == 200
-    assert fly.json()["player"]["balance"] == 4925
+    assert fly.json()["player"]["balance"] == 4975
 
     async with session_factory() as db:
         user = await db.get(User, 777002)

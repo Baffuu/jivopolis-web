@@ -19,44 +19,44 @@ TOWER_MILESTONES: list[dict[str, Any]] = [
     {
         "floor": 3,
         "title": "Разведчик арены",
-        "money": 120,
+        "money": 25,
         "items": {"lootbox": 1},
-        "reward_label": "+$120 и 1 лутбокс",
+        "reward_label": "+$25 и 1 лутбокс",
     },
     {
         "floor": 5,
         "title": "Бронза Башни",
-        "money": 200,
+        "money": 45,
         "items": {"bronze_medal": 1},
-        "reward_label": "+$200 и Бронзовая медаль",
+        "reward_label": "+$45 и Бронзовая медаль",
     },
     {
         "floor": 10,
         "title": "Хитрый претендент",
-        "money": 450,
+        "money": 95,
         "items": {"fox": 1},
-        "reward_label": "+$450 и маска Лиса",
+        "reward_label": "+$95 и маска Лиса",
     },
     {
         "floor": 15,
         "title": "Серебряный боец",
-        "money": 700,
+        "money": 150,
         "items": {"silver_medal": 1},
-        "reward_label": "+$700 и Серебряная медаль",
+        "reward_label": "+$150 и Серебряная медаль",
     },
     {
         "floor": 25,
         "title": "Вожак арены",
-        "money": 1200,
+        "money": 260,
         "items": {"gold_medal": 1, "wolf": 1},
-        "reward_label": "+$1200, Золотая медаль и маска Волка",
+        "reward_label": "+$260, Золотая медаль и маска Волка",
     },
     {
         "floor": 50,
         "title": "Легенда Живополиса",
-        "money": 3000,
+        "money": 650,
         "items": {"robot": 1, "lootbox": 2},
-        "reward_label": "+$3000, маска Робота и 2 лутбокса",
+        "reward_label": "+$650, маска Робота и 2 лутбокса",
     },
 ]
 
@@ -461,7 +461,7 @@ async def get_tower_overview(db: AsyncSession, player: User) -> dict[str, Any]:
         "tower_hp": max(20, min(prof["max_hp"], player.tower_hp)) if floor > 1 else prof["max_hp"],
         "tower_max_hp": prof["max_hp"],
         "tower_run_wins": player.tower_run_wins,
-        "next_reward_money": int(round((35 + floor * 18 + (65 if is_boss else 0)) * arena_bonus)),
+        "next_reward_money": int(round((4 + floor * 1 + (8 if is_boss else 0)) * arena_bonus)),
         "next_reward_xp": 2 + (floor // 3) + (3 if is_boss else 0),
         "next_is_boss": is_boss,
         "event_bonus_active": arena_bonus > 1.0,
@@ -602,7 +602,7 @@ async def play_tower_turn(
         arena_bonus = 1.35 if get_active_event_key(world) == "arena_hype" else 1.0
         ending_key = getattr(player, "story_ending_key", None)
         destroy_mult = 1.15 if ending_key == "destroy" else 1.0
-        reward = int(round((35 + cleared * 18 + (65 if run.enemy_is_boss else 0)) * arena_bonus * destroy_mult))
+        reward = int(round((4 + cleared * 1 + (8 if run.enemy_is_boss else 0)) * arena_bonus * destroy_mult))
         xp_gain = 2 + (cleared // 3) + (3 if run.enemy_is_boss else 0) + (1 if ending_key == "secret" else 0)
         player.balance += reward
         await award_xp(db, player, xp_gain)
@@ -704,9 +704,9 @@ async def finish_arena_tower_season(db: AsyncSession) -> dict[str, Any]:
     ).scalars().all()
 
     prizes = [
-        (1500, {"gold_medal": 1, "lootbox": 2}, "🥇"),
-        (900, {"silver_medal": 1, "lootbox": 1}, "🥈"),
-        (500, {"bronze_medal": 1}, "🥉"),
+        (350, {"gold_medal": 1, "lootbox": 2}, "🥇"),
+        (200, {"silver_medal": 1, "lootbox": 1}, "🥈"),
+        (100, {"bronze_medal": 1}, "🥉"),
     ]
     summary_parts: list[str] = []
     winners_archive: list[dict[str, Any]] = []

@@ -566,7 +566,7 @@ async def test_shop_24_limited_stock_depletion_and_guards(
         client, session_factory, 600008, balance=10_000, place="Вокзальная"
     )
     h_poor = await _register_player(
-        client, session_factory, 600009, balance=10, place="Вокзальная"
+        client, session_factory, 600009, balance=9, place="Вокзальная"
     )
 
     too_many = await client.post(
@@ -651,8 +651,8 @@ async def test_owlpizza_delivery_success_borisov_factory_and_other_stop(
     def mock_randint(a: int, b: int) -> int:
         if (a, b) == (2, 6):
             return 2  # Жодино (7) + 2 = Борисовский завод (9)
-        if (a, b) == (150, 300):
-            return 225
+        if (a, b) == (35, 65):
+            return 50
         return a
 
     monkeypatch.setattr("random.randint", mock_randint)
@@ -702,8 +702,8 @@ async def test_owlpizza_delivery_success_borisov_factory_and_other_stop(
     assert p["current_place"] == "Борисовский завод"
     assert p["delivery_place"] is None
     assert p["delivery_deadline_at"] is None
-    rush_bonus = 45 if any("Час пик" in e for e in done.json()["events"]) else 0
-    assert p["balance"] == 500 + 225 + 75 + rush_bonus
+    rush_bonus = 10 if any("Час пик" in e for e in done.json()["events"]) else 0
+    assert p["balance"] == 500 + 50 + 15 + rush_bonus
     assert p["xp"] == 30 + 9
     assert any("Заказ доставлен" in e for e in done.json()["events"])
 
@@ -722,8 +722,8 @@ async def test_owlpizza_delivery_success_borisov_factory_and_other_stop(
     def mock_randint_morskoy(a: int, b: int) -> int:
         if (a, b) == (2, 6):
             return 3  # Жодино (7) + 3 = Морской (10)
-        if (a, b) == (150, 300):
-            return 225
+        if (a, b) == (35, 65):
+            return 50
         return a
 
     monkeypatch.setattr("random.randint", mock_randint_morskoy)
@@ -745,8 +745,8 @@ async def test_owlpizza_delivery_success_borisov_factory_and_other_stop(
 
     d2 = await client.post("/api/travel/complete", headers=h2)
     assert d2.status_code == 200
-    rush_bonus2 = 45 if any("Час пик" in e for e in d2.json()["events"]) else 0
-    assert d2.json()["player"]["balance"] == 500 + 225 + rush_bonus2
+    rush_bonus2 = 10 if any("Час пик" in e for e in d2.json()["events"]) else 0
+    assert d2.json()["player"]["balance"] == 500 + 50 + rush_bonus2
     ach2 = await client.get("/api/player/achievements", headers=h2)
     courier2 = next(a for a in ach2.json() if a["key"] == "courier_achieve")
     assert courier2["unlocked"] is False
@@ -882,11 +882,11 @@ async def test_casino_treasury_shortfall_and_cooldown(
         world.treasury = 0
         await db.commit()
 
-    monkeypatch.setattr("random.randint", lambda a, b: 64 if b == 64 else 250)
+    monkeypatch.setattr("random.randint", lambda a, b: 64 if b == 64 else 52)
     spin1 = await client.post("/api/activities/casino/spin", headers=h)
     assert spin1.status_code == 200
     data1 = spin1.json()
-    assert data1["player"]["balance"] == 190
+    assert data1["player"]["balance"] == 198
     assert data1["player"]["total_jackpots"] == 0
     assert data1["spin"]["prize"] == 0
     assert any("не осталось денег" in e for e in data1["events"])
@@ -894,38 +894,38 @@ async def test_casino_treasury_shortfall_and_cooldown(
     async with session_factory() as db:
         world = await db.get(WorldState, 1)
         assert world is not None
-        assert world.treasury == 10
+        assert world.treasury == 2
 
     # Rapid second spin must be blocked by 10s cooldown
     rapid = await client.post("/api/activities/casino/spin", headers=h)
     assert rapid.status_code == 400
 
-    # Non-jackpot win (roll=1, prize=60) when treasury=5 (+5=10 < 60)
+    # Non-jackpot win (roll=1, prize=15) when treasury=2 (+2=4 < 15)
     h2 = await _register_player(client, session_factory, 600016, balance=100)
-    monkeypatch.setattr("random.randint", lambda a, b: 1 if b == 64 else 60)
+    monkeypatch.setattr("random.randint", lambda a, b: 1 if b == 64 else 15)
     spin2 = await client.post("/api/activities/casino/spin", headers=h2)
     assert spin2.status_code == 200
     assert spin2.json()["spin"]["prize"] == 0
-    assert spin2.json()["player"]["balance"] == 90
+    assert spin2.json()["player"]["balance"] == 98
 
-    # Exact boundary: treasury=45 + 5 = 50 == prize 50 -> pays out cleanly!
+    # Exact boundary: treasury=12 + 2 = 14 == prize 14 -> pays out cleanly!
     h3 = await _register_player(client, session_factory, 600017, balance=100)
     async with session_factory() as db:
         world = await db.get(WorldState, 1)
         assert world is not None
-        world.treasury = 40
+        world.treasury = 12
         await db.commit()
-    monkeypatch.setattr("random.randint", lambda a, b: 1 if b == 64 else 50)
+    monkeypatch.setattr("random.randint", lambda a, b: 1 if b == 64 else 14)
     spin3 = await client.post("/api/activities/casino/spin", headers=h3)
     assert spin3.status_code == 200
-    assert spin3.json()["spin"]["prize"] == 50
-    assert spin3.json()["player"]["balance"] == 140
+    assert spin3.json()["spin"]["prize"] == 14
+    assert spin3.json()["player"]["balance"] == 112
     async with session_factory() as db:
         world = await db.get(WorldState, 1)
         assert world is not None
         assert world.treasury == 0
 
-    h_poor = await _register_player(client, session_factory, 600018, balance=9)
+    h_poor = await _register_player(client, session_factory, 600018, balance=1)
     spin_poor = await client.post("/api/activities/casino/spin", headers=h_poor)
     assert spin_poor.status_code == 400
 
@@ -969,7 +969,7 @@ async def test_quiz_timeout_wrong_answer_punishment_and_replay(
     )
     assert exp_res.status_code == 200
     assert exp_res.json()["correct"] is False
-    assert exp_res.json()["player"]["balance"] == 90
+    assert exp_res.json()["player"]["balance"] == 97
     assert any("Время вышло" in e for e in exp_res.json()["events"])
 
     blocked_geo = await client.post(
@@ -1014,7 +1014,7 @@ async def test_quiz_timeout_wrong_answer_punishment_and_replay(
     )
     assert wrong_res.status_code == 200
     assert wrong_res.json()["correct"] is False
-    assert wrong_res.json()["player"]["balance"] == 80
+    assert wrong_res.json()["player"]["balance"] == 94
 
     blocked_math = await client.post(
         "/api/activities/quiz/start", headers=h1, json={"game": "math"}
@@ -1066,7 +1066,7 @@ async def test_quiz_timeout_wrong_answer_punishment_and_replay(
     )
     assert g_res.status_code == 200
     assert g_res.json()["correct"] is False
-    assert g_res.json()["player"]["balance"] == 70
+    assert g_res.json()["player"]["balance"] == 91
 
     g_cap = await client.post(
         "/api/activities/quiz/start", headers=h1, json={"game": "gears"}
@@ -1121,8 +1121,8 @@ async def test_quiz_double_wrong_answer_skips_second_penalty(
     r1 = await client.post("/api/activities/quiz/answer", headers=h, json={"token": mt1, "answer": mw1})
     assert r1.status_code == 200
     r2 = await client.post("/api/activities/quiz/answer", headers=h, json={"token": mt2, "answer": mw2})
-    assert r2.status_code == 200 and r2.json()["player"]["balance"] == 80, (
-        f"Double wrong answer on stacked math quizzes returned {r2.status_code} ({r2.json()}) and skipped -$10 penalty!"
+    assert r2.status_code == 200 and r2.json()["player"]["balance"] == 94, (
+        f"Double wrong answer on stacked math quizzes returned {r2.status_code} ({r2.json()}) and skipped -$3 penalty!"
     )
 
 
@@ -1143,7 +1143,7 @@ async def test_quiz_replay_after_inmemory_nonce_eviction(
 
     ok1 = await client.post("/api/activities/quiz/answer", headers=h, json={"token": tok, "answer": ans})
     assert ok1.status_code == 200
-    assert ok1.json()["player"]["balance"] == 140
+    assert ok1.json()["player"]["balance"] == 106
 
     # Simulate server restart / 2000-entry deque eviction
     _CONSUMED_QUIZ_NONCES.clear()
@@ -1304,7 +1304,7 @@ async def test_tricky_place_interactions_and_misc_invariants(
         json={"item_key": "cobble", "quantity": 3},
     )
     assert good_sell_res.status_code == 200
-    assert good_sell_res.json()["player"]["balance"] == 9200 + 30
+    assert good_sell_res.json()["player"]["balance"] == 9750 + 6
 
     deliv_buy = await client.post(
         "/api/economy/shops/buy",
@@ -1312,7 +1312,7 @@ async def test_tricky_place_interactions_and_misc_invariants(
         json={"shop_key": "delivery", "item_key": "clown", "quantity": 1},
     )
     assert deliv_buy.status_code == 200
-    assert deliv_buy.json()["player"]["balance"] == 9230 - (ITEMS["clown"].cost + 15)
+    assert deliv_buy.json()["player"]["balance"] == 9756 - (ITEMS["clown"].cost + 4)
 
     # Рынок: sell food/masks (yes), sell resource or building_material (no)
     async with session_factory() as db:

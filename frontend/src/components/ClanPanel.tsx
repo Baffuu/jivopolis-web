@@ -361,7 +361,7 @@ export function ClanPanel({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[#efb15c] flex items-center gap-1.5">
                       <Dices className="w-4 h-4" />
-                      <span>Игровой клуб ($10: +$1 клану и +$9 городу)</span>
+                      <span>Игровой клуб ($5: +$1 клану и +$4 городу)</span>
                     </span>
                     <span className="text-[10px] text-[#9aa0b4]">
                       КД {selectedClan.game_timeout ?? 10}с
@@ -383,7 +383,7 @@ export function ClanPanel({
                     }
                     className="tactile-btn w-full rounded-xl bg-[#efb15c] disabled:opacity-35 text-[#0e1017] font-extrabold py-2 text-xs"
                   >
-                    🎰 Крутить автомат клуба ($10)
+                    🎰 Крутить автомат клуба ($5)
                   </button>
                 </div>
               )}
@@ -474,11 +474,11 @@ export function ClanPanel({
                   <div className="flex flex-wrap gap-1.5">
                     {!selectedClan.addon_location ? (
                       <button
-                        disabled={busy || selectedClan.balance < 1200}
+                        disabled={busy || selectedClan.balance < 400}
                         onClick={() => void run(() => api.buyClanAddon("addon_location"))}
                         className="tactile-btn rounded-xl bg-[#7ecba1]/20 border border-[#7ecba1]/35 px-2.5 py-1.5 text-[11px] font-bold text-[#7ecba1] disabled:opacity-35"
                       >
-                        🏙 На карте района ($1200)
+                        🏙 На карте района ($400)
                       </button>
                     ) : (
                       <button
@@ -486,17 +486,17 @@ export function ClanPanel({
                         onClick={() => void run(() => api.sellClanAddon("addon_location"))}
                         className="tactile-btn rounded-xl bg-[#1c182a] border border-[#07060b] px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
                       >
-                        💸 Продать локацию (+$600)
+                        💸 Продать локацию (+$200)
                       </button>
                     )}
 
                     {!selectedClan.addon_gameclub ? (
                       <button
-                        disabled={busy || selectedClan.balance < 700}
+                        disabled={busy || selectedClan.balance < 250}
                         onClick={() => void run(() => api.buyClanAddon("addon_gameclub"))}
                         className="tactile-btn rounded-xl bg-[#efb15c]/20 border border-[#efb15c]/35 px-2.5 py-1.5 text-[11px] font-bold text-[#efb15c] disabled:opacity-35"
                       >
-                        🎰 Игровой клуб ($700)
+                        🎰 Игровой клуб ($250)
                       </button>
                     ) : (
                       <button
@@ -504,7 +504,7 @@ export function ClanPanel({
                         onClick={() => void run(() => api.sellClanAddon("addon_gameclub"))}
                         className="tactile-btn rounded-xl bg-[#1c182a] border border-[#07060b] px-2.5 py-1.5 text-[11px] font-semibold text-[#9aa0b4]"
                       >
-                        💸 Продать клуб (+$350)
+                        💸 Продать клуб (+$125)
                       </button>
                     )}
                   </div>

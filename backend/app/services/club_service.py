@@ -21,7 +21,7 @@ from .life_service import record_life_event
 from .pass_service import advance_weekly_pass
 from .user_service import add_inventory_item, award_xp, get_inventory_map
 
-PASS_1945_PRICE_CASH = 1200
+PASS_1945_PRICE_CASH = 600
 PASS_1945_DURATION_DAYS = 7
 
 PASS_1945_PERKS: list[str] = [
@@ -34,24 +34,24 @@ PASS_1945_PERKS: list[str] = [
 ]
 
 STREAK_REWARDS: list[dict[str, Any]] = [
-    {"day": 1, "money": 60, "xp": 2, "items": {}, "label": "+$60, +2 XP"},
-    {"day": 2, "money": 90, "xp": 3, "items": {"apple": 2}, "label": "+$90, 2 яблока"},
-    {"day": 3, "money": 120, "xp": 4, "items": {"metrotoken": 2}, "label": "+$120, 2 жетона"},
-    {"day": 4, "money": 160, "xp": 5, "items": {"coffee": 1}, "label": "+$160, кофе"},
-    {"day": 5, "money": 210, "xp": 6, "items": {"lootbox": 1}, "label": "+$210, лутбокс"},
-    {"day": 6, "money": 280, "xp": 8, "items": {"silver_medal": 1}, "label": "+$280, серебро"},
-    {"day": 7, "money": 400, "xp": 15, "items": {"lootbox": 2, "alien": 1}, "label": "+$400, 2 лутбокса и маска Пришельца"},
+    {"day": 1, "money": 12, "xp": 2, "items": {}, "label": "+$12, +2 XP"},
+    {"day": 2, "money": 16, "xp": 3, "items": {"apple": 2}, "label": "+$16, 2 яблока"},
+    {"day": 3, "money": 22, "xp": 4, "items": {"metrotoken": 2}, "label": "+$22, 2 жетона"},
+    {"day": 4, "money": 28, "xp": 5, "items": {"coffee": 1}, "label": "+$28, кофе"},
+    {"day": 5, "money": 36, "xp": 6, "items": {"lootbox": 1}, "label": "+$36, лутбокс"},
+    {"day": 6, "money": 48, "xp": 8, "items": {"silver_medal": 1}, "label": "+$48, серебро"},
+    {"day": 7, "money": 75, "xp": 15, "items": {"lootbox": 1, "alien": 1}, "label": "+$75, лутбокс и маска Пришельца"},
 ]
 
 ORDER_POOL: list[dict[str, Any]] = [
-    {"key": "iron_order", "npc": "Мастер Семён", "item_key": "iron", "qty": 2, "money": 140, "xp": 6},
-    {"key": "apple_order", "npc": "Шеф «Енот Кебаба»", "item_key": "apple", "qty": 2, "money": 85, "xp": 4},
-    {"key": "cobble_order", "npc": "Дядя Оскар", "item_key": "cobble", "qty": 5, "money": 95, "xp": 4},
-    {"key": "seashell_order", "npc": "Агент Лиса", "item_key": "seashell", "qty": 1, "money": 125, "xp": 5},
-    {"key": "fish_order", "npc": "Диктор 71.0 FM", "item_key": "blue_fish", "qty": 1, "money": 135, "xp": 6},
-    {"key": "milk_order", "npc": "Шеф «Енот Кебаба»", "item_key": "milk", "qty": 1, "money": 90, "xp": 4},
-    {"key": "coffee_order", "npc": "Диктор 71.0 FM", "item_key": "coffee", "qty": 1, "money": 120, "xp": 5},
-    {"key": "shrimp_order", "npc": "Агент Лиса", "item_key": "shrimp", "qty": 1, "money": 155, "xp": 7},
+    {"key": "iron_order", "npc": "Мастер Семён", "item_key": "iron", "qty": 2, "money": 24, "xp": 6},
+    {"key": "apple_order", "npc": "Шеф «Енот Кебаба»", "item_key": "apple", "qty": 2, "money": 16, "xp": 4},
+    {"key": "cobble_order", "npc": "Дядя Оскар", "item_key": "cobble", "qty": 5, "money": 18, "xp": 4},
+    {"key": "seashell_order", "npc": "Агент Лиса", "item_key": "seashell", "qty": 1, "money": 26, "xp": 5},
+    {"key": "fish_order", "npc": "Диктор 71.0 FM", "item_key": "blue_fish", "qty": 1, "money": 18, "xp": 6},
+    {"key": "milk_order", "npc": "Шеф «Енот Кебаба»", "item_key": "milk", "qty": 1, "money": 16, "xp": 4},
+    {"key": "coffee_order", "npc": "Диктор 71.0 FM", "item_key": "coffee", "qty": 1, "money": 18, "xp": 5},
+    {"key": "shrimp_order", "npc": "Агент Лиса", "item_key": "shrimp", "qty": 1, "money": 24, "xp": 7},
 ]
 
 
@@ -213,7 +213,7 @@ async def get_onboarding_guide(db: AsyncSession, player: User) -> dict[str, Any]
         "total": len(steps),
         "all_done": all_done,
         "claimed": claimed,
-        "reward_label": "+$200, +10 XP и Лутбокс",
+        "reward_label": "+$45, +10 XP и Лутбокс",
         "day_key": day_key,
     }
 
@@ -228,7 +228,7 @@ async def claim_onboarding_guide(
         raise HTTPException(status_code=400, detail="Выполните все 4 шага новичка!")
 
     mult = 1.10 if has_pass_1945(player) else 1.0
-    cash = int(round(200 * mult))
+    cash = int(round(45 * mult))
     player.balance += cash
     await award_xp(db, player, 10)
     await add_inventory_item(db, player.telegram_id, "lootbox", 1)

@@ -176,10 +176,10 @@ SHOPS: dict[str, ShopDef] = {
         key="delivery",
         name="Доставка на телефон",
         emoji="🚚",
-        description="Заказ товаров из ТЦ МиГ куда угодно (+$15 к цене за доставку)",
+        description="Заказ товаров из ТЦ МиГ куда угодно (+$4 к цене за доставку)",
         places=[],
         required_item="phone",
-        tip_per_item=15,
+        tip_per_item=4,
         items=[
             "snowman", "snowflake", "xmas_tree", "fairy",
             "santa_claus", "mrs_claus", "party_popper", "fireworks",

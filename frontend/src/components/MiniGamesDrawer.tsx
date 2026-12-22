@@ -50,7 +50,7 @@ export function MiniGamesModal({
   const [mem, setMem] = useState<MemoryState | null>(null);
   const [codeDraft, setCodeDraft] = useState("");
   const [caches, setCaches] = useState<DailyCacheItem[]>([]);
-  const [stake, setStake] = useState<20 | 50 | 100>(20);
+  const [stake, setStake] = useState<5 | 15 | 30>(5);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -170,12 +170,12 @@ export function MiniGamesModal({
                 <div className="grid grid-cols-3 gap-2">
                   <button type="button" disabled={busy} onClick={() => void run(async () => { const r = await api.actionBlackjack("hit"); setBj(r.state); await onSync(r); })} className="rounded-xl bg-[#36c98e] text-[#07120d] py-2.5 text-xs font-bold">Ещё</button>
                   <button type="button" disabled={busy} onClick={() => void run(async () => { const r = await api.actionBlackjack("stand"); setBj(r.state); await onSync(r); })} className="rounded-xl bg-[#ffbe3b] text-[#0c0a12] py-2.5 text-xs font-bold">Хватит</button>
-                  <button type="button" disabled={busy || (bj.player_cards?.length ?? 0) !== 2 || player.balance < (bj.stake ?? 20)} onClick={() => void run(async () => { const r = await api.actionBlackjack("double"); setBj(r.state); await onSync(r); })} className="rounded-xl bg-white/10 text-[#f5ebd4] py-2.5 text-xs font-bold disabled:opacity-35">×2</button>
+                  <button type="button" disabled={busy || (bj.player_cards?.length ?? 0) !== 2 || player.balance < (bj.stake ?? 5)} onClick={() => void run(async () => { const r = await api.actionBlackjack("double"); setBj(r.state); await onSync(r); })} className="rounded-xl bg-white/10 text-[#f5ebd4] py-2.5 text-xs font-bold disabled:opacity-35">×2</button>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="grid grid-cols-3 gap-2">
-                    {([20, 50, 100] as const).map((s) => (
+                    {([5, 15, 30] as const).map((s) => (
                       <button key={s} type="button" onClick={() => setStake(s)} className={`rounded-xl py-2 text-xs font-mono-num font-bold border ${stake === s ? "bg-[#ffbe3b] text-[#0c0a12] border-[#ffbe3b]" : "bg-white/[0.04] text-[#f5ebd4] border-white/10"}`}>
                         ${s}
                       </button>
@@ -193,7 +193,7 @@ export function MiniGamesModal({
             <div className="space-y-3">
               <div className="soft-card rounded-2xl p-3.5 space-y-1">
                 <div className="text-xs font-semibold text-[#54e3a7]">Архивное Мемори (6 пар)</div>
-                <p className="text-[11px] text-[#a9a2b8]">Откройте все пары. Уложитесь в 18 ходов — получите +$120 и жетон метро!</p>
+                <p className="text-[11px] text-[#a9a2b8]">Откройте все пары. Уложитесь в 18 ходов — получите +$15 (раз в день бесплатно) и жетон метро!</p>
               </div>
               {mem?.tiles?.length ? (
                 <>
@@ -237,7 +237,7 @@ export function MiniGamesModal({
                   Терминал 19:45 · Подбор кода
                 </div>
                 <p className="text-[11px] text-[#a9a2b8] leading-relaxed">
-                  Подберите 4 <b>разные</b> цифры за 5 попыток. Зелёная — точное место, жёлтая — цифра есть, но не там. Приз до <b>+$95</b> (раз в день бесплатно с шансом лутбокса)!
+                  Подберите 4 <b>разные</b> цифры за 5 попыток. Зелёная — точное место, жёлтая — цифра есть, но не там. Приз до <b>+$28</b> (раз в день бесплатно с шансом лутбокса)!
                 </p>
               </div>
 
@@ -483,7 +483,7 @@ export function MiniGamesModal({
                     </div>
                   )}
                   <div className="flex gap-2">
-                    {([20, 50, 100] as const).map((s) => (
+                    {([5, 15, 30] as const).map((s) => (
                       <button
                         key={s}
                         type="button"
@@ -585,7 +585,7 @@ export function MiniGamesModal({
                   ) : (
                     <button
                       type="button"
-                      disabled={busy || player.balance < 25}
+                      disabled={busy || player.balance < 10}
                       onClick={() =>
                         void run(async () => {
                           const res = await api.startMineGrid();
@@ -595,7 +595,7 @@ export function MiniGamesModal({
                       }
                       className="comic-btn-gold w-full rounded-xl py-2.5 text-xs font-display uppercase disabled:opacity-35"
                     >
-                      Спуститься в шахту ($50)
+                      Спуститься в шахту ($10)
                     </button>
                   )}
                 </div>

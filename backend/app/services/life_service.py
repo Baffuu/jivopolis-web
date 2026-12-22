@@ -43,7 +43,7 @@ DAILY_QUEST_DEFS: list[dict[str, Any]] = [
         "title": "Выйти в люди",
         "description": "Прогуляйтесь по улице или прокатитесь по делам 2 раза",
         "target": 2,
-        "reward_money": 85,
+        "reward_money": 18,
         "reward_xp": 4,
         "reward_item": None,
     },
@@ -52,7 +52,7 @@ DAILY_QUEST_DEFS: list[dict[str, Any]] = [
         "title": "Трудовой день",
         "description": "Поучаствуйте в квизе, шахте, доставке пиццы или бое на Арене",
         "target": 1,
-        "reward_money": 130,
+        "reward_money": 25,
         "reward_xp": 6,
         "reward_item": None,
     },
@@ -61,7 +61,7 @@ DAILY_QUEST_DEFS: list[dict[str, Any]] = [
         "title": "Жизнь в городе",
         "description": "Сделайте покупку, приготовьте еду дома или помогите другому жителю",
         "target": 1,
-        "reward_money": 110,
+        "reward_money": 22,
         "reward_xp": 5,
         "reward_item": "lootbox",
     },
@@ -240,7 +240,7 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Переведите дух ещё {rem} сек. перед следующей прогулкой",
         )
-    next_ready = now + timedelta(seconds=45)
+    next_ready = now + timedelta(seconds=60)
     if cd is None:
         db.add(UserCooldown(user_id=player.telegram_id, action_key="explore", ready_at=next_ready))
     else:
@@ -256,7 +256,7 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
     events: list[str] = []
 
     if roll <= 32:
-        cash = int(random.randint(12, 34) * cat_bonus)
+        cash = int(max(1, round(random.randint(2, 4) * cat_bonus)))
         player.balance += cash
         await award_xp(db, player, 1)
         lines = [
@@ -298,7 +298,7 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
         )
     elif roll <= 90:
         if has_gun or has_vest:
-            prize = random.randint(20, 48)
+            prize = random.randint(3, 7)
             player.balance += prize
             await award_xp(db, player, 2)
             gear_txt = "пистолет" if has_gun else "бронежилет"
@@ -309,14 +309,14 @@ async def explore_street(db: AsyncSession, player: User) -> tuple[User, list[str
             await award_xp(db, player, 2)
             events.append("😼 Гопники попытались стрельнуть мелочь, но кошачья грация увела вас дворами (+2 XP)!")
         else:
-            steal = min(player.balance, random.randint(5, 18))
+            steal = min(player.balance, random.randint(1, 3))
             player.balance -= steal
             await award_xp(db, player, 1)
             events.append(
                 f"🦝 Из кустов выскочил Большой Шлёпа, потребовал на макароны и унёс ${steal} (+1 XP за опыт жизни)."
             )
     else:
-        jack = int(random.randint(55, 115) * cat_bonus)
+        jack = int(round(random.randint(7, 14) * cat_bonus))
         player.balance += jack
         await award_xp(db, player, 3)
         events.append(f"🎟 Старый лотерейный билет под фонарём оказался выигрышным: +${jack}, +3 XP!")
@@ -371,20 +371,20 @@ HOME_TIERS: dict[int, dict[str, Any]] = {
     1: {
         "name": "Своя комната",
         "rest_hp": 35,
-        "cash_cost": 300,
-        "materials": {"brick": 2, "window": 1, "door": 1},
+        "cash_cost": 1200,
+        "materials": {"brick": 5, "window": 2, "door": 1},
     },
     2: {
         "name": "Уютная квартира с кухней",
         "rest_hp": 55,
-        "cash_cost": 900,
-        "materials": {"brick": 6, "window": 2, "door": 2},
+        "cash_cost": 3600,
+        "materials": {"brick": 14, "window": 6, "door": 4},
     },
     3: {
         "name": "Особняк Живополиса",
         "rest_hp": 80,
-        "cash_cost": 2100,
-        "materials": {"brick": 14, "window": 5, "door": 4},
+        "cash_cost": 10800,
+        "materials": {"brick": 40, "window": 18, "door": 12},
     },
 }
 
@@ -393,29 +393,29 @@ HOME_DECOR_CATALOG: list[dict[str, Any]] = [
         "key": "neon_lamp",
         "name": "Неоновая лампа 19:45",
         "perk": "+10 HP к отдыху дома",
-        "cash_cost": 250,
-        "materials": {"brick": 3, "iron": 2},
+        "cash_cost": 220,
+        "materials": {"brick": 2, "iron": 3},
     },
     {
         "key": "cozy_carpet",
         "name": "Ковёр Котая",
         "perk": "-4 мин. к перерыву сна",
-        "cash_cost": 320,
-        "materials": {"brick": 4, "cobble": 8},
+        "cash_cost": 300,
+        "materials": {"brick": 3, "cobble": 10},
     },
     {
         "key": "espresso_bar",
         "name": "Кофе-станция",
         "perk": "+1 порция напитков и тортов",
-        "cash_cost": 480,
-        "materials": {"window": 2, "iron": 3},
+        "cash_cost": 450,
+        "materials": {"window": 2, "iron": 2},
     },
     {
         "key": "trophy_shelf",
         "name": "Полка трофеев",
         "perk": "+10% к продажам на Рынке",
-        "cash_cost": 600,
-        "materials": {"window": 2, "door": 2, "iron": 2},
+        "cash_cost": 650,
+        "materials": {"window": 2, "door": 1, "iron": 2},
     },
 ]
 _HOME_DECOR_MAP = {d["key"]: d for d in HOME_DECOR_CATALOG}
@@ -595,7 +595,33 @@ async def rest_at_home(db: AsyncSession, player: User) -> tuple[User, list[str]]
     player.health = min(100, player.health + tier["rest_hp"] + bonus_hp)
     gained = player.health - prev
     home.last_rest_at = now
-    msg = f"🛏 Отдохнули дома ({home.district}, д. {home.address}): +{gained} ❤️"
+    upkeep_fee = 40 if home.level >= 3 else (15 if home.level == 2 else 0)
+    upkeep_note = ""
+    if upkeep_fee > 0:
+        day_key = now.strftime("%Y-%m-%d")
+        paid_row = (
+            await db.execute(
+                select(DailyQuestState).where(
+                    DailyQuestState.user_id == player.telegram_id,
+                    DailyQuestState.day_key == day_key,
+                    DailyQuestState.quest_key == "home_upkeep",
+                )
+            )
+        ).scalar_one_or_none()
+        if paid_row is None and player.balance >= upkeep_fee:
+            player.balance -= upkeep_fee
+            db.add(
+                DailyQuestState(
+                    user_id=player.telegram_id,
+                    day_key=day_key,
+                    quest_key="home_upkeep",
+                    progress=1,
+                    target=1,
+                    claimed=True,
+                )
+            )
+            upkeep_note = f" (коммуналка: -${upkeep_fee})"
+    msg = f"🛏 Отдохнули дома ({home.district}, д. {home.address}): +{gained} ❤️{upkeep_note}"
     record_life_event(db, player.telegram_id, "life", msg)
     await db.commit()
     await db.refresh(player)
@@ -698,7 +724,7 @@ ARENA_CHALLENGERS: list[dict[str, Any]] = [
         "name": "Кот-Боксёр с Переулка",
         "emoji": "🥊🐱",
         "power": 1,
-        "reward": 45,
+        "reward": 8,
         "xp": 3,
         "medal": "bronze_medal",
         "medal_chance": 0.35,
@@ -709,7 +735,7 @@ ARENA_CHALLENGERS: list[dict[str, Any]] = [
         "name": "Енот-Акробат из Тёмного переулка",
         "emoji": "🥷🦝",
         "power": 2,
-        "reward": 75,
+        "reward": 11,
         "xp": 5,
         "medal": "silver_medal",
         "medal_chance": 0.30,
@@ -720,7 +746,7 @@ ARENA_CHALLENGERS: list[dict[str, Any]] = [
         "name": "Сова-Магистр Арены",
         "emoji": "🏆🦉",
         "power": 3,
-        "reward": 110,
+        "reward": 14,
         "xp": 7,
         "medal": "gold_medal",
         "medal_chance": 0.25,
@@ -789,7 +815,7 @@ async def fight_arena(
             detail=f"Перерыв между боями на Арене: ещё {rem} сек.",
         )
 
-    next_ready = now + timedelta(seconds=60)
+    next_ready = now + timedelta(seconds=90)
     if cd is None:
         db.add(UserCooldown(user_id=player.telegram_id, action_key="arena", ready_at=next_ready))
     else:

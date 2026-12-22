@@ -105,7 +105,7 @@ async def test_auth_profile_inventory_and_world(
     assert reg.status_code == 200
     assert reg.json()["nickname"] == "Бобёр"
     assert reg.json()["race"] == "🦝"
-    assert reg.json()["balance"] == 50
+    assert reg.json()["balance"] == 25
 
     # Update profile
     patch = await client.patch(
@@ -138,8 +138,8 @@ async def test_auth_profile_inventory_and_world(
     assert mask_res.status_code == 200
     assert mask_res.json()["mask_item_key"] == "fox"
     assert mask_res.json()["display_emoji"] == "🦊"
-    # Mask achievement unlocked (+25$ and +5 XP)
-    assert mask_res.json()["balance"] == 75
+    # Mask achievement unlocked (+$5 and +5 XP)
+    assert mask_res.json()["balance"] == 30
     assert mask_res.json()["xp"] == 5
 
     eat_res = await client.post(
@@ -310,7 +310,7 @@ async def test_race_immutable_and_admin_panel_permissions(
             json={"action": "add_money", "amount": 500},
         )
         assert money_res.status_code == 200
-        assert money_res.json()["player"]["balance"] == 550
+        assert money_res.json()["player"]["balance"] == 525
 
         xp_res = await client.post(
             "/api/admin/players/555002/action",
@@ -860,8 +860,8 @@ async def test_admin_finish_arena_tower_season_awards_top_and_resets(
             u1_after = await db.get(User, 720001)
             u2_after = await db.get(User, 720002)
             assert u1_after is not None and u2_after is not None
-            assert u1_after.balance >= 1550
-            assert u2_after.balance >= 950
+            assert u1_after.balance >= 375
+            assert u2_after.balance >= 225
             assert u1_after.tower_best_floor == 0
             assert u1_after.tower_floor == 1
 
@@ -1040,13 +1040,13 @@ async def test_encounters_dice_mine_grid_kiosk_clan_finish_and_economy_cap(
         assert cd_enc.status_code == 400
 
         # 2. Raccoon Dice (deterministic safe roll -> cashout)
-        ds = await client.post("/api/content/dice/start", headers=h, json={"stake": 50})
+        ds = await client.post("/api/content/dice/start", headers=h, json={"stake": 15})
         assert ds.status_code == 200 and ds.json()["state"]["active"] is True
         monkeypatch.setattr("random.randint", lambda a, b: 4)
         dr = await client.post("/api/content/dice/roll", headers=h)
-        assert dr.status_code == 200 and dr.json()["state"]["bank"] > 50
+        assert dr.status_code == 200 and dr.json()["state"]["bank"] > 15
         dc = await client.post("/api/content/dice/cashout", headers=h)
-        assert dc.status_code == 200 and dc.json()["state"]["payout"] > 50
+        assert dc.status_code == 200 and dc.json()["state"]["payout"] > 15
 
         # 3. Mine Grid 5x4 excavation (find a guaranteed non-trap tile & cash out)
         ms = await client.post("/api/content/mine-grid/start", headers=h)
@@ -1076,7 +1076,7 @@ async def test_encounters_dice_mine_grid_kiosk_clan_finish_and_economy_cap(
             biz.last_collected_at = datetime.now(timezone.utc) - timedelta(hours=3)
             await db.commit()
         col = await client.post("/api/content/business/collect", headers=h)
-        assert col.status_code == 200 and col.json()["business"]["total_earned"] >= 50
+        assert col.status_code == 200 and col.json()["business"]["total_earned"] >= 36
         up = await client.post("/api/content/business/buy", headers=h, json={})
         assert up.status_code == 200 and up.json()["business"]["level"] == 2
 
@@ -1269,13 +1269,13 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     assert buy.status_code == 200
     assert buy.json()["club"]["active"] is True
     assert buy.json()["player"]["pass_1945_active"] is True
-    assert buy.json()["player"]["balance"] == 1800
+    assert buy.json()["player"]["balance"] == 2400
 
     # 2. Free metro ride without metro tokens + 20% faster duration
     tr = await client.post("/api/travel/start", headers=h, json={"mode": "metro", "destination": "Вокзальная"})
     assert tr.status_code == 200
     assert tr.json()["player"]["travel_destination"] == "Вокзальная"
-    assert tr.json()["player"]["balance"] == 1800
+    assert tr.json()["player"]["balance"] == 2400
 
     # 3. Kiosk 24h cap (vs 12h default)
     biz = await client.get("/api/content/business", headers=h)
@@ -1288,12 +1288,12 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     ch = await client.get("/api/plus/chat?channel=global", headers=h)
     assert ch.status_code == 200 and ch.json()[0]["is_club"] is True
 
-    # 5. 7-Day login streak with +10% club bonus ($60 -> $66)
+    # 5. 7-Day login streak with +10% club bonus ($12 -> $13)
     st = await client.post("/api/club/streak/claim", headers=h)
     assert st.status_code == 200
     assert st.json()["streak"]["streak"] == 1
     assert st.json()["streak"]["claimed_today"] is True
-    assert st.json()["player"]["balance"] == 1866
+    assert st.json()["player"]["balance"] == 2413
 
     # 6. NPC Order Board claim (+10% club bonus)
     ord_list = await client.get("/api/club/orders", headers=h)
@@ -1301,7 +1301,7 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     oc = await client.post(f"/api/club/orders/{first_order['key']}/claim", headers=h)
     assert oc.status_code == 200
     expected_bonus = int(round(first_order["money"] * 1.10))
-    assert oc.json()["player"]["balance"] == 1866 + expected_bonus
+    assert oc.json()["player"]["balance"] == 2413 + expected_bonus
 
     # 7. Onboarding newbie guide (seed walk & encounter log entries -> claimable +10% cash)
     async with session_factory() as db:
@@ -1315,7 +1315,7 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     obc = await client.post("/api/club/onboarding/claim", headers=h)
     assert obc.status_code == 200
     assert obc.json()["guide"]["claimed"] is True
-    assert obc.json()["player"]["balance"] == 1866 + expected_bonus + 220
+    assert obc.json()["player"]["balance"] == 2413 + expected_bonus + 50
 
     # 8. Multi-category Leaderboard ("ЗверьФорбс") with club badge
     for cat in ("balance", "tower", "duels", "fish", "taxi"):
@@ -1365,12 +1365,12 @@ async def test_fun_rumors_poll_terminal_caches_and_24_encounters(
     assert pv.status_code == 200
     assert pv.json()["feed"]["poll"]["my_vote"] == 0
     assert pv.json()["feed"]["poll"]["total_votes"] == 1
-    assert pv.json()["player"]["balance"] == 80  # 50 + 30 poll reward
+    assert pv.json()["player"]["balance"] == 33  # 25 + 8 poll reward
 
     # 2. 'Терминал 19:45' codebreaker: first try today is FREE, wrong guess returns marks, exact guess pays!
     ts = await client.post("/api/fun/terminal/start", headers=h1)
     assert ts.status_code == 200 and ts.json()["state"]["active"] is True
-    assert ts.json()["player"]["balance"] == 80
+    assert ts.json()["player"]["balance"] == 33
     async with session_factory() as db:
         sess = (
             await db.execute(
@@ -1385,7 +1385,7 @@ async def test_fun_rumors_poll_terminal_caches_and_24_encounters(
     assert gw.status_code == 200 and gw.json()["state"]["history"][0]["marks"] == ["near", "near", "near", "near"]
     gc = await client.post("/api/fun/terminal/guess", headers=h1, json={"code": secret})
     assert gc.status_code == 200 and gc.json()["state"]["won"] is True
-    assert gc.json()["player"]["balance"] >= 165  # 80 + 85 (2nd attempt)
+    assert gc.json()["player"]["balance"] >= 58  # 33 + 25 (2nd attempt)
 
     # 3. Daily Hidden Caches scavenger hunt (clue never leaks station until claimed)
     day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1450,7 +1450,7 @@ async def test_mega_pack_raid_bm_blackjack_memory_career_garden_lottery_arc3(
     assert bs.status_code == 200
 
     # 3. Blackjack 21
-    bjs = await client.post("/api/mega/blackjack/start", headers=h, json={"stake": 20})
+    bjs = await client.post("/api/mega/blackjack/start", headers=h, json={"stake": 15})
     assert bjs.status_code == 200
     if bjs.json()["state"]["active"]:
         bja = await client.post("/api/mega/blackjack/action", headers=h, json={"action": "stand"})

@@ -468,8 +468,8 @@ async def roll_group_gameclub_dice(
         return False, ""
     if block := check_player_can_interact(player):
         return True, block
-    if player.balance < 10:
-        return True, f"💵 <b>{escape(player.nickname)}</b>, для ставки в клубе нужно $10."
+    if player.balance < 5:
+        return True, f"💵 <b>{escape(player.nickname)}</b>, для ставки в клубе нужно $5."
 
     now = _utc_now()
     cooldown_seconds = max(5, min(300, clan.game_timeout or 10))
@@ -495,20 +495,20 @@ async def roll_group_gameclub_dice(
         cd.ready_at = next_ready
 
     world = await ensure_world_initialized(db)
-    player.balance -= 10
+    player.balance -= 5
     clan.balance += 1
-    world.treasury += 9
+    world.treasury += 4
 
     jackpot = False
     if dice_value == 64:
-        prize = random.randint(225, 275)
+        prize = random.randint(100, 120)
         combo = "7️⃣7️⃣7️⃣"
         jackpot = True
     elif dice_value in (22, 43):
-        prize = random.randint(100, 125)
+        prize = random.randint(45, 55)
         combo = "🍇🍇🍇" if dice_value == 22 else "🍋🍋🍋"
     elif dice_value == 1:
-        prize = random.randint(50, 75)
+        prize = random.randint(25, 35)
         combo = "BAR·BAR·BAR"
     else:
         prize = 0
@@ -551,7 +551,7 @@ async def roll_group_gameclub_dice(
     await db.commit()
     return (
         True,
-        f"🎰 <b>{escape(player.nickname)}</b> крутанул автомат ({combo}) — мимо! Ставка $10 (+$1 клану, +$9 городу). КД {cooldown_seconds} сек.",
+        f"🎰 <b>{escape(player.nickname)}</b> крутанул автомат ({combo}) — мимо! Ставка $5 (+$1 клану, +$4 городу). КД {cooldown_seconds} сек.",
     )
 
 

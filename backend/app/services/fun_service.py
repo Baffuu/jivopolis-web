@@ -111,12 +111,12 @@ CACHE_CLUES: list[dict[str, str]] = [
 ]
 
 CACHE_REWARDS = [
-    {"money": 110, "xp": 4, "items": {}, "label": "+$110, +4 XP"},
-    {"money": 160, "xp": 6, "items": {"metrotoken": 2}, "label": "+$160, +6 XP, 2 жетона"},
-    {"money": 240, "xp": 10, "items": {"lootbox": 1}, "label": "+$240, +10 XP, Лутбокс"},
+    {"money": 20, "xp": 4, "items": {}, "label": "+$20, +4 XP"},
+    {"money": 30, "xp": 6, "items": {"metrotoken": 2}, "label": "+$30, +6 XP, 2 жетона"},
+    {"money": 45, "xp": 10, "items": {"lootbox": 1}, "label": "+$45, +10 XP, Лутбокс"},
 ]
 
-TERMINAL_COST = 40
+TERMINAL_COST = 10
 TERMINAL_MAX_ATTEMPTS = 5
 TERMINAL_PAID_COOLDOWN_SEC = 300
 
@@ -278,7 +278,7 @@ async def vote_daily_poll(
 
     db.add(CityPollVote(day_key=day_key, user_id=player.telegram_id, option_idx=option_idx))
     mult = 1.10 if has_pass_1945(player) else 1.0
-    cash = int(round(30 * mult))
+    cash = int(round(8 * mult))
     player.balance += cash
     await award_xp(db, player, 3)
     await advance_weekly_pass(db, player.telegram_id, "social", 1)
@@ -444,7 +444,7 @@ async def guess_terminal(
         attempts_used = len(history)
         was_free = bool(data.get("was_free", False))
         mult = 1.10 if has_pass_1945(player) else 1.0
-        base_cash = max(50, 95 - (attempts_used - 1) * 10)
+        base_cash = max(16, 28 - (attempts_used - 1) * 3) if was_free else max(10, 22 - (attempts_used - 1) * 3)
         cash = int(round(base_cash * mult))
         player.balance += cash
         xp_gain = 5 if was_free else 2

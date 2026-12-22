@@ -286,13 +286,13 @@ MINIMUM_TAXI_LEVEL = 4
 TRAM_CRASH_CHANCE = 0.15
 
 TRANSPORT_COSTS: dict[str, int] = {
-    "train": 30,
-    "metro": 20,
-    "trolleybus": 15,
-    "plane": 75,
-    "bus": 100,
-    "regbus": 50,
-    "cab": 5,
+    "train": 10,
+    "metro": 3,
+    "trolleybus": 4,
+    "plane": 25,
+    "bus": 12,
+    "regbus": 8,
+    "cab": 1,
 }
 
 TRANSPORT_INTERVALS: dict[str, tuple[int, int]] = {

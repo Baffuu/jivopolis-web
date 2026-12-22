@@ -1199,11 +1199,11 @@ export function CityLifePlusModal({
                       ) : (
                         <button
                           type="button"
-                          disabled={busy || (career.chosen && player.balance < 150)}
+                          disabled={busy || (career.chosen && player.balance < 50)}
                           onClick={() => void run(async () => { const r = await api.selectCareer(c.key); setCareer(r.career); await onSync({ player: r.player, events: r.events }); })}
                           className="rounded-lg bg-[#ffbe3b] text-[#0c0a12] px-2.5 py-1 text-[10px] font-bold shrink-0 disabled:opacity-35"
                         >
-                          {career.chosen ? "$150" : "Выбрать"}
+                          {career.chosen ? "$50" : "Выбрать"}
                         </button>
                       )}
                     </div>

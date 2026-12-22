@@ -96,7 +96,7 @@ async def test_farm_mine_process_fish_and_quizzes(
     proc = await client.post("/api/activities/process", headers=h)
     assert proc.status_code == 200
     proc_data = proc.json()
-    expected_bal = bal_after_mine + 150 if any("Золото x1" in ev for ev in proc_data["events"]) else bal_after_mine - 50
+    expected_bal = bal_after_mine + 45 if any("Золото x1" in ev for ev in proc_data["events"]) else bal_after_mine - 10
     assert proc_data["player"]["balance"] == expected_bal
 
     # Fish in Морской
@@ -128,7 +128,7 @@ async def test_farm_mine_process_fish_and_quizzes(
     )
     assert q_ans.status_code == 200
     assert q_ans.json()["correct"] is True
-    assert q_ans.json()["player"]["balance"] == expected_bal + 40
+    assert q_ans.json()["player"]["balance"] == expected_bal + 6
 
     # Replay must fail
     replay = await client.post(
