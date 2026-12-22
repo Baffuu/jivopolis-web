@@ -10,7 +10,7 @@ from sqlalchemy.orm.attributes import flag_modified
 from ...core.config import Settings, get_settings
 from ...core.security import TelegramUser
 from ...db import get_db
-from ...db.models import User, UserAchievement
+from ...db.models import User, UserAchievement, WorldState
 from ...game_data import ACHIEVEMENTS, ITEMS, LIMITED_ITEMS, RESOURCES
 from ...services.notify_service import get_active_bot, telegram_photo_response, tglog
 from ...services.user_service import (
@@ -131,13 +131,15 @@ async def get_player_photo(
     return await telegram_photo_response(target.photo_file_id)
 
 
-@router.get("/inventory", response_model=list[InventoryEntryResponse])
-async def get_inventory(
-    player: User = Depends(get_current_player),
-    db: AsyncSession = Depends(get_db),
+async def build_inventory_entries(
+    db: AsyncSession,
+    player: User,
+    *,
+    preloaded_world: WorldState | None = None,
+    preloaded_inv: dict[str, int] | None = None,
 ) -> list[InventoryEntryResponse]:
-    inv = await get_inventory_map(db, player.telegram_id)
-    world = await ensure_world_initialized(db)
+    inv = preloaded_inv if preloaded_inv is not None else await get_inventory_map(db, player.telegram_id)
+    world = preloaded_world if preloaded_world is not None else await ensure_world_initialized(db)
     stock_map = world.limited_stock_json or {}
     entries: list[InventoryEntryResponse] = []
     for key, qty in inv.items():
@@ -171,6 +173,14 @@ async def get_inventory(
                 )
             )
     return entries
+
+
+@router.get("/inventory", response_model=list[InventoryEntryResponse])
+async def get_inventory(
+    player: User = Depends(get_current_player),
+    db: AsyncSession = Depends(get_db),
+) -> list[InventoryEntryResponse]:
+    return await build_inventory_entries(db, player)
 
 
 @router.post("/mask", response_model=PlayerResponse)

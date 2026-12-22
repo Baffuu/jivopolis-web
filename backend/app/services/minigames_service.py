@@ -168,9 +168,27 @@ def _verify_quiz_token(token: str) -> dict[str, Any]:
         ) from exc
 
 
-async def get_activities_status(db: AsyncSession, player: User) -> dict[str, Any]:
-    dirty = await _reset_gears_if_needed(db, player)
+async def get_activities_status(
+    db: AsyncSession,
+    player: User,
+    *,
+    preloaded_inv: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    cds = await _get_cooldowns_map(db, player.telegram_id)
     now = datetime.now(timezone.utc)
+    dirty = False
+    reset_at = cds.get("gears_reset")
+    if reset_at is None:
+        db.add(
+            UserCooldown(
+                user_id=player.telegram_id,
+                action_key="gears_reset",
+                ready_at=now + timedelta(hours=24),
+            )
+        )
+        dirty = True
+    elif reset_at <= now:
+        dirty = await _reset_gears_if_needed(db, player)
     if player.delivery_deadline_at and _ensure_aware(player.delivery_deadline_at) <= now:
         player.delivery_place = None
         player.delivery_deadline_at = None
@@ -178,8 +196,7 @@ async def get_activities_status(db: AsyncSession, player: User) -> dict[str, Any
     if dirty:
         await db.commit()
 
-    inv = await get_inventory_map(db, player.telegram_id)
-    cds = await _get_cooldowns_map(db, player.telegram_id)
+    inv = preloaded_inv if preloaded_inv is not None else await get_inventory_map(db, player.telegram_id)
 
     def rem_sec(key: str) -> int:
         dt = cds.get(key)

@@ -82,6 +82,7 @@ const RaidBossModal = lazy(() =>
 );
 
 const WORLD_META_CACHE_KEY = "jivopolis_world_meta_v1";
+const BOOT_CACHE_KEY = "jivopolis_boot_cache_v1";
 
 function readCachedWorldMeta(expectedVersion?: string): WorldMeta | null {
   try {
@@ -104,6 +105,33 @@ function writeCachedWorldMeta(version: string, data: WorldMeta): void {
   }
 }
 
+function readCachedBootstrap(): BootstrapResponse | null {
+  try {
+    const raw = window.sessionStorage.getItem(BOOT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as BootstrapResponse;
+    return parsed && typeof parsed.meta_version === "string" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedBootstrap(data: BootstrapResponse): void {
+  try {
+    window.sessionStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearCachedBootstrap(): void {
+  try {
+    window.sessionStorage.removeItem(BOOT_CACHE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,6 +145,7 @@ export function App() {
   const [travelOptions, setTravelOptions] = useState<TravelOptionsResponse | null>(null);
   const [nearbyPlayers, setNearbyPlayers] = useState<NearbyPlayer[]>([]);
   const [shops, setShops] = useState<ShopInfo[]>([]);
+  const [allShops, setAllShops] = useState<ShopInfo[]>([]);
   const [oscar, setOscar] = useState<OscarOverview | null>(null);
   const [market, setMarket] = useState<MarketListingEntry[]>([]);
   const [crypto, setCrypto] = useState<CryptoOverviewEntry[]>([]);
@@ -200,10 +229,11 @@ export function App() {
     if (boot.onboarding) setOnboarding(boot.onboarding);
     if (boot.streak) setStreak(boot.streak);
     if (boot.pet_badge !== undefined) setPetBadge(boot.pet_badge ?? null);
-    if (typeof boot.pending_trades_count === "number") {
+    if (boot.pending_trades_count !== undefined) {
       setPendingTradesCount(boot.pending_trades_count);
     }
     if (boot.raid_boss) setRaidBoss(boot.raid_boss);
+    writeCachedBootstrap(boot);
   }, []);
 
   useRealtimeStream(Boolean(currentPid), (ev) => {
@@ -244,11 +274,13 @@ export function App() {
         let changed = false;
         const nextCds: Record<string, number> = {};
         for (const [k, v] of Object.entries(prev.cooldowns)) {
-          if (v > 0) {
+          // Only trigger full-app 1s ticks for short actionable timers (<= 1h);
+          // 24h mailbox timers stay visually accurate without 86,400 re-renders.
+          if (v > 0 && v <= 3600) {
             nextCds[k] = v - 1;
             changed = true;
           } else {
-            nextCds[k] = 0;
+            nextCds[k] = v;
           }
         }
         return changed ? { ...prev, cooldowns: nextCds } : prev;
@@ -277,16 +309,33 @@ export function App() {
       if (data) setMarket(data);
       return;
     }
-    const [ach, lb, marketData, cryptoData] = await Promise.all([
+    if (scope === "phone") {
+      const [ach, lb, marketData, cryptoData, fullShops] = await Promise.all([
+        api.getAchievements().catch(() => null),
+        api.getLeaderboard().catch(() => null),
+        api.getMarket().catch(() => null),
+        api.getCrypto().catch(() => null),
+        api.getShops().catch(() => null),
+      ]);
+      if (ach) setAchievements(ach);
+      if (lb) setLeaderboard(lb);
+      if (marketData) setMarket(marketData);
+      if (cryptoData) setCrypto(cryptoData);
+      if (fullShops) setAllShops(fullShops);
+      return;
+    }
+    const [ach, lb, marketData, cryptoData, fullShops] = await Promise.all([
       api.getAchievements().catch(() => null),
       api.getLeaderboard().catch(() => null),
       api.getMarket().catch(() => null),
       api.getCrypto().catch(() => null),
+      api.getShops().catch(() => null),
     ]);
     if (ach) setAchievements(ach);
     if (lb) setLeaderboard(lb);
     if (marketData) setMarket(marketData);
     if (cryptoData) setCrypto(cryptoData);
+    if (fullShops) setAllShops(fullShops);
     if (scope === "all") {
       const osc = await api.getOscar().catch(() => null);
       if (osc) setOscar(osc);
@@ -296,23 +345,33 @@ export function App() {
   const loadPlayerData = useCallback(async (_placeHint?: string) => {
     const boot = await api.bootstrap();
     applyBootstrap(boot);
+    if (showTransit) {
+      void api.getTravelOptions().then(setTravelOptions).catch(() => {});
+      void api.getShops().then(setAllShops).catch(() => {});
+    }
     if (localTarget) {
       void refreshSecondaryData("oscar");
     }
     if (phoneState) {
       void refreshSecondaryData("phone");
     }
-  }, [applyBootstrap, localTarget, phoneState, refreshSecondaryData]);
+  }, [applyBootstrap, localTarget, phoneState, refreshSecondaryData, showTransit]);
 
   useEffect(() => {
     initTelegramApp();
     let cancelled = false;
+    const cachedMeta = readCachedWorldMeta();
+    const cachedBoot = readCachedBootstrap();
+    if (cachedMeta) {
+      setWorldMeta(cachedMeta);
+    }
+    if (cachedMeta && cachedBoot) {
+      applyBootstrap(cachedBoot);
+      setLoading(false);
+    }
+
     (async () => {
       try {
-        const cachedMeta = readCachedWorldMeta();
-        if (cachedMeta) {
-          setWorldMeta(cachedMeta);
-        }
         const boot = await api.bootstrap();
         if (cancelled) return;
         applyBootstrap(boot);
@@ -327,7 +386,7 @@ export function App() {
           writeCachedWorldMeta(boot.meta_version, meta);
         }
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && !(cachedMeta && cachedBoot)) {
           setError(err instanceof Error ? err.message : "Не удалось подключиться к серверу");
         }
       } finally {
@@ -340,6 +399,12 @@ export function App() {
       cancelled = true;
     };
   }, [applyBootstrap]);
+
+  useEffect(() => {
+    if (!currentPid || !showTransit) return;
+    void api.getTravelOptions().then(setTravelOptions).catch(() => {});
+    void api.getShops().then(setAllShops).catch(() => {});
+  }, [currentPid, showTransit, player?.current_place]);
 
   useEffect(() => {
     if (!currentPid) return;
@@ -885,12 +950,23 @@ export function App() {
         />
       )}
 
+      {showTransit && !travelOptions && (
+        <div
+          className="fixed inset-0 z-40 bg-black/85 flex items-center justify-center p-4"
+          onClick={() => setShowTransit(false)}
+        >
+          <div className="rounded-2xl bg-[#181523] border border-white/10 px-5 py-4 text-xs text-[#e6dfd1]">
+            Загружаем маршруты…
+          </div>
+        </div>
+      )}
+
       {showTransit && travelOptions && (
         <TransitModal
           player={player}
           options={travelOptions}
           worldMeta={worldMeta}
-          shops={shops}
+          shops={allShops.length > 0 ? allShops : shops}
           onClose={() => setShowTransit(false)}
           onStartTravel={async (mode, dest) =>
             withAction(() => api.startTravel(mode, dest))
@@ -1099,7 +1175,7 @@ export function App() {
           leaderboard={leaderboard}
           crypto={crypto}
           market={market}
-          shops={shops}
+          shops={allShops.length > 0 ? allShops : shops}
           worldState={worldState}
           activitiesStatus={activitiesStatus}
           onClose={() => setPhoneState(null)}
@@ -1137,6 +1213,7 @@ export function App() {
           onDeleteAccount={async () => {
             try {
               await api.deleteAccount();
+              clearCachedBootstrap();
               setPhoneState(null);
               setIntroCutscene(null);
               setShowStory(false);

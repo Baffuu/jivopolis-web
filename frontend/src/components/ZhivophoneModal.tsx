@@ -1,5 +1,4 @@
-import { useEffect, useState } from "react";
-import QRCode from "qrcode";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -38,10 +37,16 @@ import {
   WorldMeta,
   WorldState,
 } from "../types/game";
-import { AdminPanel } from "./AdminPanel";
-import { ClanPanel } from "./ClanPanel";
+const AdminPanel = lazy(() =>
+  import("./AdminPanel").then((m) => ({ default: m.AdminPanel }))
+);
+const ClanPanel = lazy(() =>
+  import("./ClanPanel").then((m) => ({ default: m.ClanPanel }))
+);
+const RadioPanel = lazy(() =>
+  import("./RadioPanel").then((m) => ({ default: m.RadioPanel }))
+);
 import { PlayerAvatar } from "./PlayerAvatar";
-import { RadioPanel } from "./RadioPanel";
 import { isSfxEnabled, playSfx, setSfxEnabled } from "../lib/sounds";
 import { haptic, openTelegramInvoice } from "../lib/telegram";
 
@@ -256,7 +261,8 @@ export function ZhivophoneModal({
       return;
     }
     let cancelled = false;
-    void QRCode.toDataURL(inviteUrl, { width: 180, margin: 1 })
+    void import("qrcode")
+      .then((mod) => mod.default.toDataURL(inviteUrl, { width: 180, margin: 1 }))
       .then((url) => {
         if (!cancelled) setQrDataUrl(url);
       })
@@ -446,7 +452,7 @@ export function ZhivophoneModal({
   ];
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/82 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+    <div className="fixed inset-0 z-40 bg-black/88 flex items-center justify-center p-2 sm:p-4">
       {/* Smartphone Hardware Frame */}
       <div className="relative w-full max-w-[392px] h-[min(92vh,752px)] modal-pop flex items-center justify-center">
         {/* Physical Side Buttons (Volume & Power) */}
@@ -1224,17 +1230,23 @@ export function ZhivophoneModal({
 
           {/* CLANS */}
           {app === "clans" && (
-            <ClanPanel
-              player={player}
-              initialClanId={initialClanId}
-              onSyncAction={onSyncClanAction}
-              onError={onNotify}
-              onInspectPlayer={onInspectPlayer}
-            />
+            <Suspense fallback={<div className="p-6 text-center text-xs text-[#9aa0b4]">Загрузка…</div>}>
+              <ClanPanel
+                player={player}
+                initialClanId={initialClanId}
+                onSyncAction={onSyncClanAction}
+                onError={onNotify}
+                onInspectPlayer={onInspectPlayer}
+              />
+            </Suspense>
           )}
 
           {/* RADIO 71.0 */}
-          {app === "radio" && <RadioPanel />}
+          {app === "radio" && (
+            <Suspense fallback={<div className="p-6 text-center text-xs text-[#9aa0b4]">Загрузка…</div>}>
+              <RadioPanel />
+            </Suspense>
+          )}
 
           {/* ACHIEVEMENTS */}
           {app === "achievements" && (
@@ -1953,13 +1965,15 @@ export function ZhivophoneModal({
           {/* ADMIN PANEL (strictly ADMIN_IDS) */}
           {app === "admin" && (
             player.is_admin ? (
-              <AdminPanel
-                adminId={player.telegram_id}
-                onNotify={onNotify}
-                onRefreshWorld={async () => {
-                  if (onRefreshAll) await onRefreshAll();
-                }}
-              />
+              <Suspense fallback={<div className="p-6 text-center text-xs text-[#9aa0b4]">Загрузка…</div>}>
+                <AdminPanel
+                  adminId={player.telegram_id}
+                  onNotify={onNotify}
+                  onRefreshWorld={async () => {
+                    if (onRefreshAll) await onRefreshAll();
+                  }}
+                />
+              </Suspense>
             ) : (
               <div className="rounded-2xl comic-inset p-5 text-center space-y-2">
                 <Shield className="w-8 h-8 text-rose-400 mx-auto" />

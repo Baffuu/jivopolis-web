@@ -1,4 +1,4 @@
-"""Single-round-trip bootstrap endpoint replacing the 21-request startup/post-action waterfall."""
+"""Single-round-trip lean bootstrap endpoint (reused world/inventory, no bloated off-screen catalogs)."""
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
@@ -10,24 +10,23 @@ from ...db import get_db
 from ...db.models import DirectTrade, UserPet
 from ...services.clan_service import list_clans
 from ...services.club_service import get_daily_streak_info, get_onboarding_guide
+from ...services.combat_service import list_player_duels
 from ...services.economy_service import list_shops_for_player
 from ...services.expansion_service import PET_CATALOG
 from ...services.life_service import get_life_feed
 from ...services.mega_content_service import get_raid_boss
 from ...services.minigames_service import get_activities_status
 from ...services.pass_service import get_weekly_pass_overview
-from ...services.combat_service import list_player_duels
 from ...services.story_service import get_story_state
 from ...services.travel_service import (
     get_nearby_players,
-    get_travel_options,
     settle_player_travel,
 )
-from ...services.user_service import get_user
+from ...services.user_service import ensure_world_initialized, get_inventory_map, get_user
 from ..deps import get_current_tg_user
 from .auth import to_player_response
-from .player import get_inventory
-from .world import get_world_meta_version, get_world_state
+from .player import build_inventory_entries
+from .world import build_world_state, get_world_meta_version
 
 router = APIRouter(tags=["bootstrap"])
 
@@ -39,7 +38,7 @@ async def bootstrap_state(
     db: AsyncSession = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    """Return auth + player + main-screen state in a single HTTP round-trip."""
+    """Return auth + player + main-screen state in a single lean round-trip."""
     player = await get_user(db, tg_user.id)
     bot_username = (
         getattr(request.app.state, "bot_username", None)
@@ -62,12 +61,19 @@ async def bootstrap_state(
     if player.travel_finishes_at is not None and player.travel_destination:
         await settle_player_travel(db, player)
 
-    world_state = await get_world_state(db)
-    inventory = await get_inventory(player=player, db=db)
-    travel_options = await get_travel_options(db, player)
+    # Preload shared singleton world state and player inventory once (eliminates duplicate SQL)
+    world = await ensure_world_initialized(db)
+    inv_map = await get_inventory_map(db, player.telegram_id)
+
+    world_state = await build_world_state(db, preloaded_world=world)
+    inventory = await build_inventory_entries(
+        db, player, preloaded_world=world, preloaded_inv=inv_map
+    )
+    shops = await list_shops_for_player(
+        db, player, preloaded_world=world, preloaded_inv=inv_map, local_only=True
+    )
+    activities_status = await get_activities_status(db, player, preloaded_inv=inv_map)
     nearby_players = await get_nearby_players(db, player)
-    shops = await list_shops_for_player(db, player)
-    activities_status = await get_activities_status(db, player)
     life_feed = await get_life_feed(db, player)
     local_clans = await list_clans(db, place=player.current_place, district_only=True)
     duels = await list_player_duels(db, player)
@@ -108,7 +114,6 @@ async def bootstrap_state(
         "player": to_player_response(player),
         "world_state": world_state,
         "inventory": inventory,
-        "travel_options": travel_options,
         "nearby_players": nearby_players,
         "shops": shops,
         "activities_status": activities_status,

@@ -96,7 +96,7 @@ export function StoryModal({
   };
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-40 bg-black/85 flex items-end sm:items-center justify-center">
       <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         {/* Clean Story Header */}
         <div className="px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08] space-y-2.5">

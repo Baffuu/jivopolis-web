@@ -12,7 +12,7 @@ from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, ORJSONResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -126,17 +126,35 @@ async def lifespan(app_instance: FastAPI) -> AsyncGenerator[None, None]:
             await bot.session.close()
 
 
+_SKIP_GZIP_EXTS = (
+    ".webp",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".ico",
+    ".woff2",
+    ".mp3",
+    ".ogg",
+    ".mp4",
+)
+
+
 class _SmartGZipMiddleware:
-    """Apply GZip compression to JSON/HTML/JS/CSS while bypassing SSE streams and MP3 audio."""
+    """Apply fast GZip (level 5) to text/JSON/JS/CSS while bypassing SSE and pre-compressed binaries."""
 
     def __init__(self, app: ASGIApp, minimum_size: int = 500) -> None:
         self.app = app
-        self.gzip = GZipMiddleware(app, minimum_size=minimum_size)
+        self.gzip = GZipMiddleware(app, minimum_size=minimum_size, compresslevel=5)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
-            path = scope.get("path", "")
-            if path.startswith("/api/events/stream") or path.startswith("/api/world/radio/audio"):
+            path = scope.get("path", "").lower()
+            if (
+                path.startswith("/api/events/stream")
+                or path.startswith("/api/world/radio/audio")
+                or path.endswith(_SKIP_GZIP_EXTS)
+            ):
                 await self.app(scope, receive, send)
                 return
         await self.gzip(scope, receive, send)
@@ -181,6 +199,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Jivopolis Mini App API",
         version="2.0.0",
+        default_response_class=ORJSONResponse,
         lifespan=lifespan,
     )
 

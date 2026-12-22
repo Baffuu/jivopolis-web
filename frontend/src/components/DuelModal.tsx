@@ -95,7 +95,7 @@ export function DuelModal({
   const waitLeft = Math.max(0, 25 - duel.seconds_since_turn);
 
   return (
-    <div className="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div className="fixed inset-0 z-40 bg-black/85 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="w-full max-w-lg max-h-[88vh] bg-[#14111e] border border-white/10 shadow-2xl modal-pop rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden">
         {/* Clean VS Header */}
         <div className="flex items-center justify-between px-4 py-3.5 bg-[#100e17] border-b border-white/[0.08]">

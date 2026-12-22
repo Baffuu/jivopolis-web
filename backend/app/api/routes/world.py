@@ -101,10 +101,13 @@ async def get_world_meta(request: Request) -> Response:
     return Response(content=raw, media_type="application/json", headers=headers)
 
 
-@router.get("/state")
-async def get_world_state(db: AsyncSession = Depends(get_db)) -> dict:
-    """Dynamic world state: treasury, weather, limited stock, crypto rates."""
-    world: WorldState = await ensure_world_initialized(db)
+async def build_world_state(
+    db: AsyncSession,
+    *,
+    preloaded_world: WorldState | None = None,
+) -> dict:
+    """Dynamic world state helper reusing a preloaded WorldState when available."""
+    world: WorldState = preloaded_world if preloaded_world is not None else await ensure_world_initialized(db)
     rates = (await db.execute(select(CryptoRate))).scalars().all()
     now = datetime.now(timezone.utc)
     code = world.weather_code or "0000000"
@@ -143,6 +146,12 @@ async def get_world_state(db: AsyncSession = Depends(get_db)) -> dict:
             for r in rates
         ],
     }
+
+
+@router.get("/state")
+async def get_world_state(db: AsyncSession = Depends(get_db)) -> dict:
+    """Dynamic world state: treasury, weather, limited stock, crypto rates."""
+    return await build_world_state(db)
 
 
 @router.get("/radio")

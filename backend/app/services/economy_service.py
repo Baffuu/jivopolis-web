@@ -37,14 +37,23 @@ def _check_not_in_transit(player: User) -> None:
             )
 
 
-async def list_shops_for_player(db: AsyncSession, player: User) -> list[dict[str, Any]]:
-    """Return all shops with availability status at player's location."""
-    world = await ensure_world_initialized(db)
-    inv = await get_inventory_map(db, player.telegram_id)
+async def list_shops_for_player(
+    db: AsyncSession,
+    player: User,
+    *,
+    preloaded_world: WorldState | None = None,
+    preloaded_inv: dict[str, int] | None = None,
+    local_only: bool = False,
+) -> list[dict[str, Any]]:
+    """Return shops with availability status at player's location (reusing preloaded state when provided)."""
+    world = preloaded_world if preloaded_world is not None else await ensure_world_initialized(db)
+    inv = preloaded_inv if preloaded_inv is not None else await get_inventory_map(db, player.telegram_id)
     limited_stock = world.limited_stock_json or {}
 
     result: list[dict[str, Any]] = []
     for shop in SHOPS.values():
+        if local_only and (not shop.places or player.current_place not in shop.places):
+            continue
         locked_reason: str | None = None
         if shop.places and player.current_place not in shop.places:
             locked_reason = f"Нужно находиться в: {', '.join(shop.places[:3])}" + (

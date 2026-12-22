@@ -175,7 +175,7 @@ try {
     Write-Host "==========================================================" -ForegroundColor Green
     Write-Host ""
 
-    .\.venv\Scripts\python.exe -u -m uvicorn backend.app.main:app --host 127.0.0.1 --port $Port
+    .\.venv\Scripts\python.exe -u -m uvicorn backend.app.main:app --host 127.0.0.1 --port $Port --http httptools --timeout-keep-alive 30 --no-access-log
 } finally {
     if ($cfProc -and -not $cfProc.HasExited) {
         Stop-Process -Id $cfProc.Id -Force -ErrorAction SilentlyContinue

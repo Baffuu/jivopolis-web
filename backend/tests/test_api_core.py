@@ -1615,7 +1615,6 @@ async def test_bootstrap_etag_and_gzip_headers(
     for key in (
         "world_state",
         "inventory",
-        "travel_options",
         "nearby_players",
         "shops",
         "activities_status",
