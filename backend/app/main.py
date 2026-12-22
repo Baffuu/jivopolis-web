@@ -9,16 +9,10 @@ from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import BotCommand, MenuButtonWebApp, WebAppInfo
-import importlib.util
-
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, JSONResponse, ORJSONResponse
-
-_DEFAULT_RESPONSE_CLASS = (
-    ORJSONResponse if importlib.util.find_spec("orjson") is not None else JSONResponse
-)
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -205,7 +199,6 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Jivopolis Mini App API",
         version="2.0.0",
-        default_response_class=_DEFAULT_RESPONSE_CLASS,
         lifespan=lifespan,
     )
 
