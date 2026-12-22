@@ -409,6 +409,21 @@ export function AdminPanel({ adminId, onNotify, onRefreshWorld }: Props) {
             >
               🏴 Завершить неделю Битвы районов (топ-3 кланам)
             </button>
+            <button
+              disabled={busy}
+              onClick={() =>
+                void runTask(async () => {
+                  const res = await api.adminWorldAction({
+                    action: "draw_lottery",
+                  });
+                  onNotify(res.event);
+                  await Promise.all([loadOverview(), onRefreshWorld()]);
+                })
+              }
+              className="w-full rounded-lg bg-amber-400/18 hover:bg-amber-400/28 border border-amber-300/45 py-2 px-3 text-[11px] font-bold text-amber-100"
+            >
+              🎟 Разыграть Лотерею 19:45 сейчас
+            </button>
           </div>
 
           {/* Treasury, 24/7 Limited Stock & Crypto Control */}

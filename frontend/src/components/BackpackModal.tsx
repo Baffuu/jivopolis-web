@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Package, X } from "lucide-react";
+import { api } from "../lib/api";
 import { formatFoodEffect, getGameIcon } from "../lib/art";
 import { getMaskAssetPath } from "../lib/masks";
-import { InventoryEntry, Player } from "../types/game";
+import { GearOverview, InventoryEntry, Player } from "../types/game";
 import { PlayerAvatar } from "./PlayerAvatar";
+import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 
 interface Props {
@@ -18,6 +20,7 @@ interface Props {
   onOpenTransit?: () => void;
   onOpenRadio?: () => void;
   onOpenPhone?: () => void;
+  onLightPlayerSync?: (player: Player, events?: string[]) => void;
 }
 
 const FILTERS = [
@@ -40,8 +43,15 @@ export function BackpackModal({
   onOpenTransit,
   onOpenRadio,
   onOpenPhone,
+  onLightPlayerSync,
 }: Props) {
   const [filter, setFilter] = useState("all");
+  const [gear, setGear] = useState<GearOverview | null>(null);
+  const [showGear, setShowGear] = useState(false);
+
+  useEffect(() => {
+    void api.getGear().then(setGear).catch(() => {});
+  }, []);
   const [selectedKey, setSelectedKey] = useState<string | null>(
     items[0]?.item_key ?? null
   );
@@ -118,21 +128,78 @@ export function BackpackModal({
         </div>
 
         {/* Category Filter Strip */}
-        <div className="flex gap-1.5 overflow-x-auto px-4 py-2.5 bg-[#161224] no-scrollbar border-b-[2.5px] border-[#07060b]">
+        <div className="flex gap-1.5 overflow-x-auto px-4 py-2 bg-[#100e17] no-scrollbar border-b border-white/[0.08]">
           {FILTERS.map((f) => (
             <button
               key={f.id}
-              onClick={() => setFilter(f.id)}
-              className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs ${
-                filter === f.id
-                  ? "comic-btn-gold"
-                  : "comic-btn text-[#d6d0c4]"
+              onClick={() => {
+                setShowGear(false);
+                setFilter(f.id);
+              }}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                !showGear && filter === f.id
+                  ? "bg-[#ffbe3b] text-[#0c0a12]"
+                  : "bg-white/[0.05] text-[#d6d0c4]"
               }`}
             >
               {f.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setShowGear((v) => !v)}
+            className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+              showGear ? "bg-[#36c98e] text-[#07120d]" : "bg-white/[0.05] text-[#54e3a7]"
+            }`}
+          >
+            Снаряжение
+          </button>
         </div>
+
+        {showGear && gear && (
+          <div className="p-4 border-b border-white/[0.08] bg-[#14111e] space-y-3 overflow-y-auto max-h-72">
+            {(
+              [
+                { slot: "tool" as const, title: "Инструмент", list: gear.tools },
+                { slot: "charm" as const, title: "Талисман", list: gear.charms },
+              ] as const
+            ).map(({ slot, title, list }) => (
+              <div key={slot} className="space-y-1.5">
+                <div className="text-[11px] font-semibold text-[#ffcf56]">{title}</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {list.map((it) => (
+                    <button
+                      key={it.key}
+                      type="button"
+                      disabled={busy || (!it.owned && !it.equipped)}
+                      onClick={() =>
+                        void run(async () => {
+                          try {
+                            const res = await api.equipGear(slot, it.equipped ? null : it.key);
+                            setGear(res.gear);
+                            onLightPlayerSync?.(res.player, res.events);
+                          } catch {
+                            playSfx("error");
+                          }
+                        })
+                      }
+                      className={`rounded-xl border p-2 text-left transition disabled:opacity-35 ${
+                        it.equipped
+                          ? "bg-[#36c98e]/18 border-[#36c98e]/55 text-[#f5ebd4]"
+                          : "bg-white/[0.03] border-white/[0.08] text-[#d6d0c4]"
+                      }`}
+                    >
+                      <div className="text-xs font-medium truncate">
+                        {it.emoji} {it.name}
+                      </div>
+                      <div className="text-[9.5px] text-[#a9a2b8] truncate">{it.perk}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* RPG 4-Column Square Slot Grid */}
         <div className="flex-1 overflow-y-auto p-4">

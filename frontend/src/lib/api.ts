@@ -12,6 +12,7 @@ import {
   AuthMeResponse,
   BlackMarketInfo,
   BlackjackState,
+  BountyBoard,
   BusinessInfo,
   CareerInfo,
   CasinoSpinResponse,
@@ -27,12 +28,14 @@ import {
   DiceGameState,
   DirectTradeEntry,
   DuelsFeed,
+  ExpressRaceInfo,
   FishCastResponse,
   FishJournalInfo,
   FishPullResponse,
   FriendEntry,
   GarageInfo,
   GardenInfo,
+  GearOverview,
   HomeInfo,
   InventoryEntry,
   LeaderboardCategory,
@@ -598,7 +601,8 @@ export const api = {
       | "broadcast"
       | "set_city_event"
       | "finish_tower_season"
-      | "finish_clan_battle";
+      | "finish_clan_battle"
+      | "draw_lottery";
     amount?: number;
     weather_code?: number;
     item_key?: string;
@@ -903,4 +907,27 @@ export const api = {
       "/api/mega/arc3/advance",
       { method: "POST", body: JSON.stringify({ step_key, choice_id }) }
     ),
+  getBounties: () => request<BountyBoard>("/api/mega/bounties"),
+  createBounty: (item_key: string, qty: number, reward_cash: number) =>
+    request<{ player: Player; bounties: BountyBoard; events: string[] }>("/api/mega/bounties", {
+      method: "POST",
+      body: JSON.stringify({ item_key, qty, reward_cash }),
+    }),
+  fulfillBounty: (bounty_id: number) =>
+    request<{ player: Player; bounties: BountyBoard; events: string[] }>(
+      `/api/mega/bounties/${bounty_id}/fulfill`,
+      { method: "POST" }
+    ),
+  cancelBounty: (bounty_id: number) =>
+    request<{ player: Player; bounties: BountyBoard; events: string[] }>(
+      `/api/mega/bounties/${bounty_id}/cancel`,
+      { method: "POST" }
+    ),
+  getGear: () => request<GearOverview>("/api/mega/gear"),
+  equipGear: (slot: "tool" | "charm", item_key: string | null) =>
+    request<{ player: Player; gear: GearOverview; events: string[] }>("/api/mega/gear/equip", {
+      method: "POST",
+      body: JSON.stringify({ slot, item_key }),
+    }),
+  getExpressRace: () => request<ExpressRaceInfo>("/api/mega/express-race"),
 };

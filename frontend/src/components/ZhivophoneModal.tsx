@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import { formatFoodEffect, getAvatarFrameClass, getGameIcon } from "../lib/art";
+import { generatePlayerPosterBlob } from "../lib/posterCard";
 import {
   AchievementEntry,
   ActivitiesStatus,
@@ -1103,6 +1104,46 @@ export function ZhivophoneModal({
                   </button>
                 </div>
               )}
+
+              <div className="rounded-2xl soft-card p-3 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-semibold text-[#f5ebd4] text-[11px]">Открытка жителя (PNG)</div>
+                  <div className="text-[10px] text-[#a9a2b8]">Постер с аватаром, маской и статистикой</div>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const blob = await generatePlayerPosterBlob(player);
+                      if (!blob) {
+                        onNotify("Не удалось создать открытку");
+                        return;
+                      }
+                      const fileName = `jivopolis-${player.nickname.replace(/[^a-zA-Z0-9а-яА-ЯёЁ_-]/g, "") || "card"}.png`;
+                      const file = new File([blob], fileName, { type: "image/png" });
+                      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        try {
+                          await navigator.share({ files: [file], title: "Живополис — моя карточка" });
+                          return;
+                        } catch {
+                          // fallback to download
+                        }
+                      }
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = fileName;
+                      a.click();
+                      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+                      onNotify("🖼 Открытка PNG сохранена!");
+                    })
+                  }
+                  className="rounded-lg bg-[#ffbe3b] text-[#0c0a12] px-3 py-1.5 text-[11px] font-bold shrink-0"
+                >
+                  Скачать
+                </button>
+              </div>
 
               {/* Danger Zone: Delete Account */}
               <div className="rounded-2xl bg-rose-500/8 border border-rose-400/20 p-3 flex items-center justify-between gap-2 text-xs">

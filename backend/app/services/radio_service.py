@@ -87,6 +87,34 @@ async def build_radio_broadcast(db: AsyncSession, player: User) -> dict[str, Any
         champ = last_battle.winners_json[0]
         extra_lines.append(f"Напоминаем: в Битве районов лидировал клан «{champ.get('name', '')}»!")
 
+    from ..db.models import CityRaidBoss, LotteryHistory
+    from .mega_content_service import _bm_items, _bm_window_key
+
+    today_boss = await db.get(CityRaidBoss, now.strftime("%Y-%m-%d"))
+    if today_boss is not None:
+        if today_boss.defeated:
+            extra_lines.append(f"Сводка дня: рейд-босс «{today_boss.name}» уже повержен дружной толпой!")
+        else:
+            extra_lines.append(
+                f"Осторожно у остановки «{today_boss.place}»: бродит {today_boss.name}, осталось {today_boss.hp} HP!"
+            )
+
+    wkey, _ = _bm_window_key()
+    _, hot = _bm_items(wkey)
+    from ..game_data import ITEMS, RESOURCES
+
+    hdef = ITEMS.get(hot["item_key"]) or RESOURCES.get(hot["item_key"])
+    hname = getattr(hdef, "ru_name", hot["item_key"])
+    extra_lines.append(f"Слух с переулков: прямо сейчас на Чёрном рынке +55% за «{hname}»!")
+
+    last_lot = (
+        await db.execute(select(LotteryHistory).order_by(desc(LotteryHistory.id)).limit(1))
+    ).scalar_one_or_none()
+    if last_lot is not None:
+        extra_lines.append(
+            f"Поздравляем победителя Лотереи 19:45: {last_lot.winner_name} забрал ${last_lot.pot}!"
+        )
+
     lines = [
         f"Слушайте Голос Котая, частота 71.0! В Живополисе {now.hour:02d}:{now.minute:02d} UTC.",
         f"Погода за окном: {label_today}. На завтра синоптики обещают: {label_tomorrow}.",

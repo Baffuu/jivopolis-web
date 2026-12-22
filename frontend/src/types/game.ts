@@ -54,6 +54,8 @@ export interface Player {
   active_buff_key?: string | null;
   active_buff_label?: string | null;
   active_buff_until?: string | null;
+  gear_tool_key?: string | null;
+  gear_charm_key?: string | null;
   is_admin?: boolean;
 }
 
@@ -1309,4 +1311,65 @@ export interface LotteryInfo {
   total_tickets: number;
   my_tickets: number;
   max_per_day: number;
+  last_winner?: {
+    day_key: string;
+    winner_name: string;
+    pot: number;
+    tickets_count: number;
+  } | null;
+}
+
+export interface BountyItem {
+  id: number;
+  creator_id: number;
+  creator_name: string;
+  item_key: string;
+  item_name: string;
+  emoji: string;
+  qty: number;
+  reward_cash: number;
+  have: number;
+  is_mine: boolean;
+  can_fulfill: boolean;
+}
+
+export interface BountyBoard {
+  open: BountyItem[];
+  catalog: { key: string; name: string; emoji: string }[];
+}
+
+export interface GearSlotItem {
+  key: string;
+  name: string;
+  emoji: string;
+  perk: string;
+  owned: boolean;
+  equipped: boolean;
+}
+
+export interface GearOverview {
+  mask: string | null;
+  tool: string | null;
+  charm: string | null;
+  tools: GearSlotItem[];
+  charms: GearSlotItem[];
+}
+
+export interface ExpressRaceInfo {
+  week_key: string;
+  seconds_left: number;
+  my_points: number;
+  my_rank: number | null;
+  prizes_note: string;
+  standings: {
+    place: number;
+    user_id: number;
+    nickname: string;
+    race: string;
+    points: number;
+    caches_found: number;
+    raid_hits: number;
+    terminals_won: number;
+    bounties_done: number;
+  }[];
 }

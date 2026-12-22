@@ -156,6 +156,8 @@ def to_player_response(player: User) -> PlayerResponse:
             )
             else None
         ),
+        gear_tool_key=getattr(player, "gear_tool_key", None),
+        gear_charm_key=getattr(player, "gear_charm_key", None),
         is_admin=player.telegram_id in get_settings().admin_ids,
     )
 

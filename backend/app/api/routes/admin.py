@@ -170,6 +170,7 @@ class AdminWorldActionRequest(BaseModel):
         "set_city_event",
         "finish_tower_season",
         "finish_clan_battle",
+        "draw_lottery",
     ]
     amount: int = Field(default=0, ge=-1_000_000_000, le=1_000_000_000)
     weather_code: int | None = Field(default=None, ge=0, le=5)
@@ -810,6 +811,16 @@ async def admin_world_action(
         )
         await tglog(f"🏴 AdminPanel ({admin.id}): {event}", tag="#admin_panel")
         return {"event": event, "battle": res}
+    elif payload.action == "draw_lottery":
+        from ...services.mega_content_service import draw_lottery
+
+        res = await draw_lottery(db)
+        if not res:
+            event = "🎟 В текущей Лотерее 19:45 пока нет билетов для розыгрыша"
+        else:
+            event = f"🎟 Лотерея 19:45 ({res['day_key']}): победил {res['winner_name']} (+${res['pot']})!"
+        await tglog(f"🎟 AdminPanel ({admin.id}): {event}", tag="#admin_panel")
+        return {"event": event, "lottery": res}
     else:
         raise HTTPException(status_code=400, detail="Неизвестное мировое действие")
 

@@ -92,6 +92,8 @@ class PlayerResponse(BaseModel):
     active_buff_key: str | None = None
     active_buff_label: str | None = None
     active_buff_until: datetime | None = None
+    gear_tool_key: str | None = None
+    gear_charm_key: str | None = None
     is_admin: bool = False
 
 

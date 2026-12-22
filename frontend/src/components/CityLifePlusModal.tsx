@@ -17,11 +17,13 @@ import { playSfx } from "../lib/sounds";
 import { haptic } from "../lib/telegram";
 import {
   BlackMarketInfo,
+  BountyBoard,
   CareerInfo,
   ChatMsg,
   CityOrderItem,
   DailyStreakInfo,
   DirectTradeEntry,
+  ExpressRaceInfo,
   FishJournalInfo,
   FriendEntry,
   GarageInfo,
@@ -85,6 +87,11 @@ export function CityLifePlusModal({
   const [bm, setBm] = useState<BlackMarketInfo | null>(null);
   const [lottery, setLottery] = useState<LotteryInfo | null>(null);
   const [career, setCareer] = useState<CareerInfo | null>(null);
+  const [bounties, setBounties] = useState<BountyBoard | null>(null);
+  const [bItem, setBItem] = useState("iron");
+  const [bQty, setBQty] = useState("1");
+  const [bCash, setBCash] = useState("120");
+  const [express, setExpress] = useState<ExpressRaceInfo | null>(null);
   const [moodDraft, setMoodDraft] = useState(player.mood_status ?? "");
   const [conveyorSeq, setConveyorSeq] = useState<string[] | null>(null);
   const [conveyorAns, setConveyorAns] = useState<string[]>([]);
@@ -106,6 +113,7 @@ export function CityLifePlusModal({
     if (tab === "friends") {
       void api.getFriends().then(setFriends).catch(() => {});
       void api.getTrades().then(setTrades).catch(() => {});
+      void api.getBounties().then(setBounties).catch(() => {});
     }
     if (tab === "pet") void api.getPet().then(setPet).catch(() => {});
     if (tab === "garage") void api.getGarage().then(setGarage).catch(() => {});
@@ -120,6 +128,7 @@ export function CityLifePlusModal({
       void api.getPass1945().then(setClub).catch(() => {});
       void api.getDailyStreak().then(setStreak).catch(() => {});
       void api.getCityOrders().then(setOrders).catch(() => {});
+      void api.getExpressRace().then(setExpress).catch(() => {});
     }
     if (tab === "market") {
       void api.getBlackMarket().then(setBm).catch(() => {});
@@ -603,6 +612,90 @@ export function CityLifePlusModal({
                   })
                 )}
               </div>
+
+              {/* P2P Bounty Board ("Биржа поручений") */}
+              {bounties && (
+                <div className="soft-card rounded-2xl p-3 space-y-2.5">
+                  <div className="text-xs font-semibold text-[#ffcf56]">
+                    Биржа поручений (P2P)
+                  </div>
+                  <div className="flex gap-1.5">
+                    <select
+                      value={bItem}
+                      onChange={(e) => setBItem(e.target.value)}
+                      className="flex-1 min-w-0 rounded-lg bg-black/40 border border-white/12 px-2 py-1.5 text-[11px] text-[#f5ebd4]"
+                    >
+                      {bounties.catalog.map((c) => (
+                        <option key={c.key} value={c.key}>{c.emoji} {c.name}</option>
+                      ))}
+                    </select>
+                    <input
+                      value={bQty}
+                      onChange={(e) => setBQty(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                      className="w-10 rounded-lg bg-black/40 border border-white/12 px-1 py-1.5 text-[11px] text-center font-mono-num text-[#f5ebd4]"
+                      placeholder="шт"
+                    />
+                    <input
+                      value={bCash}
+                      onChange={(e) => setBCash(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                      className="w-16 rounded-lg bg-black/40 border border-white/12 px-1.5 py-1.5 text-[11px] text-center font-mono-num text-[#ffcf56]"
+                      placeholder="$"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || player.balance < (Number(bCash) || 20)}
+                      onClick={() =>
+                        void run(async () => {
+                          const r = await api.createBounty(
+                            bItem,
+                            Math.max(1, Number(bQty) || 1),
+                            Math.max(20, Number(bCash) || 20)
+                          );
+                          setBounties(r.bounties);
+                          if (onLightPlayerSync) onLightPlayerSync(r.player, r.events);
+                          else await onSync({ player: r.player, events: r.events });
+                        })
+                      }
+                      className="rounded-lg bg-[#ffbe3b] text-[#0c0a12] px-2.5 text-[10px] font-bold shrink-0 disabled:opacity-35"
+                    >
+                      +
+                    </button>
+                  </div>
+                  {bounties.open.length === 0 ? (
+                    <div className="text-[11px] text-[#a9a2b8]">Открытых поручений пока нет.</div>
+                  ) : (
+                    bounties.open.map((b) => (
+                      <div key={b.id} className="rounded-xl bg-white/[0.03] border border-white/[0.07] px-2.5 py-2 flex items-center justify-between gap-2 text-[11px]">
+                        <div className="min-w-0">
+                          <div className="font-medium text-[#f5ebd4] truncate">
+                            {b.emoji} {b.item_name} ×{b.qty} · <span className="text-[#ffcf56]">${b.reward_cash}</span>
+                          </div>
+                          <div className="text-[10px] text-[#a9a2b8]">от {b.creator_name} · есть: {b.have}</div>
+                        </div>
+                        {b.is_mine ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void run(async () => { const r = await api.cancelBounty(b.id); setBounties(r.bounties); if (onLightPlayerSync) onLightPlayerSync(r.player, r.events); })}
+                            className="rounded-lg bg-rose-500/20 text-rose-200 px-2 py-1 text-[10px] font-semibold shrink-0"
+                          >
+                            Снять
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy || !b.can_fulfill}
+                            onClick={() => void run(async () => { const r = await api.fulfillBounty(b.id); setBounties(r.bounties); await onSync({ player: r.player, events: r.events }); })}
+                            className="rounded-lg bg-[#36c98e] text-[#07120d] px-2.5 py-1 text-[10px] font-bold shrink-0 disabled:opacity-30"
+                          >
+                            Сдать
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -1046,6 +1139,11 @@ export function CityLifePlusModal({
                   <div className="text-[11px] text-[#a9a2b8]">
                     Билетов всего: {lottery.total_tickets} · Ваших сегодня: {lottery.my_tickets}/{lottery.max_per_day}
                   </div>
+                  {lottery.last_winner && (
+                    <div className="rounded-lg bg-white/[0.04] px-2.5 py-1.5 text-[10px] text-[#54e3a7]">
+                      Прошлый победитель ({lottery.last_winner.day_key}): <b>{lottery.last_winner.winner_name}</b> (+${lottery.last_winner.pot})
+                    </div>
+                  )}
                   <button
                     type="button"
                     disabled={busy || lottery.my_tickets >= lottery.max_per_day || player.balance < lottery.ticket_price}
@@ -1264,6 +1362,26 @@ export function CityLifePlusModal({
                   </div>
                 )}
               </div>
+
+              {express && (
+                <div className="soft-card rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#ffcf56]">Гонка Экспресса ({express.week_key})</span>
+                    <span className="font-mono-num text-[#54e3a7]">{express.my_points} очк.</span>
+                  </div>
+                  <p className="text-[10px] text-[#a9a2b8] leading-snug">{express.prizes_note}</p>
+                  {express.standings.length === 0 ? (
+                    <div className="text-[11px] text-[#a9a2b8]">Неделя только началась — станьте первым!</div>
+                  ) : (
+                    express.standings.slice(0, 5).map((r) => (
+                      <div key={r.user_id} className="flex items-center justify-between text-[11px]">
+                        <span className="text-[#f5ebd4] truncate">{r.place}. {r.race} {r.nickname}</span>
+                        <span className="font-mono-num text-[#ffcf56] shrink-0">{r.points}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

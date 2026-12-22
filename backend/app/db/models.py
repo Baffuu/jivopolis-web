@@ -99,6 +99,8 @@ class User(Base):
     active_buff_until: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    gear_tool_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    gear_charm_key: Mapped[str | None] = mapped_column(String(32), nullable=True)
     duel_wins: Mapped[int] = mapped_column(Integer, default=0)
     duel_losses: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -812,3 +814,62 @@ class LotteryTicket(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now
     )
+
+
+class LotteryHistory(Base):
+    """Completed Lottery 19:45 daily draws."""
+
+    __tablename__ = "lottery_history"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    day_key: Mapped[str] = mapped_column(String(16), unique=True, index=True)
+    winner_id: Mapped[int] = mapped_column(BigInteger, index=True)
+    winner_name: Mapped[str] = mapped_column(String(64))
+    pot: Mapped[int] = mapped_column(Integer, default=0)
+    tickets_count: Mapped[int] = mapped_column(Integer, default=0)
+    drawn_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now
+    )
+
+
+class PlayerBounty(Base):
+    """Player-created P2P bounty order with escrowed cash reward."""
+
+    __tablename__ = "player_bounties"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    creator_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    creator_name: Mapped[str] = mapped_column(String(64))
+    item_key: Mapped[str] = mapped_column(String(64))
+    qty: Mapped[int] = mapped_column(Integer, default=1)
+    reward_cash: Mapped[int] = mapped_column(Integer, default=50)
+    status: Mapped[str] = mapped_column(String(20), default="open", index=True)
+    fulfilled_by_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    fulfilled_by_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, index=True
+    )
+
+
+class ExpressRaceScore(Base):
+    """Weekly 'Гонка Ночного Экспресса' tournament points per player."""
+
+    __tablename__ = "express_race_scores"
+    __table_args__ = (
+        UniqueConstraint("week_key", "user_id", name="uq_express_week_user"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    week_key: Mapped[str] = mapped_column(String(16), index=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("users.telegram_id", ondelete="CASCADE"), index=True
+    )
+    nickname: Mapped[str] = mapped_column(String(64))
+    race: Mapped[str] = mapped_column(String(16), default="🐱")
+    points: Mapped[int] = mapped_column(Integer, default=0)
+    caches_found: Mapped[int] = mapped_column(Integer, default=0)
+    raid_hits: Mapped[int] = mapped_column(Integer, default=0)
+    terminals_won: Mapped[int] = mapped_column(Integer, default=0)
+    bounties_done: Mapped[int] = mapped_column(Integer, default=0)

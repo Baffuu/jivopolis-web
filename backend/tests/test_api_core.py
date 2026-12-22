@@ -1502,3 +1502,77 @@ async def test_mega_pack_raid_bm_blackjack_memory_career_garden_lottery_arc3(
         assert r3.status_code == 200
     assert r3.json()["arc3"]["is_finished"] is True
     assert r3.json()["player"]["title_key"] == "radio_keeper"
+
+
+@pytest.mark.asyncio
+async def test_lottery_draw_radio_bounties_gear_and_express_race(
+    api_client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    from backend.app.core.config import get_settings
+    from backend.app.db.models import User
+    from backend.app.services.user_service import add_inventory_item
+
+    client, session_factory = api_client
+    h1 = {"X-Dev-User-Id": "790001"}
+    h2 = {"X-Dev-User-Id": "790002"}
+    admin_h = {"X-Dev-User-Id": "999999"}
+    await client.post("/api/auth/register", headers=h1, json={"nickname": "Заказчик", "race": "🐱"})
+    await client.post("/api/auth/register", headers=h2, json={"nickname": "Исполнитель", "race": "🐶"})
+
+    async with session_factory() as db:
+        u1 = await db.get(User, 790001)
+        u2 = await db.get(User, 790002)
+        assert u1 is not None and u2 is not None
+        u1.balance = 1000
+        u2.balance = 500
+        await add_inventory_item(db, 790002, "iron", 3)
+        await add_inventory_item(db, 790002, "pickaxe", 1)
+        await add_inventory_item(db, 790002, "gold_medal", 1)
+        await db.commit()
+
+    # 1. Lottery 19:45 buy + admin draw + last_winner exposed
+    lb = await client.post("/api/mega/lottery/buy", headers=h1)
+    assert lb.status_code == 200
+    import os
+
+    old_admins = os.environ.get("ADMIN_IDS")
+    os.environ["ADMIN_IDS"] = "999999"
+    get_settings.cache_clear()
+    try:
+        dr = await client.post("/api/admin/world/action", headers=admin_h, json={"action": "draw_lottery"})
+        assert dr.status_code == 200 and dr.json()["lottery"]["winner_name"] == "Заказчик"
+    finally:
+        if old_admins is None:
+            os.environ.pop("ADMIN_IDS", None)
+        else:
+            os.environ["ADMIN_IDS"] = old_admins
+        get_settings.cache_clear()
+
+    lot = await client.get("/api/mega/lottery", headers=h1)
+    assert lot.status_code == 200 and lot.json()["last_winner"]["winner_name"] == "Заказчик"
+
+    # 2. P2P Bounty Board escrow -> fulfill -> Express Race points!
+    cb = await client.post("/api/mega/bounties", headers=h1, json={"item_key": "iron", "qty": 2, "reward_cash": 180})
+    assert cb.status_code == 200 and len(cb.json()["bounties"]["open"]) == 1
+    bid = cb.json()["bounties"]["open"][0]["id"]
+    fb = await client.post(f"/api/mega/bounties/{bid}/fulfill", headers=h2)
+    assert fb.status_code == 200 and fb.json()["player"]["balance"] == 680
+
+    # 3. 3-Slot Gear equip (Tool + Charm)
+    gt = await client.post("/api/mega/gear/equip", headers=h2, json={"slot": "tool", "item_key": "pickaxe"})
+    gc = await client.post("/api/mega/gear/equip", headers=h2, json={"slot": "charm", "item_key": "gold_medal"})
+    assert gt.status_code == 200 and gt.json()["gear"]["tool"] == "pickaxe"
+    assert gc.status_code == 200 and gc.json()["gear"]["charm"] == "gold_medal"
+
+    # 4. Express Race leaderboard captures bounty points
+    er = await client.get("/api/mega/express-race", headers=h2)
+    assert er.status_code == 200 and er.json()["my_points"] >= 18
+
+    # 5. Raid Boss + Black Market + Lottery winner live inside 71.0 FM radio broadcast!
+    await client.get("/api/mega/raid", headers=h1)
+    rad = await client.get("/api/world/radio", headers=h1)
+    assert rad.status_code == 200
+    script = rad.json()["script"]
+    assert "Лотереи 19:45" in script
+    assert "Чёрном рынке +55%" in script
+    assert "рейд-босс" in script or "бродит" in script

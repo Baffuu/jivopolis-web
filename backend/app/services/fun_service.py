@@ -438,6 +438,9 @@ async def guess_terminal(
         elif roll < 0.55:
             await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
             bonus_txt = " + 🚇 Жетон!"
+        from .mega_content_service import add_express_points
+
+        await add_express_points(db, player, "terminals_won", 20)
         data["active"] = False
         data["won"] = True
         data["secret_revealed"] = secret
@@ -544,6 +547,9 @@ async def claim_daily_cache(
     for ik, q in cdef["items"].items():
         await add_inventory_item(db, player.telegram_id, ik, int(q))
     await advance_weekly_pass(db, player.telegram_id, "explore", 1)
+    from .mega_content_service import add_express_points
+
+    await add_express_points(db, player, "caches_found", 25)
 
     if existing is None:
         db.add(

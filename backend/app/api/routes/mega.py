@@ -13,17 +13,24 @@ from ...services.mega_content_service import (
     brew_buff_meal,
     buy_black_market_deal,
     buy_lottery_ticket,
+    cancel_bounty,
+    create_bounty,
     do_career_shift,
+    equip_gear,
     flip_memory,
+    fulfill_bounty,
     get_arc3_state,
     get_blackjack,
     get_black_market,
     get_career,
+    get_express_race,
     get_garden,
+    get_gear_overview,
     get_lottery,
     get_memory,
     get_raid_boss,
     harvest_bed,
+    list_bounties,
     plant_bed,
     select_career,
     sell_hot_demand,
@@ -196,3 +203,53 @@ async def arc3_get(player: User = Depends(get_current_player), db: AsyncSession 
 async def arc3_advance(body: Arc3AdvanceBody, player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
     u, state, ev, reply = await advance_arc3(db, player, body.step_key, body.choice_id)
     return {"player": to_player_response(u), "arc3": state, "events": ev, "npc_reply": reply}
+
+
+class BountyCreateBody(BaseModel):
+    item_key: str
+    qty: int = Field(default=1, ge=1, le=20)
+    reward_cash: int = Field(default=100, ge=20, le=50000)
+
+
+class GearEquipBody(BaseModel):
+    slot: str
+    item_key: str | None = None
+
+
+@router.get("/bounties")
+async def bounties_get(player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
+    return await list_bounties(db, player)
+
+
+@router.post("/bounties")
+async def bounties_create(body: BountyCreateBody, player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
+    u, board, ev = await create_bounty(db, player, body.item_key, body.qty, body.reward_cash)
+    return {"player": to_player_response(u), "bounties": board, "events": ev}
+
+
+@router.post("/bounties/{bounty_id}/fulfill")
+async def bounties_fulfill(bounty_id: int, player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
+    u, board, ev = await fulfill_bounty(db, player, bounty_id)
+    return {"player": to_player_response(u), "bounties": board, "events": ev}
+
+
+@router.post("/bounties/{bounty_id}/cancel")
+async def bounties_cancel(bounty_id: int, player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
+    u, board, ev = await cancel_bounty(db, player, bounty_id)
+    return {"player": to_player_response(u), "bounties": board, "events": ev}
+
+
+@router.get("/gear")
+async def gear_get(player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
+    return await get_gear_overview(db, player)
+
+
+@router.post("/gear/equip")
+async def gear_equip(body: GearEquipBody, player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
+    u, gear, ev = await equip_gear(db, player, body.slot, body.item_key)
+    return {"player": to_player_response(u), "gear": gear, "events": ev}
+
+
+@router.get("/express-race")
+async def express_race_get(player: User = Depends(get_current_player), db: AsyncSession = Depends(get_db)) -> dict:
+    return await get_express_race(db, player)

@@ -869,6 +869,7 @@ export function App() {
           onOpenTransit={() => setShowTransit(true)}
           onOpenRadio={() => setPhoneState({ app: "radio" })}
           onOpenPhone={() => setPhoneState({ app: "home" })}
+          onLightPlayerSync={lightPlayerSync}
         />
       )}
 

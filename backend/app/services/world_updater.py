@@ -127,4 +127,9 @@ async def run_world_tick(db: AsyncSession, force: bool = False) -> dict[str, boo
         if arr_events and was_unnotified:
             await notify_player_if_enabled(traveler, arr_events[0])
 
+    # 6. Auto-draw any completed previous day's Lottery 19:45 pool
+    from .mega_content_service import draw_lottery_if_due
+
+    await draw_lottery_if_due(db)
+
     return results

@@ -12,8 +12,11 @@ from sqlalchemy.orm.attributes import flag_modified
 from ..db.models import (
     CityRaidBoss,
     DailyQuestState,
+    ExpressRaceScore,
+    LotteryHistory,
     LotteryTicket,
     MinigameSession,
+    PlayerBounty,
     User,
     UserCareer,
     UserGarden,
@@ -161,10 +164,17 @@ async def attack_raid_boss(
     career = await db.get(UserCareer, player.telegram_id)
     if career and career.career_key == "guard":
         raw_dmg = int(round(raw_dmg * (1.0 + 0.05 * career.level)))
+    if getattr(player, "gear_tool_key", None) == "pickaxe":
+        raw_dmg = int(round(raw_dmg * 1.10))
+    if getattr(player, "gear_charm_key", None) == "gold_medal":
+        raw_dmg = int(round(raw_dmg * 1.12))
     dmg = min(raw_dmg, boss.hp)
 
     boss.hp = max(0, boss.hp - dmg)
-    player.health = max(1, player.health - int(mdef["hp_cost"]))
+    hp_loss = int(mdef["hp_cost"])
+    if getattr(player, "gear_charm_key", None) == "silver_medal" and hp_loss > 0:
+        hp_loss = max(1, hp_loss - 2)
+    player.health = max(1, player.health - hp_loss)
     entry["nickname"] = player.nickname
     entry["race"] = player.race
     entry["damage"] = int(entry["damage"]) + dmg
@@ -183,6 +193,7 @@ async def attack_raid_boss(
     xp_gain = 4 + (1 if _has_active_buff(player, "xp_10") else 0)
     await award_xp(db, player, xp_gain)
     await advance_weekly_pass(db, player.telegram_id, "combat", 1)
+    await add_express_points(db, player, "raid_hits", 12)
 
     if boss.hp <= 0 and not boss.rewards_paid:
         boss.defeated = True
@@ -727,6 +738,8 @@ async def do_career_shift(
 
     base = 42 + row.level * 12
     cash = int(round(base * _income_mult(player)))
+    if getattr(player, "gear_tool_key", None) == "fishing_rod":
+        cash = int(round(cash * 1.15))
     player.balance += cash
     row.shifts_done += 1
     row.xp += 15
@@ -736,8 +749,10 @@ async def do_career_shift(
         row.xp -= row.level * 50
         row.level += 1
         lvl_up = True
-    await award_xp(db, player, 4)
+    shift_xp = 5 if getattr(player, "gear_tool_key", None) == "phone" else 4
+    await award_xp(db, player, shift_xp)
     await advance_weekly_pass(db, player.telegram_id, "work", 1)
+    await add_express_points(db, player, "raid_hits", 8)
     if row.career_key == "fisher" and random.random() < 0.35:
         await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
     msg = f"💼 Проф. смена завершена: +${cash}, +15 стажа{' · УРОВЕНЬ ПОВЫШЕН!' if lvl_up else ''}"
@@ -895,6 +910,9 @@ async def get_lottery(db: AsyncSession, player: User) -> dict[str, Any]:
         await db.execute(select(LotteryTicket).where(LotteryTicket.day_key == day_key))
     ).scalars().all()
     my_count = sum(1 for r in rows if r.user_id == player.telegram_id)
+    last = (
+        await db.execute(select(LotteryHistory).order_by(desc(LotteryHistory.id)).limit(1))
+    ).scalar_one_or_none()
     return {
         "day_key": day_key,
         "ticket_price": LOTTERY_TICKET_PRICE,
@@ -902,7 +920,77 @@ async def get_lottery(db: AsyncSession, player: User) -> dict[str, Any]:
         "total_tickets": len(rows),
         "my_tickets": my_count,
         "max_per_day": 5,
+        "last_winner": (
+            {
+                "day_key": last.day_key,
+                "winner_name": last.winner_name,
+                "pot": last.pot,
+                "tickets_count": last.tickets_count,
+            }
+            if last
+            else None
+        ),
     }
+
+
+async def draw_lottery(db: AsyncSession, day_key: str | None = None) -> dict[str, Any] | None:
+    target_day = day_key or _today_key()
+    already = (
+        await db.execute(select(LotteryHistory).where(LotteryHistory.day_key == target_day))
+    ).scalar_one_or_none()
+    if already is not None:
+        return {
+            "day_key": already.day_key,
+            "winner_id": already.winner_id,
+            "winner_name": already.winner_name,
+            "pot": already.pot,
+            "tickets_count": already.tickets_count,
+        }
+    tickets = (
+        await db.execute(select(LotteryTicket).where(LotteryTicket.day_key == target_day))
+    ).scalars().all()
+    if not tickets:
+        return None
+    winner_ticket = random.choice(tickets)
+    pot = LOTTERY_SEED + len(tickets) * LOTTERY_TICKET_PRICE
+    winner = await db.get(User, winner_ticket.user_id)
+    if winner is not None:
+        winner.balance += pot
+    hist = LotteryHistory(
+        day_key=target_day,
+        winner_id=winner_ticket.user_id,
+        winner_name=winner_ticket.nickname,
+        pot=pot,
+        tickets_count=len(tickets),
+    )
+    db.add(hist)
+    msg = f"🎟 Лотерея 19:45 ({target_day}): выиграл {winner_ticket.nickname} — +${pot}!"
+    record_life_event(db, None, "city", msg)
+    record_life_event(db, winner_ticket.user_id, "quest", f"🏆 Вы выиграли Лотерею 19:45! +${pot}")
+    await db.commit()
+    broker.publish_global("chronicle_update", {"toast": msg})
+    return {
+        "day_key": target_day,
+        "winner_id": winner_ticket.user_id,
+        "winner_name": winner_ticket.nickname,
+        "pot": pot,
+        "tickets_count": len(tickets),
+    }
+
+
+async def draw_lottery_if_due(db: AsyncSession) -> None:
+    today = _today_key()
+    old_days = list(
+        set(
+            (
+                await db.execute(
+                    select(LotteryTicket.day_key).where(LotteryTicket.day_key < today)
+                )
+            ).scalars().all()
+        )
+    )
+    for d in old_days:
+        await draw_lottery(db, d)
 
 
 async def buy_lottery_ticket(
@@ -1000,3 +1088,260 @@ async def advance_arc3(
     await db.commit()
     await db.refresh(player)
     return player, await get_arc3_state(db, player), events, picked["reply"]
+
+
+# ---------------------------------------------------------------------------
+# 9. P2P Bounty Board ("Биржа поручений" with escrowed cash)
+# ---------------------------------------------------------------------------
+
+
+def _item_display(key: str) -> tuple[str, str]:
+    idef = ITEMS.get(key)
+    rdef = RESOURCES.get(key)
+    name = idef.ru_name if idef else (rdef.ru_name if rdef else key)
+    emoji = idef.emoji if idef else "⛓"
+    return name, emoji
+
+
+async def list_bounties(db: AsyncSession, player: User) -> dict[str, Any]:
+    rows = (
+        await db.execute(
+            select(PlayerBounty).order_by(desc(PlayerBounty.id)).limit(30)
+        )
+    ).scalars().all()
+    inv = await get_inventory_map(db, player.telegram_id)
+    open_list: list[dict[str, Any]] = []
+    for r in rows:
+        if r.status != "open":
+            continue
+        iname, iemoji = _item_display(r.item_key)
+        open_list.append(
+            {
+                "id": r.id,
+                "creator_id": r.creator_id,
+                "creator_name": r.creator_name,
+                "item_key": r.item_key,
+                "item_name": iname,
+                "emoji": iemoji,
+                "qty": r.qty,
+                "reward_cash": r.reward_cash,
+                "have": inv.get(r.item_key, 0),
+                "is_mine": r.creator_id == player.telegram_id,
+                "can_fulfill": (r.creator_id != player.telegram_id) and (inv.get(r.item_key, 0) >= r.qty),
+            }
+        )
+    catalog = [
+        {"key": k, "name": _item_display(k)[0], "emoji": _item_display(k)[1]}
+        for k in ("apple", "coffee", "milk", "iron", "gold", "blue_fish", "seashell", "shrimp", "cobble", "metrotoken", "pill")
+    ]
+    return {"open": open_list, "catalog": catalog}
+
+
+async def create_bounty(
+    db: AsyncSession, player: User, item_key: str, qty: int, reward_cash: int
+) -> tuple[User, dict[str, Any], list[str]]:
+    if item_key not in ITEMS and item_key not in RESOURCES:
+        raise HTTPException(status_code=400, detail="Неизвестный предмет")
+    if not (1 <= qty <= 20):
+        raise HTTPException(status_code=400, detail="Количество: от 1 до 20")
+    if not (20 <= reward_cash <= 50000):
+        raise HTTPException(status_code=400, detail="Награда: от $20 до $50 000")
+    if player.balance < reward_cash:
+        raise HTTPException(status_code=400, detail="Не хватает денег для резерва награды")
+    player.balance -= reward_cash
+    b = PlayerBounty(
+        creator_id=player.telegram_id,
+        creator_name=player.nickname,
+        item_key=item_key,
+        qty=qty,
+        reward_cash=reward_cash,
+        status="open",
+    )
+    db.add(b)
+    iname, iemoji = _item_display(item_key)
+    await db.commit()
+    await db.refresh(player)
+    broker.publish_global("social_update", {"toast": f"📋 Новое поручение: {iemoji} {iname}×{qty} за ${reward_cash}"})
+    return player, await list_bounties(db, player), [f"📋 Заказ размещён: ${reward_cash} в резерве!"]
+
+
+async def fulfill_bounty(
+    db: AsyncSession, player: User, bounty_id: int
+) -> tuple[User, dict[str, Any], list[str]]:
+    b = await db.get(PlayerBounty, bounty_id)
+    if b is None or b.status != "open":
+        raise HTTPException(status_code=404, detail="Поручение уже закрыто")
+    if b.creator_id == player.telegram_id:
+        raise HTTPException(status_code=400, detail="Нельзя выполнить собственный заказ")
+    inv = await get_inventory_map(db, player.telegram_id)
+    if inv.get(b.item_key, 0) < b.qty:
+        raise HTTPException(status_code=400, detail="В рюкзаке не хватает нужного предмета")
+    await add_inventory_item(db, player.telegram_id, b.item_key, -b.qty)
+    await add_inventory_item(db, b.creator_id, b.item_key, b.qty)
+    player.balance += b.reward_cash
+    b.status = "done"
+    b.fulfilled_by_id = player.telegram_id
+    b.fulfilled_by_name = player.nickname
+    await award_xp(db, player, 5)
+    await add_express_points(db, player, "bounties_done", 18)
+    iname, iemoji = _item_display(b.item_key)
+    msg = f"✅ Поручение выполнено: {iemoji} {iname}×{b.qty} → +${b.reward_cash}, +5 XP!"
+    record_life_event(db, b.creator_id, "social", f"📦 {player.nickname} выполнил ваш заказ ({iname}×{b.qty})!")
+    await db.commit()
+    await db.refresh(player)
+    broker.publish_user(b.creator_id, "social_update", {"toast": f"📦 {player.nickname} выполнил ваш заказ!"})
+    return player, await list_bounties(db, player), [msg]
+
+
+async def cancel_bounty(
+    db: AsyncSession, player: User, bounty_id: int
+) -> tuple[User, dict[str, Any], list[str]]:
+    b = await db.get(PlayerBounty, bounty_id)
+    if b is None or b.status != "open" or b.creator_id != player.telegram_id:
+        raise HTTPException(status_code=404, detail="Поручение не найдено")
+    b.status = "cancelled"
+    player.balance += b.reward_cash
+    await db.commit()
+    await db.refresh(player)
+    return player, await list_bounties(db, player), [f"↩ Поручение снято, возвращено ${b.reward_cash}"]
+
+
+# ---------------------------------------------------------------------------
+# 10. 3-Slot Equipment / Gear Build (Mask + Tool + Charm)
+# ---------------------------------------------------------------------------
+
+GEAR_TOOLS: dict[str, dict[str, str]] = {
+    "fishing_rod": {"name": "Удочка", "emoji": "🎣", "perk": "+15% к оплате проф. смен"},
+    "pickaxe": {"name": "Кирка", "emoji": "⛏", "perk": "+10% урон по рейд-боссу"},
+    "phone": {"name": "Смартфон", "emoji": "📱", "perk": "+1 XP на проф. сменах"},
+    "radio": {"name": "Радиоприёмник", "emoji": "📻", "perk": "Шанс бонусных слухов и наград"},
+}
+
+GEAR_CHARMS: dict[str, dict[str, str]] = {
+    "gold_medal": {"name": "Золотая медаль", "emoji": "🥇", "perk": "+12% урон по рейд-боссу"},
+    "silver_medal": {"name": "Серебряная медаль", "emoji": "🥈", "perk": "-2 HP потерь в рейде"},
+    "fan": {"name": "Легендарный веер", "emoji": "🪭", "perk": "Талисман удачи и стиля"},
+    "tulip": {"name": "Тюльпан", "emoji": "🌷", "perk": "Весенний уют города"},
+}
+
+
+async def get_gear_overview(db: AsyncSession, player: User) -> dict[str, Any]:
+    inv = await get_inventory_map(db, player.telegram_id)
+    return {
+        "mask": player.mask_item_key,
+        "tool": getattr(player, "gear_tool_key", None),
+        "charm": getattr(player, "gear_charm_key", None),
+        "tools": [
+            {"key": k, **v, "owned": inv.get(k, 0) > 0, "equipped": getattr(player, "gear_tool_key", None) == k}
+            for k, v in GEAR_TOOLS.items()
+        ],
+        "charms": [
+            {"key": k, **v, "owned": inv.get(k, 0) > 0, "equipped": getattr(player, "gear_charm_key", None) == k}
+            for k, v in GEAR_CHARMS.items()
+        ],
+    }
+
+
+async def equip_gear(
+    db: AsyncSession, player: User, slot: str, item_key: str | None
+) -> tuple[User, dict[str, Any], list[str]]:
+    if slot not in ("tool", "charm"):
+        raise HTTPException(status_code=400, detail="Слот должен быть tool или charm")
+    catalog = GEAR_TOOLS if slot == "tool" else GEAR_CHARMS
+    if item_key is not None:
+        if item_key not in catalog:
+            raise HTTPException(status_code=400, detail="Этот предмет нельзя надеть в этот слот")
+        inv = await get_inventory_map(db, player.telegram_id)
+        if inv.get(item_key, 0) < 1:
+            raise HTTPException(status_code=400, detail="Сначала получите этот предмет в рюкзак")
+    if slot == "tool":
+        player.gear_tool_key = item_key
+    else:
+        player.gear_charm_key = item_key
+    await db.commit()
+    await db.refresh(player)
+    msg = "🎒 Снаряжение снято" if item_key is None else f"⚙️ Экипировано: {catalog[item_key]['emoji']} {catalog[item_key]['name']} ({catalog[item_key]['perk']})"
+    return player, await get_gear_overview(db, player), [msg]
+
+
+# ---------------------------------------------------------------------------
+# 11. Weekly Tournament: "Гонка Ночного Экспресса"
+# ---------------------------------------------------------------------------
+
+
+def _week_key() -> tuple[str, int]:
+    now = _utc_now()
+    iso = now.isocalendar()
+    next_mon = (now + timedelta(days=7 - now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    return f"{iso.year}-W{iso.week:02d}", max(0, int((next_mon - now).total_seconds()))
+
+
+async def add_express_points(
+    db: AsyncSession, player: User, metric: str, pts: int
+) -> None:
+    wkey, _ = _week_key()
+    row = (
+        await db.execute(
+            select(ExpressRaceScore).where(
+                ExpressRaceScore.week_key == wkey,
+                ExpressRaceScore.user_id == player.telegram_id,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = ExpressRaceScore(
+            week_key=wkey,
+            user_id=player.telegram_id,
+            nickname=player.nickname,
+            race=player.race,
+            points=0,
+            caches_found=0,
+            raid_hits=0,
+            terminals_won=0,
+            bounties_done=0,
+        )
+        db.add(row)
+    row.nickname = player.nickname
+    row.points = int(row.points or 0) + int(pts)
+    if metric in ("caches_found", "raid_hits", "terminals_won", "bounties_done"):
+        setattr(row, metric, int(getattr(row, metric, 0) or 0) + 1)
+
+
+async def get_express_race(db: AsyncSession, player: User) -> dict[str, Any]:
+    wkey, secs_left = _week_key()
+    rows = (
+        await db.execute(
+            select(ExpressRaceScore)
+            .where(ExpressRaceScore.week_key == wkey)
+            .order_by(desc(ExpressRaceScore.points))
+            .limit(20)
+        )
+    ).scalars().all()
+    my_pts = 0
+    my_rank = None
+    standings: list[dict[str, Any]] = []
+    for idx, r in enumerate(rows, start=1):
+        if r.user_id == player.telegram_id:
+            my_pts = r.points
+            my_rank = idx
+        standings.append(
+            {
+                "place": idx,
+                "user_id": r.user_id,
+                "nickname": r.nickname,
+                "race": r.race,
+                "points": r.points,
+                "caches_found": r.caches_found,
+                "raid_hits": r.raid_hits,
+                "terminals_won": r.terminals_won,
+                "bounties_done": r.bounties_done,
+            }
+        )
+    return {
+        "week_key": wkey,
+        "seconds_left": secs_left,
+        "my_points": my_pts,
+        "my_rank": my_rank,
+        "prizes_note": "Очки начисляются за тайники (+25), взлом кода (+20), поручения (+18), атаки рейда (+12) и проф. смены (+8). Топ-3 недели получают трофеи и банк!",
+        "standings": standings[:10],
+    }
