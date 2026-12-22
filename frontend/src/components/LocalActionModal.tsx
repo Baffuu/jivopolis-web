@@ -1078,13 +1078,13 @@ export function LocalActionModal({
           {loc?.key === "resource_factory" && (
             <div className="rounded-2xl comic-inset p-4 space-y-3">
               <div className="text-xs text-[#9aa0b4]">
-                Булыжника: {counts.cobble ?? 0}/100 · Стоимость запуска: $200
+                Булыжника: {counts.cobble ?? 0}/20 · Стоимость запуска: $50
               </div>
               <button
                 disabled={
                   busy ||
-                  (counts.cobble ?? 0) < 100 ||
-                  player.balance < 200 ||
+                  (counts.cobble ?? 0) < 20 ||
+                  player.balance < 50 ||
                   (cds.proc ?? 0) > 0
                 }
                 onClick={() => void run(onProcess)}
@@ -1092,7 +1092,7 @@ export function LocalActionModal({
               >
                 {(cds.proc ?? 0) > 0
                   ? `Остывает (${cds.proc}с)`
-                  : "Переработать 100 булыжника"}
+                  : "Переработать 20 булыжника"}
               </button>
             </div>
           )}

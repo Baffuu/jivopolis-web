@@ -803,17 +803,18 @@ async def distribute_clan_lootboxes(
             )
 
     members = (
-        await db.execute(select(User).where(User.clan_id == clan.telegram_chat_id))
+        await db.execute(select(User).where(User.clan_id == clan.telegram_chat_id).limit(10))
     ).scalars().all()
+    boxes_per_member = 1 if mail.level < 5 else 2
     for m in members:
-        await add_inventory_item(db, m.telegram_id, "lootbox", mail.level)
+        await add_inventory_item(db, m.telegram_id, "lootbox", boxes_per_member)
         if m.telegram_id != player.telegram_id:
             await notify_user_dm(
                 m.telegram_id,
-                f"📦 Почта клана «{clan.name}»: вам начислено {mail.level} лутбокс(а)!",
+                f"📦 Почта клана «{clan.name}»: вам начислено {boxes_per_member} лутбокс(а)!",
             )
     clan.last_lootbox_at = now
-    msg = f"📦 Клан «{clan.name}» разослал по {mail.level} лутбокс(а) каждому участнику ({len(members)} чел.)!"
+    msg = f"📦 Клан «{clan.name}» разослал по {boxes_per_member} лутбокс(а) ({len(members)} чел., макс. 10)!"
     record_life_event(db, player.telegram_id, "social", msg)
     await tglog(msg, tag="#clan_mail")
     await db.commit()
@@ -920,7 +921,7 @@ async def run_clan_patrol(
         ).scalars().all()
     )
     clan_gain = random.randint(45, 95) + b_count * 15 + min(50, clan.cows * 5)
-    player_gain = 30 + b_count * 5
+    player_gain = 65 + b_count * 10
     clan.balance += clan_gain
     player.balance += player_gain
     await award_xp(db, player, 2)
@@ -1275,8 +1276,8 @@ async def spin_clan_gameclub(
 
     world = await ensure_world_initialized(db)
     player.balance -= 10
-    clan.balance += 5
-    world.treasury += 5
+    clan.balance += 1
+    world.treasury += 9
 
     roll = random.randint(1, 64)
     prize = 0
@@ -1326,7 +1327,7 @@ async def spin_clan_gameclub(
                 events.append(msg)
                 record_life_event(db, player.telegram_id, "social", msg)
     else:
-        events.append(f"🎰 [{' '.join(symbols)}] Мимо! Ставка $10 (+5$ в казну клана). КД {cooldown_seconds}с.")
+        events.append(f"🎰 [{' '.join(symbols)}] Мимо! Ставка $10 (+$1 в казну клана, +$9 городу). КД {cooldown_seconds}с.")
 
     await db.commit()
     await db.refresh(player)
@@ -1337,8 +1338,8 @@ async def spin_clan_gameclub(
         "symbols": symbols,
         "total_win": prize,
         "jackpot": jackpot,
-        "clan_tax": 5,
-        "treasury_tax": 5,
+        "clan_tax": 1,
+        "treasury_tax": 9,
         "cooldown_seconds": cooldown_seconds,
     }
     return player, detail, spin_payload, events

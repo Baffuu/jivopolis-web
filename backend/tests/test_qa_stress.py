@@ -894,7 +894,7 @@ async def test_casino_treasury_shortfall_and_cooldown(
     async with session_factory() as db:
         world = await db.get(WorldState, 1)
         assert world is not None
-        assert world.treasury == 5
+        assert world.treasury == 10
 
     # Rapid second spin must be blocked by 10s cooldown
     rapid = await client.post("/api/activities/casino/spin", headers=h)
@@ -913,7 +913,7 @@ async def test_casino_treasury_shortfall_and_cooldown(
     async with session_factory() as db:
         world = await db.get(WorldState, 1)
         assert world is not None
-        world.treasury = 45
+        world.treasury = 40
         await db.commit()
     monkeypatch.setattr("random.randint", lambda a, b: 1 if b == 64 else 50)
     spin3 = await client.post("/api/activities/casino/spin", headers=h3)
@@ -1143,7 +1143,7 @@ async def test_quiz_replay_after_inmemory_nonce_eviction(
 
     ok1 = await client.post("/api/activities/quiz/answer", headers=h, json={"token": tok, "answer": ans})
     assert ok1.status_code == 200
-    assert ok1.json()["player"]["balance"] == 115
+    assert ok1.json()["player"]["balance"] == 140
 
     # Simulate server restart / 2000-entry deque eviction
     _CONSUMED_QUIZ_NONCES.clear()

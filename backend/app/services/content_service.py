@@ -23,31 +23,33 @@ BUSINESS_CATALOG: dict[str, dict[str, Any]] = {
         "key": "shawarma_cart",
         "name": "Тележка с шаурмой",
         "emoji": "🌯",
-        "cost": 450,
-        "hourly_income": 35,
+        "cost": 600,
+        "hourly_income": 18,
         "bonus_desc": "Стабильная выручка в любом квартале",
     },
     "coffee_corner": {
         "key": "coffee_corner",
         "name": "Кофе-точка 71.0",
         "emoji": "☕",
-        "cost": 700,
-        "hourly_income": 55,
+        "cost": 950,
+        "hourly_income": 28,
         "bonus_desc": "Шанс получить стаканчик кофе при сборе",
     },
     "arcade_booth": {
         "key": "arcade_booth",
         "name": "Мини-зал автоматов",
         "emoji": "🕹",
-        "cost": 1100,
-        "hourly_income": 90,
+        "cost": 1500,
+        "hourly_income": 45,
         "bonus_desc": "+30% к выручке в ивент «Жаркая Башня»",
     },
 }
 
-_DICE_MULTS = [1.0, 1.35, 1.8, 2.45, 3.25, 4.2]
+_DICE_MULTS = [1.0, 1.37, 1.95, 2.78, 3.95, 5.60]
 _MINE_TILE_COUNT = 20
 _MINE_TRAP_COUNT = 4
+_MINE_ENTRY_COST = 50
+_MINE_CASH_MAP = {"cobble": 10, "iron": 20, "gold": 35, "gem": 60, "topaz": 100}
 
 
 def _utc_now() -> datetime:
@@ -440,7 +442,7 @@ async def roll_dice(
     mult = _DICE_MULTS[min(rolls, len(_DICE_MULTS) - 1)]
     st["rolls"] = rolls
     st["multiplier"] = mult
-    st["bank"] = int(round(int(st["stake"]) * mult)) + (d1 + d2)
+    st["bank"] = int(round(int(st["stake"]) * mult))
     await _set_session(db, player.telegram_id, "dice", st)
     await db.commit()
     await db.refresh(player)
@@ -462,15 +464,18 @@ async def cashout_dice(
         raise HTTPException(status_code=400, detail="Сделайте хотя бы один бросок!")
     payout = int(st["bank"])
     player.balance += payout
-    await award_xp(db, player, 2)
+    xp_gain = 1 if int(st["rolls"]) >= 2 else 0
+    if xp_gain:
+        await award_xp(db, player, xp_gain)
     await advance_weekly_pass(db, player.telegram_id, "work", 1)
     await _delete_session(db, player.telegram_id, "dice")
     await db.commit()
     await db.refresh(player)
+    xp_note = f" (+{xp_gain} XP)" if xp_gain else ""
     return (
         player,
         {"active": False, "busted": False, "payout": payout, "last_dice": st.get("last_dice", [])},
-        [f"🏆 Забрали банк из «Енотьих костей»: +${payout} (+2 XP)!"],
+        [f"🏆 Забрали банк из «Енотьих костей»: +${payout}{xp_note}!"],
     )
 
 
@@ -510,14 +515,32 @@ async def start_mine_grid(
 ) -> tuple[User, dict[str, Any], list[str]]:
     if player.current_place != "Посёлок Горный":
         raise HTTPException(status_code=400, detail="Сапёр в Шахте находится в «Посёлок Горный»")
-    if player.balance < 25:
-        raise HTTPException(status_code=400, detail="Нужно $25 на спуск и фонарь шахтёра")
+    if player.balance < _MINE_ENTRY_COST:
+        raise HTTPException(status_code=400, detail=f"Нужно ${_MINE_ENTRY_COST} на спуск и фонарь шахтёра")
 
     existing = await _get_session(db, player.telegram_id, "mine_grid")
     if existing is not None:
         return player, _public_mine_state(existing.state_json), ["Спуск уже начат — копайте клетки или забирайте улов!"]
 
-    player.balance -= 25
+    now = _utc_now()
+    cd = (
+        await db.execute(
+            select(UserCooldown).where(
+                UserCooldown.user_id == player.telegram_id,
+                UserCooldown.action_key == "mine_grid",
+            )
+        )
+    ).scalar_one_or_none()
+    if cd and _ensure_aware(cd.ready_at) > now:
+        rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+        raise HTTPException(status_code=400, detail=f"Новый спуск в «Сапёр в Шахте» через {rem} сек.")
+    next_ready = now + timedelta(seconds=30)
+    if cd is None:
+        db.add(UserCooldown(user_id=player.telegram_id, action_key="mine_grid", ready_at=next_ready))
+    else:
+        cd.ready_at = next_ready
+
+    player.balance -= _MINE_ENTRY_COST
     board = ["trap"] * _MINE_TRAP_COUNT + ["topaz"] * 1 + ["gem"] * 2 + ["gold"] * 4 + ["iron"] * 5 + ["cobble"] * 4
     random.shuffle(board)
     state = {
@@ -531,7 +554,7 @@ async def start_mine_grid(
     await _set_session(db, player.telegram_id, "mine_grid", state)
     await db.commit()
     await db.refresh(player)
-    return player, _public_mine_state(state), ["⛏ Спуск начат (-$25)! На 20 клеток спрятаны 4 обвала."]
+    return player, _public_mine_state(state), [f"⛏ Спуск начат (-${_MINE_ENTRY_COST})! На 20 клеток спрятаны 4 обвала."]
 
 
 async def dig_mine_tile(
@@ -561,17 +584,13 @@ async def dig_mine_tile(
         await db.refresh(player)
         return player, pub, ["💥 Обвал породы! Весь незабранный улов засыпало (-8 HP, +1 XP)."]
 
-    cash_map = {"cobble": 10, "iron": 22, "gold": 40, "gem": 65, "topaz": 110}
     label_map = {"cobble": "🪨 Булыжник", "iron": "⛓ Железо", "gold": "🪙 Золото", "gem": "💎 Самоцвет", "topaz": "🔶 Топаз"}
-    st["cash_bank"] = int(st["cash_bank"]) + cash_map.get(kind, 10)
-    ib = dict(st.get("items_bank", {}))
-    if kind != "cobble":
-        ib[kind] = int(ib.get(kind, 0)) + 1
-    st["items_bank"] = ib
+    gain = _MINE_CASH_MAP.get(kind, 10)
+    st["cash_bank"] = int(st["cash_bank"]) + gain
     await _set_session(db, player.telegram_id, "mine_grid", st)
     await db.commit()
     await db.refresh(player)
-    return player, _public_mine_state(st), [f"⛏ Найдено: {label_map.get(kind, kind)} (+${cash_map.get(kind, 10)} в корзину)!"]
+    return player, _public_mine_state(st), [f"⛏ Найдено: {label_map.get(kind, kind)} (+${gain} в корзину)!"]
 
 
 async def cashout_mine_grid(
@@ -582,19 +601,19 @@ async def cashout_mine_grid(
         raise HTTPException(status_code=404, detail="Нет активного спуска")
     st = dict(row.state_json)
     cash = int(st.get("cash_bank", 0))
-    ib = dict(st.get("items_bank", {}))
+    revealed_cnt = len(st.get("revealed", []))
     player.balance += cash
-    for item_k, qty in ib.items():
-        await add_inventory_item(db, player.telegram_id, item_k, int(qty))
-    await award_xp(db, player, 3)
+    xp_gain = 1 if revealed_cnt >= 2 else 0
+    if xp_gain:
+        await award_xp(db, player, xp_gain)
     await advance_daily_quest(db, player.telegram_id, "work_shift", 1)
     st["ended"] = True
     pub = _public_mine_state(st)
     await _delete_session(db, player.telegram_id, "mine_grid")
     await db.commit()
     await db.refresh(player)
-    loot_txt = ", ".join(f"{k}×{v}" for k, v in ib.items()) or "камни"
-    return player, pub, [f"🏁 Улов поднят на поверхность: +${cash} ({loot_txt}, +3 XP)!"]
+    xp_note = f", +{xp_gain} XP" if xp_gain else ""
+    return player, pub, [f"🏁 Улов поднят на поверхность: +${cash}{xp_note}!"]
 
 
 # ---------------------------------------------------------------------------

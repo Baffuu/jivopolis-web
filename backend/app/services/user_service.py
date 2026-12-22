@@ -49,7 +49,7 @@ async def award_xp(db: AsyncSession, player: User, delta: int) -> bool:
         return False
     old_level = player.level
     player.xp += delta
-    new_level = compute_level(player.xp)
+    new_level = max(old_level, compute_level(player.xp))
     player.level = new_level
     if new_level > old_level:
         perk = LEVEL_DESCRIPTIONS.get(new_level)

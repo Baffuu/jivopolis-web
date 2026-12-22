@@ -1,6 +1,6 @@
 """Fun replayable content: 'ЖивоПост' rumors & daily poll, 'Терминал 19:45' codebreaker, and daily Hidden Caches."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import random
 from typing import Any
 
@@ -9,7 +9,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
-from ..db.models import CityPollVote, CityRumorPost, DailyQuestState, MinigameSession, User
+from ..db.models import CityPollVote, CityRumorPost, DailyQuestState, MinigameSession, User, UserCooldown
 from .club_service import has_pass_1945
 from .life_service import record_life_event
 from .pass_service import advance_weekly_pass
@@ -116,8 +116,9 @@ CACHE_REWARDS = [
     {"money": 240, "xp": 10, "items": {"lootbox": 1}, "label": "+$240, +10 XP, Лутбокс"},
 ]
 
-TERMINAL_COST = 15
+TERMINAL_COST = 40
 TERMINAL_MAX_ATTEMPTS = 5
+TERMINAL_PAID_COOLDOWN_SEC = 300
 
 
 def _utc_now() -> datetime:
@@ -352,6 +353,23 @@ async def start_terminal(
         raise HTTPException(status_code=400, detail=f"Для подключения нужно ${cost}")
 
     if cost > 0:
+        now = _utc_now()
+        cd = (
+            await db.execute(
+                select(UserCooldown).where(
+                    UserCooldown.user_id == player.telegram_id,
+                    UserCooldown.action_key == "terminal",
+                )
+            )
+        ).scalar_one_or_none()
+        if cd and _ensure_aware(cd.ready_at) > now:
+            rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+            raise HTTPException(status_code=400, detail=f"Следующий взлом терминала через {rem} сек.")
+        ready = now + timedelta(seconds=TERMINAL_PAID_COOLDOWN_SEC)
+        if cd is None:
+            db.add(UserCooldown(user_id=player.telegram_id, action_key="terminal", ready_at=ready))
+        else:
+            cd.ready_at = ready
         player.balance -= cost
     else:
         db.add(
@@ -366,7 +384,7 @@ async def start_terminal(
         )
 
     secret = "".join(random.sample("0123456789", 4))
-    state = {"secret": secret, "active": True, "history": [], "won": False}
+    state = {"secret": secret, "active": True, "history": [], "won": False, "was_free": cost == 0}
     sess = (
         await db.execute(
             select(MinigameSession).where(
@@ -424,18 +442,20 @@ async def guess_terminal(
 
     if guess == secret:
         attempts_used = len(history)
+        was_free = bool(data.get("was_free", False))
         mult = 1.10 if has_pass_1945(player) else 1.0
-        base_cash = max(100, 200 - (attempts_used - 1) * 20)
+        base_cash = max(50, 95 - (attempts_used - 1) * 10)
         cash = int(round(base_cash * mult))
         player.balance += cash
-        await award_xp(db, player, 8)
+        xp_gain = 5 if was_free else 2
+        await award_xp(db, player, xp_gain)
         await advance_weekly_pass(db, player.telegram_id, "work", 1)
         bonus_txt = ""
         roll = random.random()
-        if roll < 0.25:
+        if was_free and roll < 0.20:
             await add_inventory_item(db, player.telegram_id, "lootbox", 1)
             bonus_txt = " + 📦 Лутбокс!"
-        elif roll < 0.55:
+        elif roll < (0.50 if was_free else 0.30):
             await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
             bonus_txt = " + 🚇 Жетон!"
         from .mega_content_service import add_express_points
@@ -444,7 +464,7 @@ async def guess_terminal(
         data["active"] = False
         data["won"] = True
         data["secret_revealed"] = secret
-        msg = f"💻 Код {secret} взломан с {attempts_used} попытки! +${cash}, +8 XP{bonus_txt}"
+        msg = f"💻 Код {secret} взломан с {attempts_used} попытки! +${cash}, +{xp_gain} XP{bonus_txt}"
         record_life_event(db, player.telegram_id, "game", msg)
         events.append(msg)
     elif len(history) >= TERMINAL_MAX_ATTEMPTS:

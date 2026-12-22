@@ -21,7 +21,7 @@ from .life_service import record_life_event
 from .pass_service import advance_weekly_pass
 from .user_service import add_inventory_item, award_xp, get_inventory_map
 
-PASS_1945_PRICE_CASH = 1800
+PASS_1945_PRICE_CASH = 1200
 PASS_1945_DURATION_DAYS = 7
 
 PASS_1945_PERKS: list[str] = [

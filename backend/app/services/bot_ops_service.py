@@ -496,8 +496,8 @@ async def roll_group_gameclub_dice(
 
     world = await ensure_world_initialized(db)
     player.balance -= 10
-    clan.balance += 5
-    world.treasury += 5
+    clan.balance += 1
+    world.treasury += 9
 
     jackpot = False
     if dice_value == 64:
@@ -545,13 +545,13 @@ async def roll_group_gameclub_dice(
         extra = f"\n{' '.join(ach_notes)}" if ach_notes else ""
         return (
             True,
-            f"🎰 <b>{escape(player.nickname)}</b> выбил <b>{combo}</b>! Выигрыш <b>+${prize}</b> (+$5 в казну клана, +1 XP)!{extra}",
+            f"🎰 <b>{escape(player.nickname)}</b> выбил <b>{combo}</b>! Выигрыш <b>+${prize}</b> (+$1 в казну клана, +1 XP)!{extra}",
         )
 
     await db.commit()
     return (
         True,
-        f"🎰 <b>{escape(player.nickname)}</b> крутанул автомат ({combo}) — мимо! Ставка $10 (+5$ клану). КД {cooldown_seconds} сек.",
+        f"🎰 <b>{escape(player.nickname)}</b> крутанул автомат ({combo}) — мимо! Ставка $10 (+$1 клану, +$9 городу). КД {cooldown_seconds} сек.",
     )
 
 

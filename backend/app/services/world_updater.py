@@ -39,17 +39,15 @@ async def run_world_tick(db: AsyncSession, force: bool = False) -> dict[str, boo
         db.add(LifeEvent(user_id=None, category="city", text="🚚 На прилавки «Круглосуточного 24/7» завезли свежие дефицитные товары!"))
         results["refilled_market"] = True
 
-    # 2. Update crypto rates once every 4h (incorporating buy/sell trade pressure)
+    # 2. Update crypto rates once every 4h (symmetric multiplicative walk + buy/sell pressure)
     last_crypto = _ensure_aware(world.last_crypto_update_at)
     if force or last_crypto is None or (now - last_crypto) >= timedelta(hours=4):
         rates = (await db.execute(select(CryptoRate))).scalars().all()
         for rate in rates:
-            current = rate.current_value
-            pressure = max(-150, min(150, (rate.bought_volume - rate.sold_volume) * 8))
-            delta = random.randint(-500, 650) + pressure
-            if current + delta <= 5:
-                delta = random.randint(0, 650)
-            new_val = max(5, current + delta)
+            current = max(10, rate.current_value)
+            pressure_pct = max(-0.06, min(0.06, (rate.bought_volume - rate.sold_volume) * 0.008))
+            pct = random.uniform(-0.14, 0.14) + pressure_pct
+            new_val = max(10, int(round(current * (1.0 + pct))))
             rate.prev_value = current
             rate.current_value = new_val
             rate.bought_volume = 0

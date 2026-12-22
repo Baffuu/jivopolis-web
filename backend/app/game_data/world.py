@@ -102,10 +102,8 @@ RANDOM_TEXTS: list[str] = [
 ]
 
 LEVEL_THRESHOLDS: list[int] = [
-    0, 1, 5, 10, 20, 30, 45, 70, 100, 140, 200, 250, 310, 380, 450, 520, 610,
-    700, 800, 910, 1030, 1050, 1100, 1200, 1320, 1500, 1750, 2000, 2100, 2250,
-    2500, 2750, 3000, 3500, 4000, 4500, 5000, 5750, 6500, 7500, 8500, 10000,
-    12500,
+    0 if lvl == 0 else (int(round(5 * (lvl ** 2.05))) if lvl < 5 else int(round(5 * (lvl ** 2.05), -1)))
+    for lvl in range(43)
 ]
 
 LEVEL_DESCRIPTIONS: dict[int, str] = {

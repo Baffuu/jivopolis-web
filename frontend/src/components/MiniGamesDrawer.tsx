@@ -237,7 +237,7 @@ export function MiniGamesModal({
                   Терминал 19:45 · Подбор кода
                 </div>
                 <p className="text-[11px] text-[#a9a2b8] leading-relaxed">
-                  Подберите 4 <b>разные</b> цифры за 5 попыток. Зелёная — точное место, жёлтая — цифра есть, но не там. Приз до <b>+$200</b> и шанс лутбокса!
+                  Подберите 4 <b>разные</b> цифры за 5 попыток. Зелёная — точное место, жёлтая — цифра есть, но не там. Приз до <b>+$95</b> (раз в день бесплатно с шансом лутбокса)!
                 </p>
               </div>
 
@@ -595,7 +595,7 @@ export function MiniGamesModal({
                       }
                       className="comic-btn-gold w-full rounded-xl py-2.5 text-xs font-display uppercase disabled:opacity-35"
                     >
-                      Спуститься в шахту ($25)
+                      Спуститься в шахту ($50)
                     </button>
                   )}
                 </div>

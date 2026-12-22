@@ -361,7 +361,7 @@ export function ClanPanel({
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[#efb15c] flex items-center gap-1.5">
                       <Dices className="w-4 h-4" />
-                      <span>Игровой клуб ($10: +$5 клану и +$5 городу)</span>
+                      <span>Игровой клуб ($10: +$1 клану и +$9 городу)</span>
                     </span>
                     <span className="text-[10px] text-[#9aa0b4]">
                       КД {selectedClan.game_timeout ?? 10}с

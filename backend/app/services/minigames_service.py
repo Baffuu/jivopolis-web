@@ -302,12 +302,12 @@ async def process_resources(db: AsyncSession, player: User) -> tuple[User, list[
     _check_not_in_transit(player)
     if player.current_place != "Уголь":
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Завод переработки находится в местности Уголь")
-    if player.balance < 200:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно $200 для переработки")
+    if player.balance < 50:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Нужно $50 для переработки")
 
     await _check_and_set_cooldown(db, player.telegram_id, "proc", 120)
-    await add_inventory_item(db, player.telegram_id, "cobble", -100)
-    player.balance -= 200
+    await add_inventory_item(db, player.telegram_id, "cobble", -20)
+    player.balance -= 50
 
     coal = random.randint(1, 10)
     await add_inventory_item(db, player.telegram_id, "coal", coal)
@@ -330,7 +330,7 @@ async def process_resources(db: AsyncSession, player: User) -> tuple[User, list[
 
     points = random.randint(1, 2)
     await award_xp(db, player, points)
-    events.insert(0, f"🏭 Переработано 100 булыжника: {', '.join(parts)} (+{points} XP)")
+    events.insert(0, f"🏭 Переработано 20 булыжника: {', '.join(parts)} (+{points} XP)")
 
     await db.commit()
     await db.refresh(player)
@@ -358,6 +358,7 @@ async def go_fishing(db: AsyncSession, player: User) -> tuple[User, list[str]]:
 
     caught: list[str] = []
     events: list[str] = []
+    candidates: list[tuple[str, Any, float]] = []
     for key, item in ITEMS.items():
         if "FISHING" not in item.tags:
             continue
@@ -365,7 +366,12 @@ async def go_fishing(db: AsyncSession, player: User) -> tuple[User, list[str]]:
         if not chance_tag:
             continue
         chance = float(chance_tag.replace("CHANCE_", "")) / 100.0
-        if random.uniform(0, upper_bound) < chance and random.randint(0, 1) == 1:
+        candidates.append((key, item, chance))
+    bite_prob = min(0.92, (0.62 if not fishing_boom else 0.80) * (0.90 / max(0.35, upper_bound)))
+    if candidates and random.random() < min(0.92, 0.70 + (0.90 - upper_bound) * 0.35):
+        weights = [c[2] for c in candidates]
+        picks = random.choices(candidates, weights=weights, k=2 if (fishing_boom and random.random() < 0.25) else 1)
+        for key, item, _ in picks:
             await add_inventory_item(db, player.telegram_id, key, 1)
             from .expansion_service import record_fish_catch
 
@@ -475,6 +481,7 @@ async def pull_fishing_qte(
 
     caught: list[str] = []
     events: list[str] = []
+    candidates: list[tuple[str, Any, float]] = []
     for key, item in ITEMS.items():
         if "FISHING" not in item.tags:
             continue
@@ -482,7 +489,13 @@ async def pull_fishing_qte(
         if not chance_tag:
             continue
         chance = float(chance_tag.replace("CHANCE_", "")) / 100.0
-        if random.uniform(0, upper_bound) < chance:
+        candidates.append((key, item, chance))
+    qte_catch_prob = min(0.95, 0.85 + (0.85 - upper_bound) * 0.30)
+    if candidates and random.random() < qte_catch_prob:
+        weights = [c[2] for c in candidates]
+        bonus_pick = 2 if ((fishing_boom or weather in (Weather.THUNDERSTORM, Weather.HURRICANE)) and random.random() < 0.20) else 1
+        picks = random.choices(candidates, weights=weights, k=bonus_pick)
+        for key, item, _ in picks:
             await add_inventory_item(db, player.telegram_id, key, 1)
             from .expansion_service import record_fish_catch
 
@@ -558,7 +571,7 @@ async def start_quiz(
             {"value": "right", "label": "↪ По часовой"},
         ]
         duration = 12
-        reward_text = "+$15 за верный ответ (штраф -$10)"
+        reward_text = "+$40 за верный ответ (штраф -$10)"
     elif game == "math":
         if player.current_place not in ("Борисовская гимназия", "Средняя школа Смиловичей"):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Математика доступна в Борисовской гимназии и Школе Смиловичей")
@@ -655,13 +668,13 @@ async def answer_quiz(
                     detail="Вы отстранены от этой викторины на 4 часа за прошлую ошибку",
                 )
         if game == "gears":
-            player.balance += 15
+            player.balance += 40
             bonus_xp = 1 if player.race == "🦉" else 0
             if bonus_xp:
                 await award_xp(db, player, bonus_xp)
-                events = ["✅ Верно! Получено +$15 (+1 XP совы)"]
+                events = ["✅ Верно! Получено +$40 (+1 XP совы)"]
             else:
-                events = ["✅ Верно! Получено +$15"]
+                events = ["✅ Верно! Получено +$40"]
         else:
             xp_gain = 5 if player.race == "🦉" else 4
             await award_xp(db, player, xp_gain)
@@ -765,7 +778,7 @@ async def spin_casino(db: AsyncSession, player: User) -> tuple[User, dict[str, A
     await _check_and_set_cooldown(db, player.telegram_id, "gameclub", 10)
     world = await ensure_world_initialized(db)
     player.balance -= 10
-    world.treasury += 5
+    world.treasury += 10
 
     roll = random.randint(1, 64)
     prize = 0
@@ -773,11 +786,11 @@ async def spin_casino(db: AsyncSession, player: User) -> tuple[User, dict[str, A
     events: list[str] = []
 
     if roll == 1:
-        prize = random.randint(50, 75)
+        prize = random.randint(70, 80)
     elif roll in (22, 43):
-        prize = random.randint(100, 125)
+        prize = random.randint(120, 140)
     elif roll == 64:
-        prize = random.randint(225, 275)
+        prize = random.randint(250, 280)
         jackpot = True
 
     if prize > 0:

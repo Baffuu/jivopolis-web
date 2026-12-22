@@ -19,6 +19,7 @@ from ..db.models import (
     PlayerBounty,
     User,
     UserCareer,
+    UserCooldown,
     UserGarden,
     UserStoryState,
 )
@@ -188,7 +189,7 @@ async def attack_raid_boss(
     events: list[str] = [f"💥 Вы нанесли {dmg} урона «{boss.name}»!"]
 
     # Instant participation reward
-    hit_cash = int(round(random.randint(25, 45) * _income_mult(player)))
+    hit_cash = int(round(random.randint(12, 22) * _income_mult(player)))
     player.balance += hit_cash
     xp_gain = 4 + (1 if _has_active_buff(player, "xp_10") else 0)
     await award_xp(db, player, xp_gain)
@@ -200,7 +201,7 @@ async def attack_raid_boss(
         boss.rewards_paid = True
         ranked = sorted(dmg_map.items(), key=lambda kv: int(kv[1].get("damage", 0)), reverse=True)
         total_dmg = max(1, sum(int(kv[1].get("damage", 0)) for kv in ranked))
-        pool = 600
+        pool = 400
         for rank_idx, (uid_s, info) in enumerate(ranked):
             uid = int(uid_s)
             u_row = await db.get(User, uid)
@@ -229,21 +230,21 @@ async def attack_raid_boss(
 # ---------------------------------------------------------------------------
 
 BM_DEAL_POOL = [
-    {"item_key": "lootbox", "qty": 1, "base_cost": 160, "discount": 0.40},
-    {"item_key": "metrotoken", "qty": 4, "base_cost": 60, "discount": 0.45},
-    {"item_key": "coffee", "qty": 2, "base_cost": 80, "discount": 0.35},
-    {"item_key": "fox", "qty": 1, "base_cost": 260, "discount": 0.40},
-    {"item_key": "pill", "qty": 2, "base_cost": 100, "discount": 0.40},
-    {"item_key": "fishing_rod", "qty": 2, "base_cost": 90, "discount": 0.35},
+    {"item_key": "lootbox", "qty": 1, "discount": 0.30},
+    {"item_key": "metrotoken", "qty": 4, "discount": 0.25},
+    {"item_key": "tramtoken", "qty": 2, "discount": 0.25},
+    {"item_key": "pickaxe", "qty": 3, "discount": 0.25},
+    {"item_key": "pill", "qty": 1, "discount": 0.30},
+    {"item_key": "fishing_rod", "qty": 2, "discount": 0.25},
 ]
 
 HOT_DEMAND_POOL = [
-    {"item_key": "iron", "base_price": 45},
-    {"item_key": "blue_fish", "base_price": 65},
-    {"item_key": "seashell", "base_price": 55},
-    {"item_key": "shrimp", "base_price": 75},
-    {"item_key": "apple", "base_price": 24},
-    {"item_key": "cobble", "base_price": 16},
+    {"item_key": "iron"},
+    {"item_key": "blue_fish"},
+    {"item_key": "seashell"},
+    {"item_key": "shrimp"},
+    {"item_key": "apple"},
+    {"item_key": "cobble"},
 ]
 
 
@@ -285,8 +286,10 @@ async def get_black_market(db: AsyncSession, player: User) -> dict[str, Any]:
     for i, d in enumerate(deals):
         ik = d["item_key"]
         idef = ITEMS.get(ik)
-        total_disc = min(0.60, d["discount"] + extra_disc + night_bonus)
-        price = max(10, int(round(d["base_cost"] * (1.0 - total_disc))))
+        unit_cost = max(1, idef.cost) if (idef and idef.cost > 0) else 50
+        base_cost = unit_cost * int(d["qty"])
+        total_disc = min(0.40, d["discount"] + extra_disc + night_bonus)
+        price = max(10, int(round(base_cost * (1.0 - total_disc))))
         out_deals.append(
             {
                 "slot": i,
@@ -302,7 +305,13 @@ async def get_black_market(db: AsyncSession, player: User) -> dict[str, Any]:
 
     hik = hot["item_key"]
     hdef = ITEMS.get(hik) or RESOURCES.get(hik)
-    hot_price = int(round(hot["base_price"] * 1.55))
+    if hik in RESOURCES:
+        base_sell = max(1, RESOURCES[hik].cost)
+    elif hik in ITEMS and ITEMS[hik].cost > 0:
+        base_sell = max(1, int(ITEMS[hik].cost // 1.5))
+    else:
+        base_sell = 10
+    hot_price = max(1, int(round(base_sell * 1.30)))
     return {
         "window_key": wkey,
         "seconds_left": secs_left,
@@ -423,6 +432,24 @@ async def start_blackjack(
     if player.balance < stake:
         raise HTTPException(status_code=400, detail=f"Для ставки нужно ${stake}")
 
+    now = _utc_now()
+    cd = (
+        await db.execute(
+            select(UserCooldown).where(
+                UserCooldown.user_id == player.telegram_id,
+                UserCooldown.action_key == "blackjack",
+            )
+        )
+    ).scalar_one_or_none()
+    if cd and _ensure_aware(cd.ready_at) > now:
+        rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+        raise HTTPException(status_code=400, detail=f"Следующая раздача через {rem} сек.")
+    ready = now + timedelta(seconds=15)
+    if cd is None:
+        db.add(UserCooldown(user_id=player.telegram_id, action_key="blackjack", ready_at=ready))
+    else:
+        cd.ready_at = ready
+
     player.balance -= stake
     deck = [f"{r}{s}" for r in _CARDS for s in _SUITS]
     random.shuffle(deck)
@@ -439,13 +466,20 @@ async def start_blackjack(
     }
     events: list[str] = []
     if _hand_value(p_cards) == 21:
-        payout = int(round(stake * 2.5))
-        player.balance += payout
-        await award_xp(db, player, 4)
-        data["active"] = False
-        data["result"] = "Блэкджек!"
-        data["payout"] = payout
-        events.append(f"🃏 Блэкджек! Вы выиграли +${payout}!")
+        if _hand_value(d_cards) == 21:
+            player.balance += stake
+            data["active"] = False
+            data["result"] = "Ничья (21:21)"
+            data["payout"] = stake
+            events.append("🤝 У обоих Блэкджек (21:21) — ставка вернулась!")
+        else:
+            payout = int(round(stake * 2.5))
+            player.balance += payout
+            await _award_blackjack_xp(db, player, 2)
+            data["active"] = False
+            data["result"] = "Блэкджек!"
+            data["payout"] = payout
+            events.append(f"🃏 Блэкджек! Вы выиграли +${payout}!")
 
     sess = (
         await db.execute(
@@ -463,6 +497,25 @@ async def start_blackjack(
     await db.commit()
     await db.refresh(player)
     return player, _bj_public(sess), events
+
+
+async def _award_blackjack_xp(db: AsyncSession, player: User, xp_gain: int) -> None:
+    day_key = _today_key()
+    row = (
+        await db.execute(
+            select(DailyQuestState).where(
+                DailyQuestState.user_id == player.telegram_id,
+                DailyQuestState.day_key == day_key,
+                DailyQuestState.quest_key == "bj_xp_wins",
+            )
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        row = DailyQuestState(user_id=player.telegram_id, day_key=day_key, quest_key="bj_xp_wins", progress=0, target=5, claimed=False)
+        db.add(row)
+    if row.progress < 5:
+        row.progress += 1
+        await award_xp(db, player, xp_gain)
 
 
 async def action_blackjack(
@@ -507,7 +560,7 @@ async def action_blackjack(
         if d_val > 21 or p_val > d_val:
             payout = stake * 2
             player.balance += payout
-            await award_xp(db, player, 3)
+            await _award_blackjack_xp(db, player, 2)
             data.update({"active": False, "result": f"Победа ({p_val}:{d_val})!", "payout": payout})
             events.append(f"🎉 Победа в 21 ({p_val} против {d_val}): +${payout}!")
         elif p_val == d_val:
@@ -586,13 +639,30 @@ async def start_memory(db: AsyncSession, player: User) -> tuple[User, dict[str, 
     if player.balance < cost:
         raise HTTPException(status_code=400, detail="Для игры нужно $10")
     if cost > 0:
+        now = _utc_now()
+        cd = (
+            await db.execute(
+                select(UserCooldown).where(
+                    UserCooldown.user_id == player.telegram_id,
+                    UserCooldown.action_key == "memory",
+                )
+            )
+        ).scalar_one_or_none()
+        if cd and _ensure_aware(cd.ready_at) > now:
+            rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+            raise HTTPException(status_code=400, detail=f"Следующая партия в Мемори через {rem} сек.")
+        ready = now + timedelta(seconds=300)
+        if cd is None:
+            db.add(UserCooldown(user_id=player.telegram_id, action_key="memory", ready_at=ready))
+        else:
+            cd.ready_at = ready
         player.balance -= cost
     else:
         db.add(DailyQuestState(user_id=player.telegram_id, day_key=_today_key(), quest_key="memory_free", progress=1, target=1, claimed=True))
 
     board = _MEM_SYMBOLS * 2
     random.shuffle(board)
-    data = {"active": True, "board": board, "matched": [], "open": [], "flips": 0, "won": False}
+    data = {"active": True, "board": board, "matched": [], "open": [], "flips": 0, "won": False, "was_free": cost == 0}
     sess = (
         await db.execute(
             select(MinigameSession).where(
@@ -644,17 +714,22 @@ async def flip_memory(
             open_idxs = []
             if len(matched) == len(board):
                 flips = int(data["flips"])
+                was_free = bool(data.get("was_free", False))
                 bonus = flips <= 18
-                base_cash = 120 if bonus else 70
+                if was_free:
+                    base_cash = 75 if bonus else 45
+                    xp_gain = 4 if bonus else 2
+                else:
+                    base_cash = 45 if bonus else 25
+                    xp_gain = 2 if bonus else 1
                 cash = int(round(base_cash * _income_mult(player)))
-                xp_gain = 6 if bonus else 4
                 player.balance += cash
                 await award_xp(db, player, xp_gain)
-                if bonus:
+                if was_free and bonus:
                     await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
                 data["active"] = False
                 data["won"] = True
-                events.append(f"🧠 Все пары собраны за {flips} ходов! +${cash}, +{xp_gain} XP{' + жетон!' if bonus else ''}")
+                events.append(f"🧠 Все пары собраны за {flips} ходов! +${cash}, +{xp_gain} XP{' + жетон!' if (was_free and bonus) else ''}")
 
     data["matched"] = matched
     data["open"] = open_idxs
@@ -736,7 +811,7 @@ async def do_career_shift(
         if rem > 0:
             raise HTTPException(status_code=400, detail=f"Следующая смена через {rem} сек.")
 
-    base = 42 + row.level * 12
+    base = 22 + row.level * 6
     cash = int(round(base * _income_mult(player)))
     if getattr(player, "gear_tool_key", None) == "fishing_rod":
         cash = int(round(cash * 1.15))
@@ -749,7 +824,7 @@ async def do_career_shift(
         row.xp -= row.level * 50
         row.level += 1
         lvl_up = True
-    shift_xp = 5 if getattr(player, "gear_tool_key", None) == "phone" else 4
+    shift_xp = 4 if getattr(player, "gear_tool_key", None) == "phone" else 3
     await award_xp(db, player, shift_xp)
     await advance_weekly_pass(db, player.telegram_id, "work", 1)
     await add_express_points(db, player, "raid_hits", 8)
@@ -901,7 +976,13 @@ async def brew_buff_meal(
 # ---------------------------------------------------------------------------
 
 LOTTERY_TICKET_PRICE = 25
-LOTTERY_SEED = 150
+LOTTERY_SEED = 0
+
+
+def _calc_lottery_pot(ticket_count: int) -> int:
+    if ticket_count <= 0:
+        return 0
+    return max(1, int(round(ticket_count * LOTTERY_TICKET_PRICE * 0.90)))
 
 
 async def get_lottery(db: AsyncSession, player: User) -> dict[str, Any]:
@@ -916,7 +997,7 @@ async def get_lottery(db: AsyncSession, player: User) -> dict[str, Any]:
     return {
         "day_key": day_key,
         "ticket_price": LOTTERY_TICKET_PRICE,
-        "pot": LOTTERY_SEED + len(rows) * LOTTERY_TICKET_PRICE,
+        "pot": _calc_lottery_pot(len(rows)),
         "total_tickets": len(rows),
         "my_tickets": my_count,
         "max_per_day": 5,
@@ -952,7 +1033,7 @@ async def draw_lottery(db: AsyncSession, day_key: str | None = None) -> dict[str
     if not tickets:
         return None
     winner_ticket = random.choice(tickets)
-    pot = LOTTERY_SEED + len(tickets) * LOTTERY_TICKET_PRICE
+    pot = _calc_lottery_pot(len(tickets))
     winner = await db.get(User, winner_ticket.user_id)
     if winner is not None:
         winner.balance += pot
@@ -1005,7 +1086,7 @@ async def buy_lottery_ticket(
     db.add(LotteryTicket(day_key=info["day_key"], user_id=player.telegram_id, nickname=player.nickname))
     await db.commit()
     await db.refresh(player)
-    return player, await get_lottery(db, player), [f"🎟 Куплен билет лотереи 19:45! Банк теперь ${info['pot'] + LOTTERY_TICKET_PRICE}"]
+    return player, await get_lottery(db, player), [f"🎟 Куплен билет лотереи 19:45! Банк теперь ${_calc_lottery_pot(info['total_tickets'] + 1)}"]
 
 
 # ---------------------------------------------------------------------------
@@ -1178,14 +1259,17 @@ async def fulfill_bounty(
         raise HTTPException(status_code=400, detail="В рюкзаке не хватает нужного предмета")
     await add_inventory_item(db, player.telegram_id, b.item_key, -b.qty)
     await add_inventory_item(db, b.creator_id, b.item_key, b.qty)
-    player.balance += b.reward_cash
+    tax = int(round(b.reward_cash * 0.05))
+    payout = max(1, b.reward_cash - tax)
+    player.balance += payout
     b.status = "done"
     b.fulfilled_by_id = player.telegram_id
     b.fulfilled_by_name = player.nickname
     await award_xp(db, player, 5)
     await add_express_points(db, player, "bounties_done", 18)
     iname, iemoji = _item_display(b.item_key)
-    msg = f"✅ Поручение выполнено: {iemoji} {iname}×{b.qty} → +${b.reward_cash}, +5 XP!"
+    tax_note = f" (налог 5%: -${tax})" if tax > 0 else ""
+    msg = f"✅ Поручение выполнено: {iemoji} {iname}×{b.qty} → +${payout}{tax_note}, +5 XP!"
     record_life_event(db, b.creator_id, "social", f"📦 {player.nickname} выполнил ваш заказ ({iname}×{b.qty})!")
     await db.commit()
     await db.refresh(player)

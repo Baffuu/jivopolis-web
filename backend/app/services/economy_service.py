@@ -263,7 +263,7 @@ async def sell_to_state(
             mult *= bazaar_bonus
         if getattr(player, "story_ending_key", None) == "shadow":
             mult *= 1.10
-        mult = min(1.45, mult)
+        mult = min(1.25, mult)
         earned = int(round(res.cost * quantity * mult))
         player.balance += earned
         fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
@@ -293,7 +293,7 @@ async def sell_to_state(
         home_row = await db.get(UserHome, player.telegram_id)
         if home_row and "trophy_shelf" in (home_row.decor_json or []):
             mult *= 1.10
-        mult = min(1.45, mult)
+        mult = min(1.25, mult)
         earned = int(round(unit_price * quantity * mult))
         player.balance += earned
         fair_tag = " (Ярмарка +25%)" if bazaar_bonus > 1.0 else ""
@@ -403,13 +403,16 @@ async def buy_market_listing(
 
     seller = await db.get(User, listing.seller_id)
     buyer.balance -= listing.price
+    tax = int(round(listing.price * 0.05))
+    seller_net = max(0, listing.price - tax)
     if seller is not None:
-        seller.balance += listing.price
+        seller.balance += seller_net
+        tax_note = f" (налог 5%: -${tax})" if tax > 0 else ""
         record_life_event(
             db,
             seller.telegram_id,
             "market",
-            f"🤝 Ваш лот {item_name} x{listing.quantity} на Барахолке купили за ${listing.price}!",
+            f"🤝 Ваш лот {item_name} x{listing.quantity} на Барахолке купили за ${listing.price} → +${seller_net}{tax_note}!",
         )
     await add_inventory_item(db, buyer.telegram_id, listing.item_key, listing.quantity)
     await db.commit()
@@ -417,10 +420,10 @@ async def buy_market_listing(
     if seller is not None:
         await notify_player_if_enabled(
             seller,
-            f"🤝 Ваш лот {item_name} x{listing.quantity} на Барахолке купил {buyer.nickname} за +${listing.price}!",
+            f"🤝 Ваш лот {item_name} x{listing.quantity} на Барахолке купил {buyer.nickname} за ${listing.price} (на руки +${seller_net})!",
         )
         await tglog(
-            f"🤝 Покупка на Барахолке: {buyer.nickname} -> {item_name} x{listing.quantity} (${listing.price})",
+            f"🤝 Покупка на Барахолке: {buyer.nickname} -> {item_name} x{listing.quantity} (${listing.price}, налог ${tax})",
             "#user_getitem",
         )
     return buyer, [f"🤝 Куплен лот {item_name} x{listing.quantity} за ${listing.price}"]
@@ -462,20 +465,25 @@ async def trade_crypto(
 
     unit_price = max(1, rate.current_value)
     total = unit_price * quantity
+    fee = max(1, int(round(total * 0.015)))
     item = ITEMS[crypto_key]
 
     if side == "buy":
-        if player.balance < total:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Недостаточно средств (нужно ${total})")
-        player.balance -= total
+        if player.balance < total + fee:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Недостаточно средств (нужно ${total + fee}, вкл. комиссию ${fee})",
+            )
+        player.balance -= total + fee
         await add_inventory_item(db, player.telegram_id, crypto_key, quantity)
         rate.bought_volume += quantity
-        msg = f"📈 Куплено {item.emoji} {item.ru_name} x{quantity} за ${total}"
+        msg = f"📈 Куплено {item.emoji} {item.ru_name} x{quantity} за ${total} (комиссия 1.5%: ${fee})"
     elif side == "sell":
         await add_inventory_item(db, player.telegram_id, crypto_key, -quantity)
-        player.balance += total
+        net = max(0, total - fee)
+        player.balance += net
         rate.sold_volume += quantity
-        msg = f"📉 Продано {item.emoji} {item.ru_name} x{quantity} за +${total}"
+        msg = f"📉 Продано {item.emoji} {item.ru_name} x{quantity} за +${net} (комиссия 1.5%: -${fee})"
     else:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Неизвестное направление сделки")
 

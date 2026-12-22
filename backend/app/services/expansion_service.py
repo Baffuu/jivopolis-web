@@ -16,6 +16,7 @@ from ..db.models import (
     LifeEvent,
     MinigameSession,
     User,
+    UserCooldown,
     UserFishJournal,
     UserGarage,
     UserPet,
@@ -42,10 +43,11 @@ PET_CATALOG: dict[str, dict[str, Any]] = {
 }
 
 GARAGE_CARS: dict[str, dict[str, Any]] = {
-    "scooter": {"key": "scooter", "name": "Городской самокат", "emoji": "🛴", "min_level": 1, "base_pay": 28},
+    "scooter": {"key": "scooter", "name": "Городской самокат", "emoji": "🛴", "min_level": 1, "base_pay": 18},
+    "taxi_pro": {"key": "taxi_pro", "name": "Ночной кэб Котая", "emoji": "🚕", "min_level": 4, "base_pay": 32},
     "red_car": {"key": "red_car", "name": "Красный седан", "emoji": "🚗", "item_req": "red_car", "base_pay": 55},
-    "blue_car": {"key": "blue_car", "name": "Синий универсал", "emoji": "🚙", "item_req": "blue_car", "base_pay": 60},
-    "taxi_pro": {"key": "taxi_pro", "name": "Ночной кэб Котая", "emoji": "🚕", "min_level": 2, "base_pay": 78},
+    "blue_car": {"key": "blue_car", "name": "Синий универсал", "emoji": "🚙", "item_req": "blue_car", "base_pay": 70},
+    "racing_car": {"key": "racing_car", "name": "Гоночный болид", "emoji": "🏎️", "item_req": "racing_car", "base_pay": 95},
 }
 
 FISH_SPECIES = ["seashell", "blue_fish", "tropical_fish", "blowfish", "shrimp"]
@@ -519,19 +521,37 @@ async def feed_pet(
     pet.hunger = min(100, pet.hunger + 25)
     pet.happiness = min(100, pet.happiness + 15)
     pet.last_fed_at = _utc_now()
+    now = _utc_now()
+    cd = (
+        await db.execute(
+            select(UserCooldown).where(
+                UserCooldown.user_id == player.telegram_id,
+                UserCooldown.action_key == "pet_perk",
+            )
+        )
+    ).scalar_one_or_none()
+    perk_ready = cd is None or _ensure_aware(cd.ready_at) <= now
     bonus = ""
-    if pet.pet_key == "corgi":
-        await award_xp(db, player, 2)
-        bonus = " (+2 XP от Корги!)"
-    elif pet.pet_key == "froglet":
-        player.health = min(100, player.health + 5)
-        bonus = " (+5 HP от Лягушонка!)"
-    elif pet.pet_key == "raven" and random.random() < 0.35:
-        await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
-        bonus = " (+🎫 Ворон принёс жетон!)"
-    elif pet.pet_key == "kitten":
-        player.balance += 8
-        bonus = " (+$8 на удачу!)"
+    if perk_ready:
+        ready = now + timedelta(minutes=30)
+        if cd is None:
+            db.add(UserCooldown(user_id=player.telegram_id, action_key="pet_perk", ready_at=ready))
+        else:
+            cd.ready_at = ready
+        if pet.pet_key == "corgi":
+            await award_xp(db, player, 2)
+            bonus = " (+2 XP от Корги!)"
+        elif pet.pet_key == "froglet":
+            player.health = min(100, player.health + 5)
+            bonus = " (+5 HP от Лягушонка!)"
+        elif pet.pet_key == "raven" and random.random() < 0.35:
+            await add_inventory_item(db, player.telegram_id, "metrotoken", 1)
+            bonus = " (+🎫 Ворон принёс жетон!)"
+        elif pet.pet_key == "kitten":
+            player.balance += 8
+            bonus = " (+$8 на удачу!)"
+    else:
+        bonus = " (бонус питомца перезаряжается)"
     await db.commit()
     await db.refresh(player)
     return player, await get_pet_info(db, player), [f"🍽 «{pet.name}» доволен и сыт!{bonus}"]
@@ -632,6 +652,24 @@ _PARTS = ["gear", "bolt", "spark", "battery"]
 
 
 async def start_conveyor(db: AsyncSession, player: User) -> dict[str, Any]:
+    now = _utc_now()
+    cd = (
+        await db.execute(
+            select(UserCooldown).where(
+                UserCooldown.user_id == player.telegram_id,
+                UserCooldown.action_key == "conveyor",
+            )
+        )
+    ).scalar_one_or_none()
+    if cd and _ensure_aware(cd.ready_at) > now:
+        rem = int((_ensure_aware(cd.ready_at) - now).total_seconds())
+        raise HTTPException(status_code=400, detail=f"Следующая смена на конвейере через {rem} сек.")
+    ready = now + timedelta(seconds=120)
+    if cd is None:
+        db.add(UserCooldown(user_id=player.telegram_id, action_key="conveyor", ready_at=ready))
+    else:
+        cd.ready_at = ready
+
     seq = [random.choice(_PARTS) for _ in range(6)]
     row = (
         await db.execute(
@@ -666,8 +704,8 @@ async def finish_conveyor(
         raise HTTPException(status_code=404, detail="Запустите смену на конвейере")
     seq: list[str] = list(row.state_json.get("sequence", []))
     correct = sum(1 for a, b in zip(seq, answers) if a == b)
-    payout = correct * 14 + (30 if correct == len(seq) else 0)
-    xp_gain = 2 + (3 if correct >= 5 else 0)
+    payout = correct * 7 + (12 if correct == len(seq) else 0)
+    xp_gain = 2 + (1 if correct >= 5 else 0)
     player.balance += payout
     await award_xp(db, player, xp_gain)
     await advance_daily_quest(db, player.telegram_id, "work_shift", 1)

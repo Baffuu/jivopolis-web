@@ -1076,7 +1076,7 @@ async def test_encounters_dice_mine_grid_kiosk_clan_finish_and_economy_cap(
             biz.last_collected_at = datetime.now(timezone.utc) - timedelta(hours=3)
             await db.commit()
         col = await client.post("/api/content/business/collect", headers=h)
-        assert col.status_code == 200 and col.json()["business"]["total_earned"] >= 100
+        assert col.status_code == 200 and col.json()["business"]["total_earned"] >= 50
         up = await client.post("/api/content/business/buy", headers=h, json={})
         assert up.status_code == 200 and up.json()["business"]["level"] == 2
 
@@ -1094,7 +1094,7 @@ async def test_encounters_dice_mine_grid_kiosk_clan_finish_and_economy_cap(
         assert sell.status_code == 200
         gained = sell.json()["player"]["balance"] - before_bal
         unit = int(ITEMS["wolf"].cost // 1.5)
-        assert gained == int(round(unit * 1.45))
+        assert gained == int(round(unit * 1.25))
 
         # 6. Admin finish weekly Clan District Battle & archive
         cc = await client.post("/api/clans/create", headers=h, json={"name": "Гроза Района", "is_public": True})
@@ -1269,13 +1269,13 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     assert buy.status_code == 200
     assert buy.json()["club"]["active"] is True
     assert buy.json()["player"]["pass_1945_active"] is True
-    assert buy.json()["player"]["balance"] == 1200
+    assert buy.json()["player"]["balance"] == 1800
 
     # 2. Free metro ride without metro tokens + 20% faster duration
     tr = await client.post("/api/travel/start", headers=h, json={"mode": "metro", "destination": "Вокзальная"})
     assert tr.status_code == 200
     assert tr.json()["player"]["travel_destination"] == "Вокзальная"
-    assert tr.json()["player"]["balance"] == 1200
+    assert tr.json()["player"]["balance"] == 1800
 
     # 3. Kiosk 24h cap (vs 12h default)
     biz = await client.get("/api/content/business", headers=h)
@@ -1293,7 +1293,7 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     assert st.status_code == 200
     assert st.json()["streak"]["streak"] == 1
     assert st.json()["streak"]["claimed_today"] is True
-    assert st.json()["player"]["balance"] == 1266
+    assert st.json()["player"]["balance"] == 1866
 
     # 6. NPC Order Board claim (+10% club bonus)
     ord_list = await client.get("/api/club/orders", headers=h)
@@ -1301,7 +1301,7 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     oc = await client.post(f"/api/club/orders/{first_order['key']}/claim", headers=h)
     assert oc.status_code == 200
     expected_bonus = int(round(first_order["money"] * 1.10))
-    assert oc.json()["player"]["balance"] == 1266 + expected_bonus
+    assert oc.json()["player"]["balance"] == 1866 + expected_bonus
 
     # 7. Onboarding newbie guide (seed walk & encounter log entries -> claimable +10% cash)
     async with session_factory() as db:
@@ -1315,7 +1315,7 @@ async def test_club_1945_streak_onboarding_orders_leaderboard_and_radio(
     obc = await client.post("/api/club/onboarding/claim", headers=h)
     assert obc.status_code == 200
     assert obc.json()["guide"]["claimed"] is True
-    assert obc.json()["player"]["balance"] == 1266 + expected_bonus + 220
+    assert obc.json()["player"]["balance"] == 1866 + expected_bonus + 220
 
     # 8. Multi-category Leaderboard ("ЗверьФорбс") with club badge
     for cat in ("balance", "tower", "duels", "fish", "taxi"):
@@ -1385,7 +1385,7 @@ async def test_fun_rumors_poll_terminal_caches_and_24_encounters(
     assert gw.status_code == 200 and gw.json()["state"]["history"][0]["marks"] == ["near", "near", "near", "near"]
     gc = await client.post("/api/fun/terminal/guess", headers=h1, json={"code": secret})
     assert gc.status_code == 200 and gc.json()["state"]["won"] is True
-    assert gc.json()["player"]["balance"] >= 260  # 80 + 180 (2nd attempt)
+    assert gc.json()["player"]["balance"] >= 165  # 80 + 85 (2nd attempt)
 
     # 3. Daily Hidden Caches scavenger hunt (clue never leaks station until claimed)
     day_key = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -1556,7 +1556,7 @@ async def test_lottery_draw_radio_bounties_gear_and_express_race(
     assert cb.status_code == 200 and len(cb.json()["bounties"]["open"]) == 1
     bid = cb.json()["bounties"]["open"][0]["id"]
     fb = await client.post(f"/api/mega/bounties/{bid}/fulfill", headers=h2)
-    assert fb.status_code == 200 and fb.json()["player"]["balance"] == 680
+    assert fb.status_code == 200 and fb.json()["player"]["balance"] == 671
 
     # 3. 3-Slot Gear equip (Tool + Charm)
     gt = await client.post("/api/mega/gear/equip", headers=h2, json={"slot": "tool", "item_key": "pickaxe"})
@@ -1574,5 +1574,5 @@ async def test_lottery_draw_radio_bounties_gear_and_express_race(
     assert rad.status_code == 200
     script = rad.json()["script"]
     assert "Лотереи 19:45" in script
-    assert "Чёрном рынке +55%" in script
+    assert "Чёрном рынке +30%" in script
     assert "рейд-босс" in script or "бродит" in script

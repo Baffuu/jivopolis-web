@@ -416,7 +416,7 @@ async def test_legacy_clan_full_lifecycle(
     assert sp.json()["spin"]["jackpot"] is True
     assert sp.json()["player"]["balance"] == before_p - 10 + 250 + 50  # +50 from luck_achieve
     assert sp.json()["player"]["total_jackpots"] == 1
-    assert sp.json()["clan"]["balance"] == before_c + 5
+    assert sp.json()["clan"]["balance"] == before_c + 1
 
     # Clan photo URL redirect endpoint & settings game_timeout up to 300s
     c_photo = await client.patch(
@@ -649,7 +649,7 @@ async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
         assert handled is True and "250" in spin_txt
         await db.refresh(u1)
         await db.refresh(clan)
-        assert clan.balance == 5
+        assert clan.balance == 1
         assert u1.balance == 500 - 10 + 250 + 50  # +50 from luck_achieve
         assert u1.total_jackpots == 1
 
@@ -695,6 +695,6 @@ async def test_bot_cheques_inline_slots_filters_and_nonick_triggers(
         u2.xp = 0
         u2.level = 0
         await db.commit()
-        leveled = await award_xp(db, u2, 20)
+        leveled = await award_xp(db, u2, 50)
         assert leveled is True and u2.level >= 3
 

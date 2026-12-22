@@ -105,7 +105,7 @@ async def build_radio_broadcast(db: AsyncSession, player: User) -> dict[str, Any
 
     hdef = ITEMS.get(hot["item_key"]) or RESOURCES.get(hot["item_key"])
     hname = getattr(hdef, "ru_name", hot["item_key"])
-    extra_lines.append(f"Слух с переулков: прямо сейчас на Чёрном рынке +55% за «{hname}»!")
+    extra_lines.append(f"Слух с переулков: прямо сейчас на Чёрном рынке +30% за «{hname}»!")
 
     last_lot = (
         await db.execute(select(LotteryHistory).order_by(desc(LotteryHistory.id)).limit(1))
